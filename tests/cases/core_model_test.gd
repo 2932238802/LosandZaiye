@@ -1,0 +1,263 @@
+extends "res://tests/test_case.gd"
+
+## T-002 核心数据模型测试：六类元件建图、序列化 round-trip、非法输入拒绝。
+## 覆盖 AC-001-5（单输入端口）、AC-004-4（schema_version）、AC-004-6（名称限制）的数据层部分。
+
+const CircuitGraphScript = preload("res://scripts/core/circuit_graph.gd")
+const ComponentRegistryScript = preload("res://scripts/core/component_registry.gd")
+
+const SAMPLE_CREATED: String = "2026-11-29T12:00:00Z"
+const SAMPLE_UPDATED: String = "2026-11-29T12:05:00Z"
+
+
+func test_six_component_types_round_trip() -> void:
+	var graph = CircuitGraphScript.new("c-1", "我的第一个电路", "作者")
+	assert_eq(graph.add_component("sw1", "input_switch", Vector2i(2, 3), 0, true), "", "添加开关")
+	assert_eq(graph.add_component("and1", "and_gate", Vector2i(4, 3)), "", "添加与门")
+	assert_eq(graph.add_component("or1", "or_gate", Vector2i(6, 3)), "", "添加或门")
+	assert_eq(graph.add_component("not1", "not_gate", Vector2i(6, 5)), "", "添加非门")
+	assert_eq(graph.add_component("xor1", "xor_gate", Vector2i(8, 5)), "", "添加异或门")
+	assert_eq(graph.add_component("lamp1", "output_lamp", Vector2i(10, 3)), "", "添加输出灯")
+
+	assert_eq(graph.connect_ports("sw1", "out", "and1", "a")["ok"], true, "连接开关到与门")
+	assert_eq(graph.connect_ports("and1", "out", "or1", "a")["ok"], true, "连接与门到或门")
+	assert_eq(graph.connect_ports("or1", "out", "lamp1", "in")["ok"], true, "连接或门到灯")
+
+	assert_eq(ComponentRegistryScript.get_all_types(), ["and_gate", "input_switch", "not_gate", "or_gate", "output_lamp", "xor_gate"], "六类元件白名单")
+
+	var document: Dictionary = graph.to_dict()
+	assert_eq(document["schema_version"], 1, "schema_version = 1")
+	assert_eq(document["kind"], "circuit", "kind = circuit")
+
+	# 走真实 JSON 文本，覆盖 JSON 数字被解析为 float 的路径。
+	var parsed: Variant = JSON.parse_string(JSON.stringify(document))
+	assert_true(parsed != null, "to_dict 结果可被 JSON 解析")
+	var restored = CircuitGraphScript.new()
+	var error: String = restored.from_dict(parsed)
+	assert_eq(error, "", "反序列化成功")
+	assert_eq(restored.get_component_count(), 6, "元件数一致")
+	assert_eq(restored.get_wire_count(), 3, "导线数一致")
+	assert_eq(JSON.stringify(restored.to_dict()), JSON.stringify(graph.to_dict()), "to_dict/from_dict round-trip 相等")
+
+	var switch_data: Dictionary = restored.get_component("sw1")
+	assert_eq(switch_data["state"], true, "开关状态保留")
+	assert_eq(switch_data["pos"], Vector2i(2, 3), "网格整数坐标保留")
+	var restored_wires: Array = restored.get_wires()
+	assert_eq(restored_wires[0].from_component, "sw1", "导线按 id 排序：w1 起点")
+	assert_eq(restored_wires[2].to_component, "lamp1", "导线按 id 排序：w3 终点")
+	done()
+
+
+func test_unknown_component_type_rejected() -> void:
+	var graph = CircuitGraphScript.new()
+	assert_eq(graph.add_component("keep", "input_switch", Vector2i.ZERO), "", "先放入一个合法元件")
+
+	var document: Dictionary = _base_document([
+		{"id": "x1", "type": "magic_gate", "pos": {"x": 0, "y": 0}},
+	], [])
+	var error: String = graph.from_dict(document)
+	assert_true(error.contains("magic_gate"), "错误信息应指出未知类型名")
+	assert_true(error.contains("未知元件类型"), "错误信息应说明拒绝原因")
+	assert_eq(graph.get_component_count(), 1, "失败不污染当前图")
+	assert_true(graph.has_component("keep"), "原有元件保留")
+	done()
+
+
+func test_high_schema_version_rejected() -> void:
+	var document: Dictionary = _base_document([], [])
+	document["schema_version"] = 2
+	var graph = CircuitGraphScript.new()
+	var error: String = graph.from_dict(document)
+	assert_true(error.contains("高于当前支持版本"), "高版本必须拒绝")
+	assert_true(error.contains("2"), "错误信息包含实际版本号")
+	done()
+
+
+func test_missing_or_wrong_typed_fields_rejected() -> void:
+	var graph = CircuitGraphScript.new()
+
+	var missing: Dictionary = _base_document([], [])
+	missing.erase("components")
+	assert_true(graph.from_dict(missing).contains("components"), "缺 components 被拒绝")
+
+	var wrong_version: Dictionary = _base_document([], [])
+	wrong_version["schema_version"] = "1"
+	assert_true(graph.from_dict(wrong_version).contains("整数"), "schema_version 非整数被拒绝")
+
+	var fractional_pos: Dictionary = _base_document([
+		{"id": "lamp1", "type": "output_lamp", "pos": {"x": 1.5, "y": 0}},
+	], [])
+	assert_true(graph.from_dict(fractional_pos).contains("整数"), "非整数网格坐标被拒绝")
+
+	var wrong_state: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}, "state": "on"},
+	], [])
+	assert_true(graph.from_dict(wrong_state).contains("布尔值"), "state 类型错误被拒绝")
+	done()
+
+
+func test_duplicate_input_connection_rejected() -> void:
+	var graph = CircuitGraphScript.new()
+	assert_eq(graph.add_component("sw1", "input_switch", Vector2i(0, 0)), "", "添加开关 1")
+	assert_eq(graph.add_component("sw2", "input_switch", Vector2i(0, 1)), "", "添加开关 2")
+	assert_eq(graph.add_component("lamp1", "output_lamp", Vector2i(2, 0)), "", "添加灯")
+
+	var first: Dictionary = graph.connect_ports("sw1", "out", "lamp1", "in")
+	assert_eq(first["ok"], true, "第一条入线成功")
+	var second: Dictionary = graph.connect_ports("sw2", "out", "lamp1", "in")
+	assert_eq(second["ok"], false, "同一输入端口第二条入线被拒绝")
+	assert_true(second["error"].contains("lamp1.in"), "错误信息指出冲突端口")
+	assert_eq(graph.get_wire_count(), 1, "不出现双线叠加")
+
+	var document: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}},
+		{"id": "sw2", "type": "input_switch", "pos": {"x": 0, "y": 1}},
+		{"id": "lamp1", "type": "output_lamp", "pos": {"x": 2, "y": 0}},
+	], [
+		{"id": "w1", "from": {"component": "sw1", "port": "out"}, "to": {"component": "lamp1", "port": "in"}},
+		{"id": "w2", "from": {"component": "sw2", "port": "out"}, "to": {"component": "lamp1", "port": "in"}},
+	])
+	var error: String = CircuitGraphScript.new().from_dict(document)
+	assert_true(error.contains("已有入线"), "反序列化拒绝重复入线")
+	done()
+
+
+func test_invalid_direction_and_unknown_port_rejected() -> void:
+	var graph = CircuitGraphScript.new()
+	graph.add_component("sw1", "input_switch", Vector2i(0, 0))
+	graph.add_component("sw2", "input_switch", Vector2i(0, 1))
+	graph.add_component("and1", "and_gate", Vector2i(2, 0))
+	graph.add_component("lamp1", "output_lamp", Vector2i(4, 0))
+
+	var input_as_source: Dictionary = graph.connect_ports("lamp1", "in", "and1", "a")
+	assert_eq(input_as_source["ok"], false, "输入端口不能作为出线起点")
+	assert_true(input_as_source["error"].contains("输入端口"), "错误信息说明端口方向")
+
+	var output_as_target: Dictionary = graph.connect_ports("sw1", "out", "sw2", "out")
+	assert_eq(output_as_target["ok"], false, "输出端口不能作为入线终点")
+	assert_true(output_as_target["error"].contains("输出端口"), "错误信息说明端口方向")
+
+	var unknown_port: Dictionary = graph.connect_ports("sw1", "out", "and1", "c")
+	assert_eq(unknown_port["ok"], false, "未知端口被拒绝")
+	assert_true(unknown_port["error"].contains("未知端口"), "错误信息指出未知端口")
+
+	var document: Dictionary = _base_document([
+		{"id": "and1", "type": "and_gate", "pos": {"x": 2, "y": 0}},
+		{"id": "lamp1", "type": "output_lamp", "pos": {"x": 4, "y": 0}},
+	], [
+		{"id": "w1", "from": {"component": "lamp1", "port": "in"}, "to": {"component": "and1", "port": "a"}},
+	])
+	var error: String = CircuitGraphScript.new().from_dict(document)
+	assert_true(error.contains("方向错误"), "反序列化拒绝输入→输入")
+	done()
+
+
+func test_duplicate_ids_rejected() -> void:
+	var graph = CircuitGraphScript.new()
+	assert_eq(graph.add_component("dup", "input_switch", Vector2i.ZERO), "", "首次添加成功")
+	assert_true(graph.add_component("dup", "output_lamp", Vector2i.ONE).contains("重复"), "重复元件 id 被拒绝")
+
+	var duplicate_components: Dictionary = _base_document([
+		{"id": "dup", "type": "input_switch", "pos": {"x": 0, "y": 0}},
+		{"id": "dup", "type": "output_lamp", "pos": {"x": 1, "y": 0}},
+	], [])
+	assert_true(graph.from_dict(duplicate_components).contains("元件 id 重复"), "反序列化拒绝重复元件 id")
+
+	var duplicate_wires: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}},
+		{"id": "and1", "type": "and_gate", "pos": {"x": 2, "y": 0}},
+	], [
+		{"id": "w1", "from": {"component": "sw1", "port": "out"}, "to": {"component": "and1", "port": "a"}},
+		{"id": "w1", "from": {"component": "sw1", "port": "out"}, "to": {"component": "and1", "port": "b"}},
+	])
+	assert_true(graph.from_dict(duplicate_wires).contains("导线 id 重复"), "反序列化拒绝重复导线 id")
+	done()
+
+
+func test_name_and_author_limits_rejected() -> void:
+	var graph = CircuitGraphScript.new()
+	var long_name: String = "a".repeat(CircuitGraphScript.NAME_MAX_LENGTH + 1)
+	var error: String = graph.set_name(long_name)
+	assert_true(error.contains("最大长度"), "超长名称被拒绝")
+	assert_eq(graph.name, "", "超长名称未写入")
+
+	error = graph.set_name("bad/name")
+	assert_true(error.contains("非法字符"), "含非法字符的名称被拒绝")
+
+	error = graph.set_name("bad\nname")
+	assert_true(error.contains("控制字符"), "含控制字符的名称被拒绝")
+
+	var max_length_name: String = "a".repeat(CircuitGraphScript.NAME_MAX_LENGTH)
+	assert_eq(graph.set_name(max_length_name), "", "最大长度边界可接受")
+
+	var long_author: String = "x".repeat(CircuitGraphScript.AUTHOR_MAX_LENGTH + 1)
+	assert_true(graph.set_author(long_author).contains("最大长度"), "超长作者名被拒绝")
+	assert_true(graph.set_author("bad|author").contains("非法字符"), "作者名非法字符被拒绝")
+
+	var document: Dictionary = _base_document([], [])
+	document["name"] = long_name
+	assert_true(CircuitGraphScript.new().from_dict(document).contains("最大长度"), "反序列化拒绝超长名称")
+	done()
+
+
+func test_dangling_ports_serialize_without_error() -> void:
+	var graph = CircuitGraphScript.new()
+	assert_eq(graph.add_component("sw1", "input_switch", Vector2i(0, 0)), "", "添加悬空输出开关")
+	assert_eq(graph.add_component("or1", "or_gate", Vector2i(1, 0)), "", "添加悬空输入与门")
+	assert_eq(graph.add_component("lamp1", "output_lamp", Vector2i(3, 0)), "", "添加悬空输入灯")
+
+	var document: Dictionary = graph.to_dict()
+	var restored = CircuitGraphScript.new()
+	var error: String = restored.from_dict(JSON.parse_string(JSON.stringify(document)))
+	assert_eq(error, "", "悬空端口不报错")
+	assert_eq(restored.get_component_count(), 3, "悬空元件全部保留")
+	assert_eq(restored.get_wire_count(), 0, "没有导线")
+	done()
+
+
+func test_unknown_fields_ignored_for_forward_compat() -> void:
+	var document: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 1, "y": 2}, "future_component": true},
+	], [])
+	document["future_top"] = {"x": 1}
+	document["components"][0]["pos"]["z"] = 9
+
+	var graph = CircuitGraphScript.new()
+	assert_eq(graph.from_dict(document), "", "未知字段被忽略")
+	assert_eq(graph.get_component("sw1")["state"], false, "省略 state 时默认为 false")
+	assert_eq(graph.get_component("sw1")["pos"], Vector2i(1, 2), "忽略 pos 的未知子字段")
+	done()
+
+
+func test_connect_disconnect_and_cascade_remove() -> void:
+	var graph = CircuitGraphScript.new()
+	graph.add_component("sw1", "input_switch", Vector2i(0, 0))
+	graph.add_component("lamp1", "output_lamp", Vector2i(2, 0))
+
+	var result: Dictionary = graph.connect_ports("sw1", "out", "lamp1", "in")
+	assert_eq(result["ok"], true, "连接成功")
+	assert_eq(result["wire_id"], "w1", "自动生成导线 id")
+	assert_true(graph.get_wire("w1") != null, "导线可查询")
+
+	assert_eq(graph.disconnect_ports("sw1", "out", "lamp1", "in"), "", "断开成功")
+	assert_eq(graph.get_wire_count(), 0, "断开后无导线")
+	assert_true(graph.disconnect_ports("sw1", "out", "lamp1", "in") != "", "重复断开返回失败")
+
+	graph.connect_ports("sw1", "out", "lamp1", "in")
+	assert_eq(graph.remove_component("lamp1"), "", "删除元件成功")
+	assert_eq(graph.get_wire_count(), 0, "删除元件级联删除关联导线")
+	done()
+
+
+func _base_document(components: Array = [], wires: Array = []) -> Dictionary:
+	return {
+		"schema_version": 1,
+		"kind": "circuit",
+		"id": "c-test",
+		"name": "测试电路",
+		"author": "tester",
+		"created_at": SAMPLE_CREATED,
+		"updated_at": SAMPLE_UPDATED,
+		"components": components,
+		"wires": wires,
+	}

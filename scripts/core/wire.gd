@@ -1,0 +1,37 @@
+class_name Wire
+extends RefCounted
+
+## 导线数据：两端各指向「元件 + 端口」（03-design §2.2 wires[]）。
+## 方向合法性、单输入端口约束与 id 唯一性由 CircuitGraph 校验。
+
+var id: String = ""
+var from_component: String = ""
+var from_port: String = ""
+var to_component: String = ""
+var to_port: String = ""
+
+
+func _init(
+	wire_id: String = "",
+	from_component_id: String = "",
+	from_port_name: String = "",
+	to_component_id: String = "",
+	to_port_name: String = ""
+) -> void:
+	id = wire_id
+	from_component = from_component_id
+	from_port = from_port_name
+	to_component = to_component_id
+	to_port = to_port_name
+
+
+func to_dict() -> Dictionary:
+	return {
+		"id": id,
+		"from": {"component": from_component, "port": from_port},
+		"to": {"component": to_component, "port": to_port},
+	}
+
+
+func connects_input(component_id: String, port_name: String) -> bool:
+	return to_component == component_id and to_port == port_name

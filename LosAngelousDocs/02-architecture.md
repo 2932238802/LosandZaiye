@@ -33,7 +33,7 @@
 ## 关键数据流
 
 1. **放置元件**：palette 拖拽 → canvas 计算落点 → `CircuitGraph.add_component()` → 生成 `ComponentView` → 求值入队。
-2. **连线**：端口按下 → 拖拽预览 → 命中目标输入端口 → `CircuitGraph.connect()`（校验单入线）→ `WireView` → 求值入队。
+2. **连线**：端口按下 → 拖拽预览 → 命中目标输入端口 → `CircuitGraph.connect_ports()`（校验单入线）→ `WireView` → 求值入队。
 3. **求值**：任何图变更 → `CircuitEvaluator.mark_dirty()` → 在 `_process` 或下一帧批量求值 → 更新元件状态 → 发 `signal_evaluated(component_id, value)` → 视图改色。
 4. **关卡判定**：玩家点「运行/检查」或自动检测 → `TruthTableChecker` 遍历输入组合，临时设置输入值 → 求值 → 读取指定输出元件 → 比对 → 返回 `{pass, failures[]}`。
 5. **存档**：`CircuitGraph.to_dict()` → JSON → `user://saves/<slot>.json`；作品码 = 规范化 JSON + 版本 + 校验 → Base64。

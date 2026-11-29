@@ -1,0 +1,576 @@
+class_name CircuitGraph
+extends RefCounted
+
+## 电路模型（03-design §2.1/§2.2）：元件、端口、导线的增删查与 JSON 序列化。
+## 只负责数据与校验；求值归 T-003，UI/存盘路径归 Editor/Persistence。
+##
+## 对外约定：
+## - 修改类方法返回空字符串表示成功，非空字符串为可展示的失败原因（不抛异常）。
+## - connect_ports() 返回 {ok, wire_id, error}。
+## - from_dict() 先在临时结构上完整校验，全部通过才替换当前图；失败不污染原状态。
+## - 反序列化只接受白名单字段与类型，未知字段忽略；高版本 / 未知类型 / 重复 id /
+##   非法方向 / 同一输入端口多入线一律拒绝并给出原因。
+
+const SCHEMA_VERSION: int = 1
+const DOCUMENT_KIND: String = "circuit"
+const NAME_MAX_LENGTH: int = 40
+const AUTHOR_MAX_LENGTH: int = 24
+## 名称/作者名中不允许出现的字符（控制字符另行按码点判断）。
+const ILLEGAL_NAME_CHARS: String = "/\\:*?\"<>|"
+
+const ComponentRegistryScript = preload("res://scripts/core/component_registry.gd")
+const WireScript = preload("res://scripts/core/wire.gd")
+const PortScript = preload("res://scripts/core/port.gd")
+
+var id: String = ""
+var name: String = ""
+var author: String = ""
+var created_at: String = ""
+var updated_at: String = ""
+
+## id -> {id, type, pos: Vector2i, rotation: int, state: bool}
+var _components: Dictionary = {}
+## id -> Wire
+var _wires: Dictionary = {}
+
+
+func _init(doc_id: String = "", doc_name: String = "", doc_author: String = "") -> void:
+	id = doc_id
+	name = doc_name
+	author = doc_author
+	var now: String = _now_iso()
+	created_at = now
+	updated_at = now
+
+
+# ---------------------------------------------------------------------------
+# 元数据与名称校验（AC-004-6 数据层）
+# ---------------------------------------------------------------------------
+
+static func validate_name(value: String) -> String:
+	return _validate_display_text(value, "名称", NAME_MAX_LENGTH)
+
+
+static func validate_author(value: String) -> String:
+	return _validate_display_text(value, "作者名", AUTHOR_MAX_LENGTH)
+
+
+static func _validate_display_text(value: String, label: String, max_length: int) -> String:
+	if value.length() > max_length:
+		return "%s超过最大长度 %d（实际 %d）" % [label, max_length, value.length()]
+	for index in range(value.length()):
+		var code: int = value.unicode_at(index)
+		if code < 32 or code == 127:
+			return "%s含控制字符（第 %d 个字符，U+%04X）" % [label, index, code]
+		var character: String = value[index]
+		if ILLEGAL_NAME_CHARS.contains(character):
+			return "%s含非法字符「%s」（第 %d 个字符）" % [label, character, index]
+	return ""
+
+
+func validate_metadata() -> String:
+	var name_error: String = validate_name(name)
+	if name_error != "":
+		return name_error
+	return validate_author(author)
+
+
+func set_name(new_name: String) -> String:
+	var error: String = validate_name(new_name)
+	if error != "":
+		return error
+	name = new_name
+	return ""
+
+
+func set_author(new_author: String) -> String:
+	var error: String = validate_author(new_author)
+	if error != "":
+		return error
+	author = new_author
+	return ""
+
+
+# ---------------------------------------------------------------------------
+# 元件
+# ---------------------------------------------------------------------------
+
+func add_component(
+	component_id: String,
+	component_type: String,
+	pos: Variant,
+	rotation: int = 0,
+	state: bool = false
+) -> String:
+	if component_id == "":
+		return "元件 id 不能为空"
+	if _components.has(component_id):
+		return "元件 id 重复：%s" % component_id
+	if ComponentRegistryScript.get_def(component_type) == null:
+		return "未知元件类型：%s" % component_type
+	var grid_pos: Variant = _coerce_grid_pos(pos)
+	if grid_pos == null:
+		return "pos 必须是网格整数坐标"
+	_components[component_id] = {
+		"id": component_id,
+		"type": component_type,
+		"pos": grid_pos,
+		"rotation": rotation,
+		"state": state,
+	}
+	return ""
+
+
+func remove_component(component_id: String) -> String:
+	if not _components.has(component_id):
+		return "元件不存在：%s" % component_id
+	_components.erase(component_id)
+	for wire_id in _wires.keys():
+		var wire = _wires[wire_id]
+		if wire.from_component == component_id or wire.to_component == component_id:
+			_wires.erase(wire_id)
+	return ""
+
+
+func has_component(component_id: String) -> bool:
+	return _components.has(component_id)
+
+
+## 返回副本；不存在返回 null。
+func get_component(component_id: String) -> Variant:
+	if not _components.has(component_id):
+		return null
+	var component: Dictionary = _components[component_id]
+	return component.duplicate(true)
+
+
+## 按 id 排序返回副本，保证序列化与遍历确定性。
+func get_components() -> Array:
+	var result: Array = []
+	var ids: Array = _components.keys()
+	ids.sort()
+	for component_id in ids:
+		result.append((_components[component_id] as Dictionary).duplicate(true))
+	return result
+
+
+func get_component_count() -> int:
+	return _components.size()
+
+
+# ---------------------------------------------------------------------------
+# 导线
+# ---------------------------------------------------------------------------
+
+## 连接输出端口到输入端口。成功：{ok:true, wire_id, error:""}；
+## 失败：{ok:false, wire_id:"", error:"原因"}。
+func connect_ports(
+	from_component: String,
+	from_port: String,
+	to_component: String,
+	to_port: String,
+	wire_id: String = ""
+) -> Dictionary:
+	var error: String = _validate_endpoint_in(
+		_components, from_component, from_port, PortScript.Direction.OUTPUT
+	)
+	if error != "":
+		return _connection_failure(error)
+	error = _validate_endpoint_in(
+		_components, to_component, to_port, PortScript.Direction.INPUT
+	)
+	if error != "":
+		return _connection_failure(error)
+	if wire_id == "":
+		wire_id = _next_wire_id()
+	elif _wires.has(wire_id):
+		return _connection_failure("导线 id 重复：%s" % wire_id)
+	for existing_id in _wires.keys():
+		var existing = _wires[existing_id]
+		if existing.connects_input(to_component, to_port):
+			return _connection_failure(
+				"输入端口 %s.%s 已有入线（%s），拒绝重复连接"
+				% [to_component, to_port, existing_id]
+			)
+	_wires[wire_id] = WireScript.new(wire_id, from_component, from_port, to_component, to_port)
+	return {"ok": true, "wire_id": wire_id, "error": ""}
+
+
+func disconnect_ports(
+	from_component: String,
+	from_port: String,
+	to_component: String,
+	to_port: String
+) -> String:
+	for wire_id in _wires.keys():
+		var wire = _wires[wire_id]
+		if (
+			wire.from_component == from_component
+			and wire.from_port == from_port
+			and wire.to_component == to_component
+			and wire.to_port == to_port
+		):
+			_wires.erase(wire_id)
+			return ""
+	return "未找到匹配导线：%s.%s -> %s.%s" % [from_component, from_port, to_component, to_port]
+
+
+func remove_wire(wire_id: String) -> String:
+	if not _wires.has(wire_id):
+		return "导线不存在：%s" % wire_id
+	_wires.erase(wire_id)
+	return ""
+
+
+func has_wire(wire_id: String) -> bool:
+	return _wires.has(wire_id)
+
+
+func get_wire(wire_id: String) -> Variant:
+	return _wires.get(wire_id, null)
+
+
+## 按 id 排序返回，保证序列化确定性。
+func get_wires() -> Array:
+	var result: Array = []
+	var wire_ids: Array = _wires.keys()
+	wire_ids.sort()
+	for wire_id in wire_ids:
+		result.append(_wires[wire_id])
+	return result
+
+
+func get_wire_count() -> int:
+	return _wires.size()
+
+
+# ---------------------------------------------------------------------------
+# 序列化
+# ---------------------------------------------------------------------------
+
+func to_dict() -> Dictionary:
+	var metadata_error: String = validate_metadata()
+	if metadata_error != "":
+		push_error("CircuitGraph.to_dict 拒绝序列化：%s" % metadata_error)
+		return {}
+
+	var component_dicts: Array = []
+	var component_ids: Array = _components.keys()
+	component_ids.sort()
+	for component_id in component_ids:
+		component_dicts.append(_component_to_dict(_components[component_id]))
+
+	var wire_dicts: Array = []
+	var wire_ids: Array = _wires.keys()
+	wire_ids.sort()
+	for wire_id in wire_ids:
+		wire_dicts.append(_wires[wire_id].to_dict())
+
+	return {
+		"schema_version": SCHEMA_VERSION,
+		"kind": DOCUMENT_KIND,
+		"id": id,
+		"name": name,
+		"author": author,
+		"created_at": created_at,
+		"updated_at": updated_at,
+		"components": component_dicts,
+		"wires": wire_dicts,
+	}
+
+
+## 校验并载入；成功返回 ""，失败返回原因且保持当前图不变。
+func from_dict(data: Variant) -> String:
+	if typeof(data) != TYPE_DICTIONARY:
+		return "电路文档必须是 JSON 对象"
+	var document: Dictionary = data
+
+	if not document.has("schema_version"):
+		return "缺少字段 schema_version"
+	var version_value: Variant = document["schema_version"]
+	if not _is_integral_number(version_value):
+		return "schema_version 必须是整数"
+	var version: int = int(version_value)
+	if version < 1:
+		return "schema_version 必须大于等于 1（实际 %d）" % version
+	if version > SCHEMA_VERSION:
+		return "schema_version %d 高于当前支持版本 %d，拒绝读取" % [version, SCHEMA_VERSION]
+
+	if not document.has("kind"):
+		return "缺少字段 kind"
+	if typeof(document["kind"]) != TYPE_STRING:
+		return "kind 必须是字符串"
+	var document_kind: String = document["kind"]
+	if document_kind != DOCUMENT_KIND:
+		return "kind 必须为 \"%s\"（实际 \"%s\"）" % [DOCUMENT_KIND, document_kind]
+
+	var id_field: Array = _read_string(document, "id", "文档")
+	if id_field[0] != "":
+		return id_field[0]
+	var document_id: String = id_field[1]
+
+	var name_field: Array = _read_string(document, "name", "文档")
+	if name_field[0] != "":
+		return name_field[0]
+	var document_name: String = name_field[1]
+	var name_error: String = validate_name(document_name)
+	if name_error != "":
+		return name_error
+
+	var author_field: Array = _read_string(document, "author", "文档")
+	if author_field[0] != "":
+		return author_field[0]
+	var document_author: String = author_field[1]
+	var author_error: String = validate_author(document_author)
+	if author_error != "":
+		return author_error
+
+	var created_field: Array = _read_string(document, "created_at", "文档")
+	if created_field[0] != "":
+		return created_field[0]
+	var document_created_at: String = created_field[1]
+
+	var updated_field: Array = _read_string(document, "updated_at", "文档")
+	if updated_field[0] != "":
+		return updated_field[0]
+	var document_updated_at: String = updated_field[1]
+
+	if not document.has("components"):
+		return "缺少字段 components"
+	if typeof(document["components"]) != TYPE_ARRAY:
+		return "字段 components 必须是数组"
+	var temp_components: Dictionary = {}
+	var component_index: int = 0
+	for raw_component in document["components"]:
+		var context: String = "元件[%d]" % component_index
+		component_index += 1
+		if typeof(raw_component) != TYPE_DICTIONARY:
+			return "%s必须是对象" % context
+		var component: Dictionary = raw_component
+
+		var component_id_field: Array = _read_string(component, "id", context)
+		if component_id_field[0] != "":
+			return component_id_field[0]
+		var component_id: String = component_id_field[1]
+		if component_id == "":
+			return "%s的 id 不能为空" % context
+		if temp_components.has(component_id):
+			return "元件 id 重复：%s" % component_id
+
+		var component_type_field: Array = _read_string(component, "type", context)
+		if component_type_field[0] != "":
+			return component_type_field[0]
+		var component_type: String = component_type_field[1]
+		if ComponentRegistryScript.get_def(component_type) == null:
+			return "未知元件类型：%s（元件 %s）" % [component_type, component_id]
+
+		if not component.has("pos"):
+			return "%s缺少字段 pos" % context
+		if typeof(component["pos"]) != TYPE_DICTIONARY:
+			return "%s的 pos 必须是对象" % context
+		var raw_pos: Dictionary = component["pos"]
+		var x_field: Array = _read_grid_number(raw_pos, "x", context)
+		if x_field[0] != "":
+			return x_field[0]
+		var y_field: Array = _read_grid_number(raw_pos, "y", context)
+		if y_field[0] != "":
+			return y_field[0]
+
+		var rotation: int = 0
+		if component.has("rotation"):
+			if not _is_integral_number(component["rotation"]):
+				return "%s的 rotation 必须是整数" % context
+			rotation = int(component["rotation"])
+
+		var state: bool = false
+		if component.has("state"):
+			if typeof(component["state"]) != TYPE_BOOL:
+				return "%s的 state 必须是布尔值" % context
+			state = component["state"]
+
+		temp_components[component_id] = {
+			"id": component_id,
+			"type": component_type,
+			"pos": Vector2i(int(x_field[1]), int(y_field[1])),
+			"rotation": rotation,
+			"state": state,
+		}
+
+	if not document.has("wires"):
+		return "缺少字段 wires"
+	if typeof(document["wires"]) != TYPE_ARRAY:
+		return "字段 wires 必须是数组"
+	var temp_wires: Dictionary = {}
+	var occupied_inputs: Dictionary = {}
+	var wire_index: int = 0
+	for raw_wire in document["wires"]:
+		var context: String = "导线[%d]" % wire_index
+		wire_index += 1
+		if typeof(raw_wire) != TYPE_DICTIONARY:
+			return "%s必须是对象" % context
+		var wire_data: Dictionary = raw_wire
+
+		var wire_id_field: Array = _read_string(wire_data, "id", context)
+		if wire_id_field[0] != "":
+			return wire_id_field[0]
+		var wire_id: String = wire_id_field[1]
+		if wire_id == "":
+			return "%s的 id 不能为空" % context
+		if temp_wires.has(wire_id):
+			return "导线 id 重复：%s" % wire_id
+
+		if not wire_data.has("from"):
+			return "%s缺少字段 from" % context
+		var from_field: Array = _read_endpoint(wire_data["from"], "%s的 from" % context)
+		if from_field[0] != "":
+			return from_field[0]
+		if not wire_data.has("to"):
+			return "%s缺少字段 to" % context
+		var to_field: Array = _read_endpoint(wire_data["to"], "%s的 to" % context)
+		if to_field[0] != "":
+			return to_field[0]
+		var from_endpoint: Dictionary = from_field[1]
+		var to_endpoint: Dictionary = to_field[1]
+
+		var endpoint_error: String = _validate_endpoint_in(
+			temp_components, from_endpoint["component"], from_endpoint["port"], PortScript.Direction.OUTPUT
+		)
+		if endpoint_error != "":
+			return "导线 %s：%s" % [wire_id, endpoint_error]
+		endpoint_error = _validate_endpoint_in(
+			temp_components, to_endpoint["component"], to_endpoint["port"], PortScript.Direction.INPUT
+		)
+		if endpoint_error != "":
+			return "导线 %s：%s" % [wire_id, endpoint_error]
+
+		var input_key: String = JSON.stringify([to_endpoint["component"], to_endpoint["port"]])
+		if occupied_inputs.has(input_key):
+			return (
+				"输入端口 %s.%s 已有入线（%s），拒绝重复连接"
+				% [to_endpoint["component"], to_endpoint["port"], occupied_inputs[input_key]]
+			)
+		occupied_inputs[input_key] = wire_id
+
+		temp_wires[wire_id] = WireScript.new(
+			wire_id,
+			from_endpoint["component"],
+			from_endpoint["port"],
+			to_endpoint["component"],
+			to_endpoint["port"]
+		)
+
+	# 全部校验通过后才替换，避免半成品污染当前图（事务边界，见 02-architecture）。
+	_components = temp_components
+	_wires = temp_wires
+	id = document_id
+	name = document_name
+	author = document_author
+	created_at = document_created_at
+	updated_at = document_updated_at
+	return ""
+
+
+# ---------------------------------------------------------------------------
+# 内部工具
+# ---------------------------------------------------------------------------
+
+func _component_to_dict(component: Dictionary) -> Dictionary:
+	var position: Vector2i = component["pos"]
+	var item: Dictionary = {
+		"id": component["id"],
+		"type": component["type"],
+		"pos": {"x": position.x, "y": position.y},
+		"rotation": component["rotation"],
+	}
+	var definition: Variant = ComponentRegistryScript.get_def(component["type"])
+	if definition != null and definition.stateful:
+		item["state"] = component["state"]
+	return item
+
+
+func _validate_endpoint_in(
+	components: Dictionary,
+	component_id: String,
+	port_name: String,
+	expected_direction: int
+) -> String:
+	if not components.has(component_id):
+		return "元件不存在：%s" % component_id
+	var component: Dictionary = components[component_id]
+	var definition: Variant = ComponentRegistryScript.get_def(component["type"])
+	var port: Variant = definition.find_port(port_name)
+	if port == null:
+		return "未知端口：%s.%s" % [component_id, port_name]
+	if expected_direction == PortScript.Direction.INPUT and not port.is_input():
+		return "端口方向错误：%s.%s 是输出端口，不能作为入线终点" % [component_id, port_name]
+	if expected_direction == PortScript.Direction.OUTPUT and not port.is_output():
+		return "端口方向错误：%s.%s 是输入端口，不能作为出线起点" % [component_id, port_name]
+	return ""
+
+
+func _connection_failure(message: String) -> Dictionary:
+	return {"ok": false, "wire_id": "", "error": message}
+
+
+func _next_wire_id() -> String:
+	var index: int = _wires.size() + 1
+	while _wires.has("w%d" % index):
+		index += 1
+	return "w%d" % index
+
+
+static func _read_string(data: Dictionary, key: String, context: String) -> Array:
+	if not data.has(key):
+		return ["%s缺少字段 %s" % [context, key], ""]
+	var value: Variant = data[key]
+	if typeof(value) != TYPE_STRING:
+		return ["%s字段 %s 必须是字符串" % [context, key], ""]
+	return ["", value]
+
+
+static func _read_endpoint(raw_endpoint: Variant, context: String) -> Array:
+	if typeof(raw_endpoint) != TYPE_DICTIONARY:
+		return ["%s必须是对象" % context, {}]
+	var endpoint: Dictionary = raw_endpoint
+	var component_field: Array = _read_string(endpoint, "component", context)
+	if component_field[0] != "":
+		return [component_field[0], {}]
+	var port_field: Array = _read_string(endpoint, "port", context)
+	if port_field[0] != "":
+		return [port_field[0], {}]
+	return ["", {"component": component_field[1], "port": port_field[1]}]
+
+
+static func _read_grid_number(data: Dictionary, key: String, context: String) -> Array:
+	if not data.has(key):
+		return ["%s的 pos 缺少 %s" % [context, key], 0]
+	var value: Variant = data[key]
+	if not _is_integral_number(value):
+		return ["%s的 pos.%s 必须是整数" % [context, key], 0]
+	return ["", int(value)]
+
+
+## JSON 数字统一解析为 float，因此整数校验同时接受 int 与「值为整数」的 float。
+static func _is_integral_number(value: Variant) -> bool:
+	var value_type: int = typeof(value)
+	if value_type == TYPE_INT:
+		return true
+	if value_type == TYPE_FLOAT:
+		var number: float = value
+		return is_finite(number) and is_equal_approx(number, round(number))
+	return false
+
+
+static func _coerce_grid_pos(pos: Variant) -> Variant:
+	if pos is Vector2i:
+		return pos
+	if pos is Vector2:
+		var vector: Vector2 = pos
+		if is_equal_approx(vector.x, round(vector.x)) and is_equal_approx(vector.y, round(vector.y)):
+			return Vector2i(int(round(vector.x)), int(round(vector.y)))
+		return null
+	return null
+
+
+static func _now_iso() -> String:
+	return Time.get_datetime_string_from_system(true) + "Z"

@@ -7,6 +7,7 @@
 
 ```text
 project.godot
+启动游戏.bat          # Windows 双击启动（转发 --headless / 其它参数）
 export_presets.cfg
 scenes/
   main.tscn
@@ -77,7 +78,8 @@ assets/          icons/  (Android 图标等)
 - `components[].type` 必须在注册表白名单内；未知类型 → 拒绝并指出类型名。
 - `id` 唯一；`pos` 为网格整数坐标。
 - 每条 wire 的 from 必须是输出端口、to 必须是输入端口；不允许输出→输出。
-- 一个输入端口最多一条入线；导入时若冲突 → 保留第一条并报告（不静默）。
+- 一个输入端口最多一条入线；导入时若冲突 → **整份拒绝并报告**（不静默，符合 AC-001-5）。
+- `name` 长度 ≤ 40 字符，`author` ≤ 24 字符；拒绝控制字符与 `<>:"/\|?*`（D-010，可调）。
 - 反序列化只接受上述白名单字段与类型，未知字段忽略且不报错（前向兼容）。
 
 ### 2.3 求值语义
@@ -87,7 +89,8 @@ assets/          icons/  (Android 图标等)
 3. 求值方式：按组件 ID 排序做确定性迭代；DAG 场景一轮内完成，含环场景最多 `max(50, N*2)` 轮。
 4. 环判定：超过轮次上限仍未收敛 → 标记该子图为 `oscillating`，保持最后一次值，UI 以闪烁边框提示，不崩溃、不无限循环。
 5. 结果信号：`signal_evaluated(component_id: String, outputs: Dictionary)`；视图只读取结果，不参与计算。
-6. 单输入端口被重复连接：`connect()` 返回失败并给出原因；编辑器负责提示与替换策略（默认替换旧线）。
+6. 单输入端口被重复连接：`CircuitGraph.connect_ports()` 返回失败并给出原因；编辑器负责提示与替换策略（默认替换旧线）。
+7. API 命名：`connect_ports(from_component, from_port, to_component, to_port)` / `disconnect_ports(from_component, from_port, to_component, to_port)`——避免与 Godot `Object.connect/disconnect` 原生方法重名；断线按端点匹配。
 
 ### 2.4 导线交叉绘制（跨桥 / hop）
 
@@ -265,6 +268,8 @@ func list(query: Dictionary) -> Array[ShareMeta]
 | 基础分辨率 | 960×540 | `project.godot` |
 | 拉伸模式 | `canvas_items` / `expand` / `scale_mode=integer` | `project.godot` |
 | 纹理过滤 | 最近邻（Nearest） | `project.godot` |
+| 2D 像素对齐 | `snap_2d_transforms_to_pixel=true`、`snap_2d_vertices_to_pixel=true` | `project.godot` |
+| 2D 抗锯齿 | `msaa_2d=0` | `project.godot` |
 | Android 方向 | 横屏 | `project.godot` |
 | 渲染器 | 移动端兼容（Mobile） | `project.godot` |
 | 版本号 | `0.1.0` | `project.godot` `application/config/version` |

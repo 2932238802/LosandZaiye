@@ -57,6 +57,21 @@ escalate_when:
 
 <!-- auth:rows -->
 
+## AUTH-20261129-002
+
+- 时间：2026-11-29 14:29:37 +0800
+- CR/T：CR-001 / T-002/T-014/T-015
+- 动作：commit
+- 级别：A1c
+- 策略条款：CR-001
+- 证据：D:/PROJECT/LosandZaiye/LosAngelousDocs/reports/review-2026-11-29-T-002-T-014-T-015.md
+- 批准：review-agent
+- 范围：PG-1 工作区：scripts/core/（5 新文件）、scripts/ui/pixel_style.gd、scripts/ui/main.gd、resources/theme/theme.tres、scenes/main.tscn、project.godot、tests/run_summary.gd、tests/run_tests.gd、tests/cases/{core_model_test.gd,runner_aggregation_test.gd,theme_test.gd}、tests/fixtures/runner_pipeline_cases/、LosAngelousDocs/{02-architecture.md,03-design.md,04-tasks.md,05-decisions.md,CHANGELOG.md,reports/}、WORKLOG.md、STATUS.md、AUTHORIZATIONS.md
+- 有效期：随 CR 结束
+- 撤销：否
+- 幂等键：CR-001:T-002-T-014-T-015:commit:A1c
+
+
 ## AUTH-20261129-001
 
 - 时间：2026-11-29 14:15:38 +0800
@@ -70,6 +85,7 @@ escalate_when:
 - 有效期：随 CR 结束
 - 撤销：否
 - 幂等键：CR-001:T-012:commit-rework1:A1c
+- Commit：096eb34
 
 <!-- 每次 A1c/A2 追加一条，格式见协议第 4 节；优先用 finish-report.sh 自动写入 -->
 <!-- A1w 不写这里，记 WORKLOG；G3 接受也记 WORKLOG -->

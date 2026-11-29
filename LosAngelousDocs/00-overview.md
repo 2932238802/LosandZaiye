@@ -24,9 +24,10 @@
 
 | 命令 | 用途 | 是否已验证 |
 |---|---|---|
-| `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64.exe" --path .` | 打开/运行游戏（编辑器内） | 否（尚无 project.godot） |
-| `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --quit` | 无头启动冒烟 | 否（T-001 后） |
-| `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 运行测试基线 | 否（T-012 后） |
+| 双击 `启动游戏.bat` | Windows 一键启动游戏（GUI） | 是（`--headless --quit` 转发路径已验证；GUI 窗口待人工） |
+| `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64.exe" --path .` | 直接运行游戏（GUI） | 是 |
+| `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --quit` | 无头启动冒烟 | 是 |
+| `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 运行测试基线 | 是（5 文件 / 198 断言 / 0 失败） |
 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --export-debug "Android" build/android/game.apk` | 导出 Android debug APK | 否（T-011 后） |
 
 ## 目录地图
