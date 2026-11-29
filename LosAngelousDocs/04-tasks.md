@@ -5,10 +5,10 @@
 
 ## 任务总览
 
-> **当前进行中**：无（PG-5a 已提交，待派发下一批）
-> **下一步**：T-019（求值器→视图绑定）
+> **当前进行中**：无（求值绑定已完成，待 G2 合流 / G3 评审）
+> **下一步**：T-025（导线双击删除与中点弯折，待本批提交后派发）
 > **阻塞**：T-011（Android 导出环境缺失，见 STATUS）
-> **当前门禁**：PG-5a 已提交 → T-019 待派发
+> **当前门禁**：T-019 完成 → G2 合流 → G3 评审
 > 当前门禁、并行组与阻塞以 `STATUS.md` 为准；改任务状态时，本表与下方任务卡必须同步。
 > 派单时把对应行改为 `DOING` 并在这里写明负责人；完成后改 `DONE` 并更新备注。
 > 备注里的 7 位十六进制是**交付该任务的 git commit 短哈希**（`git show <hash>` 可查看）；未提交任务不写。
@@ -34,12 +34,14 @@
 | T-016 | 电路模型只读访问与防御性拷贝 | DONE | 模型可靠性 | S | Dev | [dev](reports/dev-2026-11-29-T-016.md) | G3 有条件通过 |
 | T-017 | 将记录文件迁入文档根 | DONE | 工作流目录 | S | Doc/Steward | — | check-docs 0/0；记录根已切换 |
 | T-018 | 存档写入成功后再回写 doc.id | TODO | R-004 | S | Dev | — | 评审 P3-3 |
-| T-019 | 画布接入求值器与视图绑定 | TODO | R-001/R-002 | M | Dev | — | T-005 遗留：开关→电平/导线颜色 |
+| T-019 | 画布接入求值器与视图绑定 | DONE | R-001/R-002 | M | Dev | [dev](reports/dev-2026-11-29-T-019.md) | 开关→电平/灯/导线颜色联动 |
 | T-020 | 编辑器场景装配与元件不重叠 | DONE | R-002 | M | Dev | [dev](reports/dev-2026-11-29-T-020.md) | 场景装配 + 2×2 占位校验；GUI UAT 待人工 |
 | T-021 | 元件视觉统一矩形（Godot） | DONE | R-007 | S | Dev | [dev](reports/dev-2026-11-29-T-021.md) | 六类统一矩形；GUI 观感待 UAT |
 | T-022 | 移动端接入与触摸 release 修复 | TODO | R-005/R-002 | M | Dev | — | PG-4 P2-1/2/3：SafeArea、自动恢复、触摸清理 |
 | T-023 | 关卡交互收口：自动判定与白名单提示 | TODO | R-003 | S | Dev | — | PG-4 P2-4/5 |
 | T-024 | 教学节奏与自由模式引导 | TODO | R-003/R-006 | M | Dev | — | 毕业时刻、半加器顶点关、沙盒种子挑战 |
+| T-025 | 导线双击删除与中点弯折 | TODO | R-002 | M | Dev | — | draw.io 式中点手柄；waypoints 序列化 |
+| T-026 | 求值绑定回归：撤销/整图载入视图刷新 | TODO | R-001 | S | Dev | — | T-019 P2-2：补视图刷新断言 |
 
 ### T-001 建立 Godot 工程骨架与导出基线（状态：DONE）
 
@@ -307,7 +309,9 @@
 - 风险：低
 - 规模：S
 
-### T-019 画布接入求值器与视图绑定（状态：TODO）
+### T-019 画布接入求值器与视图绑定（状态：DONE）
+
+- 状态说明：开发完成（G2，2026-11-29），待评审；总览表由 Doc 维护，DOING→DONE 由 Doc 同步。
 
 - 来源：T-005 报告未验证项（`reports/dev-2026-11-29-T-005.md`）
 - 关联需求：R-001 / AC-001-1；R-002 / AC-002-10
@@ -319,6 +323,7 @@
 - 回归范围：Core 求值、Editor 视图
 - 发布/回滚：新增绑定层，可回退
 - 风险：每帧求值导致性能问题；只在图变更/开关切换时求值。
+- 完成证据（2026-11-29）：画布 `ensure_ready` 实例化唯一 `CircuitEvaluator` 并订阅自身 `graph_changed`（放置/移动提交/连线/删线/开关切换/撤销重做/整图载入），标脏后 `evaluate_dirty()` 一次，空闲帧命中缓存不重算（`get_evaluation_count()` 可验证）。元件电平经 `signal_evaluated` 回写 `ComponentView.set_level`，导线高/低由结果字典 `get_value(源元件, 源端口)` 回写 `WireView`，振荡元件用 `set_oscillating` 红色边框提示。`editor.tscn` / `level_play.tscn` 复用 `canvas.tscn` 自动获得绑定；关卡判定 `TruthTableChecker` 仍在图副本上求值，不污染玩家画布。新增 `canvas_test` 用例：开关切换同帧更新、删线下游归零并重连恢复、AND/OR/NOT/XOR 门视图联动、反馈环标红不卡死、空闲缓存/变更重算、编辑器与关卡场景绑定、判定副本隔离。全量 `用例文件 12 / 断言 1570 / 失败 0`（退出码 0），冒烟退出码 0。GUI 颜色观感与真机 UAT 未验证。
 - 规模：M
 
 ### T-020 编辑器场景装配与元件不重叠（状态：DONE）
@@ -394,6 +399,34 @@
 - 风险：毕业反馈过长打断节奏；控制为一次性短提示。
 - 规模：M
 
+### T-025 导线双击删除与中点弯折（状态：TODO）
+
+- 来源：用户新需求（D-018）
+- 关联需求：R-002 / AC-002-11、AC-002-12
+- 目标：双击导线（触屏双击）删除；单击选中后在线段中点显示可拖拽手柄，拖动生成/移动弯折点；弯折点写入 `wires[].waypoints` 并随存档/作品码保存；跨桥只影响绘制，不参与手柄计算。
+- 涉及文件/模块：`scripts/editor/canvas.gd`、`wire_view.gd`、`selection.gd`、`scripts/core/circuit_graph.gd`、`scripts/persistence/codec.gd`、`tests/cases/canvas_test.gd`、`core_model_test.gd`。
+- 前置依赖：T-005、T-019
+- DoR：D-018 与 03-design §2.2/§5 已记录 —— 满足
+- 验证方式：双击/双触导线删除并触发求值；选中显示手柄；拖拽生成正交弯折；保存/读取后 waypoints 保留；带跨桥的导线每条逻辑线段只有一个中点；全量测试 0 失败。
+- 回归范围：连线、跨桥、存档/作品码
+- 发布/回滚：交互层 + 序列化字段，可回退
+- 风险：弯折点与跨桥/端口吸附冲突，需先吸附再布线。
+- 规模：M
+
+### T-026 求值绑定回归：撤销/整图载入视图刷新（状态：TODO）
+
+- 来源：CR-001 / Review T-019 P2-2（`reports/review-2026-11-29-T-019.md`）
+- 关联需求：R-001 / AC-001-1；R-002 / AC-002-10
+- 目标：为「撤销/重做」「整图载入」触发求值后的视图刷新补回归断言，防止只改代码路径、没有防线。
+- 涉及文件/模块：`tests/cases/canvas_test.gd`、`scripts/editor/canvas.gd`。
+- 前置依赖：T-019
+- DoR：P2-2 已记录 / 现有画布测试可用 —— 满足
+- 验证方式：撤销/重做后元件电平/导线颜色刷新；整图载入后视图刷新；全量测试 0 失败。
+- 回归范围：Editor 求值绑定
+- 发布/回滚：测试补充
+- 风险：低
+- 规模：S
+
 ## 并行组
 
 | 组 | 任务 | 前提 |
@@ -405,7 +438,7 @@
 | PG-2c | T-003 | T-016 完成（模型 API 冻结后） |
 | PG-3 | T-003、T-005、T-010 | T-002/T-004/T-014 完成 |
 | PG-4 | T-006、T-007、T-011 | T-005、T-003、T-010 完成 |
-| PG-5 | T-008、T-018、T-019、T-020、T-021、T-022、T-023、T-024 | T-007、T-009、T-005/T-003、T-004、T-006 完成 |
+| PG-5 | T-008、T-018、T-019、T-020、T-021、T-022、T-023、T-024、T-025、T-026 | T-007、T-009、T-005/T-003、T-004、T-006 完成 |
 
 > 默认最多 3 个写代理并行；同一文件不得被两个任务同时修改。
 
@@ -413,13 +446,13 @@
 
 | AC | 验证方式（自动化测试 / 手工步骤） | 对应任务 | 状态 |
 |---|---|---|---|
-| AC-001-1 | 手工：开关-灯连线切换 | T-003、T-004 | 求值层自动断言通过（`evaluator_test` 开关-灯/结果信号）；端到端待 T-005 与 UAT |
-| AC-001-2 | 自动化：AND 真值表 | T-003、T-012 | `evaluator_test` AND 真值表全组合通过 |
-| AC-001-3 | 自动化：OR/NOT/XOR 真值表 | T-003、T-012 | `evaluator_test` OR/NOT/XOR 真值表全组合通过 |
-| AC-001-4 | 自动化：删线后下游归零 | T-003、T-005 | `evaluator_test` disconnect/remove_wire 后下游归零通过；画布删线后发 `graph_changed` 并刷新导线（`canvas_test`）；端到端 1 帧刷新待 UAT |
+| AC-001-1 | 手工：开关-灯连线切换 | T-003、T-004、T-019 | 求值层自动断言通过（`evaluator_test` 开关-灯/结果信号）；画布端到端：开关切换同一帧更新开关/灯视图与导线高电平（`canvas_test::test_switch_toggle_updates_levels_and_wire_within_frame`）；GUI 观感待 UAT |
+| AC-001-2 | 自动化：AND 真值表 | T-003、T-012、T-019 | `evaluator_test` AND 真值表全组合通过；画布 AND 门输出与下游灯视图随输入更新（`canvas_test::test_gate_views_follow_evaluator`） |
+| AC-001-3 | 自动化：OR/NOT/XOR 真值表 | T-003、T-012、T-019 | `evaluator_test` OR/NOT/XOR 真值表全组合通过；画布 OR/NOT/XOR 门输出与下游灯视图随输入更新（`canvas_test::test_gate_views_follow_evaluator`） |
+| AC-001-4 | 自动化：删线后下游归零 | T-003、T-005、T-019 | `evaluator_test` disconnect/remove_wire 后下游归零通过；画布删线后同一帧下游灯/导线归零、重新连线恢复（`canvas_test::test_delete_wire_zeroes_downstream_views`）；GUI 观感待 UAT |
 | AC-001-5 | 自动化/手工：同输入端口重复连接 | T-002、T-005 | 数据层拒绝重复入线（`core_model_test`）；编辑器按 §2.3 第 6 条替换旧线并给出失败原因（`canvas_test` 自动断言），提示文案待 UAT |
-| AC-001-6 | 自动化：反馈环 50 轮内终止 | T-003、T-012 | `evaluator_test` 单 NOT 与 NOT+AND 环有限轮次终止、振荡标记通过 |
-| AC-001-7 | 自动化：悬空输入默认低 | T-003、T-012 | `evaluator_test` 悬空输入默认低通过 |
+| AC-001-6 | 自动化：反馈环 50 轮内终止 | T-003、T-012、T-019 | `evaluator_test` 单 NOT 与 NOT+AND 环有限轮次终止、振荡标记通过；画布反馈环不卡死并给元件标红（`canvas_test::test_feedback_loop_marks_oscillating_without_hanging`） |
+| AC-001-7 | 自动化：悬空输入默认低 | T-003、T-012、T-019 | `evaluator_test` 悬空输入默认低通过；画布删除入线后下游灯视图回落低电平（`canvas_test::test_delete_wire_zeroes_downstream_views`） |
 | AC-002-1 | 手工：元件栏拖放 | T-004、T-005、T-020 | T-004 拖拽来源自动断言通过；画布引擎 drop 放置 + 32px 吸附实现（`canvas.gd`）；编辑器场景装配并绑定元件栏，拖入 AND 创建完整视图、端口完整、可连线（`canvas_test::test_editor_scene_binds_palette_and_drop_creates_full_component`）；2×2 同格/部分重叠放置与移动被拒绝并给出提示，不同格可放，固定元件预置占位生效（`test_same_cell_placement_rejected_and_different_cell_allowed`、`test_move_into_occupied_cell_rejected`、`test_preset_fixed_components_reserve_cells`）；真实拖放手感与 GUI 观感待 UAT |
 | AC-002-2 | 手工：端口连线/空白取消 | T-005 | 连线/替换/反向拒绝自动断言通过（`canvas_test`）；空白取消与拖拽预览待手工 UAT |
 | AC-002-3 | 手工：选择与删除 | T-005 | 删线、删元件连带删线自动断言通过（`canvas_test`）；点击选中高亮待 UAT |
@@ -429,7 +462,9 @@
 | AC-002-7 | 手工：缩放后端口热区 | T-005、T-006 | 自动断言 0.5×/2.0× 下屏幕热区均 ≥24px（`test_port_hotzone_scales_with_zoom`、`test_port_hotzone_stays_24px_after_zoom`）；0.5× 下端口可完成连线（`test_canvas_zoom_scaled_port_hotzone_drives_wire`）；真机点击手感待 T-011/UAT |
 | AC-002-8 | 手工：两条导线交叉处跨桥、未误连 | T-005 | 跨桥方向纯函数（水平左右/垂直上下）与交叉插入、拓扑不变自动断言通过（`canvas_test`）；截图观感待 UAT |
 | AC-002-9 | 手工：拖入 AND 与预置 AND 外观/端口一致 | T-004、T-005、T-020 | 拖入/预置/重建均走同一 `ComponentRegistry` + `ComponentView.setup`；自动断言拖入 AND 端口完整、64x64（`canvas_test`）；编辑器场景从元件栏拖入 AND 创建完整 `ComponentView` 并可连线（`test_editor_scene_binds_palette_and_drop_creates_full_component`）；屏幕外观一致与真实拖拽观感待 UAT |
-| AC-002-10 | 手工/自动化：拖入元件可连线并参与求值，删除连带删线 | T-003、T-005、T-020 | 自动断言拖入元件完整端口、可连线、经 `CircuitEvaluator` 得真值（`canvas_test::test_dropped_components_full_ports_and_evaluate`）、删元件连带删线；编辑器场景从元件栏拖入开关与门并完成连线（`test_editor_scene_binds_palette_and_drop_creates_full_component`）；手工 UAT 待人工 |
+| AC-002-10 | 手工/自动化：拖入元件可连线并参与求值，删除连带删线 | T-003、T-005、T-020、T-019 | 自动断言拖入元件完整端口、可连线、经 `CircuitEvaluator` 得真值（`canvas_test::test_dropped_components_full_ports_and_evaluate`）、删元件连带删线；编辑器场景从元件栏拖入开关与门并完成连线（`test_editor_scene_binds_palette_and_drop_creates_full_component`）；画布求值→视图联动：开关/门/灯/导线随求值更新（`test_switch_toggle_updates_levels_and_wire_within_frame`、`test_gate_views_follow_evaluator`）；手工 UAT 待人工 |
+| AC-002-11 | 手工：双击导线删除并触发求值刷新 | T-025 | 待验证 |
+| AC-002-12 | 手工：单击导线显示中点手柄，拖拽生成正交弯折 | T-025 | 待验证 |
 | AC-003-1 | 代码检查 + 新增一关不改核心 | T-007 | 自动化通过（`levels_test::test_level_def_loads_two_levels_from_json`：同一 LevelDef 解析 L01/L02 两份 JSON；`test_level_def_rejects_invalid_data` 覆盖未知元件/端口/表结构拒绝） |
 | AC-003-2 | 手工：第 1 关自动判定 | T-008 | 正式 L01（`resources/levels/01_wire.json`，开关 A→灯 Y）结构加载与全组合判定自动化通过（`levels_test::test_real_levels_pass_truth_table_with_correct_circuit`、`test_real_levels_reject_wrong_circuit`）；GUI 真实拖拽与自动判定手感待 UAT 与 T-023 |
 | AC-003-3 | 手工：5 关递进与提示 | T-008 | 5 关数据/递进自动化通过（`levels_test::test_real_teaching_levels_load_and_match_catalog`：L01→L05 顺序、allowed 递进 AND/OR/NOT/XOR、中文标题与提示、目录标题一致；`test_real_levels_pass_truth_table_with_correct_circuit` 逐关全组合通关）；真实玩家按提示手工通关 UAT 待人工 |
@@ -453,7 +488,7 @@
 | AC-006-4 | 手工：返回路径/Android 返回键 | T-010、T-011 | 页面路由/返回与主菜单不退出自动断言通过（`ui_flow_test`）；Android 真机返回键待 T-011 |
 | AC-006-5 | 手工：版本号显示 | T-010 | 主菜单版本号来自 `application/config/version` 自动断言通过（`ui_flow_test`）；显示位置待 UAT |
 | AC-007-1 | 手工/配置检查：最近邻 + 整数缩放，截图放大无模糊 | T-001、T-014 | 自动断言通过（最近邻/整数缩放/浅底 #F4F5F2）；4× 截图视觉待 UAT |
-| AC-007-2 | 手工：元件/导线/端口配色与描边 | T-004、T-014 | 调色板/描边常量自动断言通过；元件体/端口/类型色/电平色自动断言通过；屏幕观感待 UAT |
+| AC-007-2 | 手工：元件/导线/端口配色与描边 | T-004、T-014、T-019 | 调色板/描边常量自动断言通过；元件体/端口/类型色/电平色自动断言通过；导线高/低电平颜色随求值结果切换（`canvas_test::test_switch_toggle_updates_levels_and_wire_within_frame`）；屏幕观感待 UAT |
 | AC-007-3 | 手工：UI 主题一致性 | T-010、T-014 | `theme.tres` 自动断言通过（主/次按钮、面板、文本）；页面走查待 T-010 与 UAT |
 | AC-007-4 | 手工：网格对齐与 1× 直线锐利 | T-005、T-014 | 网格 32 常量与 2D 像素对齐配置自动断言通过；1× 直线视觉待 T-005 与 UAT |
 | AC-007-5 | 手工：缩放保持最近邻 | T-005、T-014 | 最近邻过滤 + `msaa_2d=0` 自动断言通过；缩放视觉待 T-005 与 UAT |

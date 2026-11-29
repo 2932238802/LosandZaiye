@@ -67,10 +67,12 @@ assets/          icons/  (Android 图标等)
   ],
   "wires": [
     { "id": "w1", "from": { "component": "sw1", "port": "out" },
-      "to": { "component": "lamp1", "port": "in" } }
+      "to": { "component": "lamp1", "port": "in" }, "waypoints": [] }
   ]
 }
 ```
+
+- `wires[].waypoints` 可选：数组元素为网格坐标 `{x,y}`，用于保存玩家拖拽出的弯折点；空数组或缺失时按默认三段正交路由。
 
 校验规则：
 
@@ -87,7 +89,7 @@ assets/          icons/  (Android 图标等)
 1. 值为 `bool`；未连接输入 = `false`。
 2. 求值触发：图结构变化、开关状态变化、关卡判定切换输入；**不每帧全图重算**。
 3. 求值方式：按组件 ID 排序做确定性迭代；DAG 场景一轮内完成，含环场景最多 `max(50, N*2)` 轮。
-4. 环判定：超过轮次上限仍未收敛 → 标记该子图为 `oscillating`，保持最后一次值，UI 以闪烁边框提示，不崩溃、不无限循环。
+4. 环判定：超过轮次上限仍未收敛 → 标记该子图为 `oscillating`，保持最后一次值，UI 以红色边框提示（v0.1 稳定，不闪烁），不崩溃、不无限循环。
 5. 结果信号：`signal_evaluated(component_id: String, outputs: Dictionary)`；视图只读取结果，不参与计算。
 6. 单输入端口被重复连接：`CircuitGraph.connect_ports()` 返回失败并给出原因；编辑器负责提示与替换策略（默认替换旧线）。
 7. API 命名：`connect_ports(from_component, from_port, to_component, to_port)` / `disconnect_ports(from_component, from_port, to_component, to_port)` / `remove_wire(wire_id)`——避免与 Godot `Object.connect/disconnect` 原生方法重名；断线按端点匹配。
@@ -218,6 +220,9 @@ func list(query: Dictionary = {}) -> Array
 - 端口吸附半径：≥ 24px（1x），命中优先于元件体拖动。
 - 画布缩放范围 0.5×–2.0×；内容边界外留 200px 可平移余量。
 - 双指手势开始后，取消当前单指连线预览。
+- 导线编辑：单击导线选中并显示各线段中点手柄；拖动手柄在该线段插入/移动弯折点，路径保持正交重排；双击（触屏双击）直接删除导线。
+- 弯折点存入 `wires[].waypoints`（可选数组），序列化/作品码保留；没有弯折点时按默认三段路由。
+- 跨桥只影响绘制，不参与手柄与逻辑线段计算；手柄按 `waypoints` 路由后的逻辑线段计算，每条逻辑线段一个中点。
 - 撤销/重做基于图快照（JSON dict），上限 20 步；新操作清空重做栈。
 - **元件栏拖入 = 创建完整元件实例**：必须复用同一 `ComponentDef` 与 `ComponentView`，带完整端口、可连线、可求值；不得使用无端口的简化令牌。预置元件与拖入元件只差 `fixed` 标记，不差外观与端口。
 
@@ -253,7 +258,7 @@ func list(query: Dictionary = {}) -> Array
 | NOT | `#8B4BC2` | 同上 |
 | XOR | `#D64545` | 同上 |
 | 选中 | `#111315` | 黑色虚线外框（浅底上最醒目） |
-| 错误/振荡 | `#D93025` | 闪烁描边 |
+| 错误/振荡 | `#D93025` | 红色描边（v0.1 稳定，不闪烁） |
 
 规则：
 
