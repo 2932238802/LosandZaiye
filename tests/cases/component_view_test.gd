@@ -1,8 +1,8 @@
 extends "res://tests/test_case.gd"
 
-## 元件视觉与元件栏用例（T-004 / R-001、R-002、R-007）。
-## 覆盖：64x64 元件体与视觉常量、端口数量/位置来自 ComponentDef、六类类型色、
-## 高/低电平与灯点亮、选中/错误态接口、元件栏六条目与拖拽信号（AC-002-1 的来源侧）。
+## 元件视觉与元件栏用例（T-004、T-021 / R-001、R-002、R-007）。
+## 覆盖：64x64 统一矩形体与视觉常量、类型标签与端口编号、端口数量/位置来自 ComponentDef、
+## 六类类型色、高/低电平与灯点亮、选中/错误态接口、元件栏六条目与拖拽信号（AC-002-1 的来源侧）。
 ## 实际绘制观感（颜色在屏幕上的效果）仍需 PC 运行与 UAT 截图，不在本用例内声称通过。
 
 const PixelStyle = preload("res://scripts/ui/pixel_style.gd")
@@ -36,6 +36,57 @@ func test_component_size_and_visual_tokens() -> void:
 	assert_eq(view.get_type_strip_height(), 10, "顶部类型色带 10px")
 	assert_eq(view.get_port_diameter(), 8, "端口直径 8px")
 	assert_eq(view.get_port_hotzone_size(), 24, "端口热区 24px")
+	view.free()
+	done()
+
+
+## AC-007-7 / D-015：六类元件统一 64x64 矩形体；
+## 类型只由标签、顶部色带与端口数量/编号区分，外轮廓没有异形 path。
+func test_uniform_rectangular_body() -> void:
+	var view = load(COMPONENT_VIEW_SCENE).instantiate()
+	assert_true(view != null, "元件视图场景可实例化")
+	if view == null:
+		done()
+		return
+
+	var expected_labels: Dictionary = {
+		"input_switch": "SW",
+		"output_lamp": "LAMP",
+		"and_gate": "AND",
+		"or_gate": "OR",
+		"not_gate": "NOT",
+		"xor_gate": "XOR",
+	}
+	var expected_outline: PackedVector2Array = PackedVector2Array([
+		Vector2(0, 0), Vector2(64, 0), Vector2(64, 64), Vector2(0, 64),
+	])
+
+	for component_type in TYPES:
+		assert_true(view.setup(component_type), "%s 视图初始化成功" % component_type)
+		assert_eq(view.get_body_size(), Vector2(64, 64), "%s 统一 64x64" % component_type)
+		assert_eq(view.get_body_shape(), "rect", "%s 矩形体形状" % component_type)
+		assert_eq(view.get_body_outline(), expected_outline, "%s 外轮廓只有 4 个矩形角点" % component_type)
+		assert_eq(view.get_label(), expected_labels[component_type], "%s 类型标签" % component_type)
+		assert_eq(view.get_type_strip_height(), 10, "%s 顶部色带 10px" % component_type)
+		assert_eq(view.get_outline_width(), 2, "%s 黑色描边 2px" % component_type)
+		assert_eq(view.get_port_diameter(), 8, "%s 端口 8px" % component_type)
+		assert_eq(view.get_port_hotzone_size(), 24, "%s 端口热区 24px" % component_type)
+
+		var definition: Variant = ComponentRegistry.get_def(component_type)
+		assert_true(definition != null, "%s 在注册表中" % component_type)
+		if definition == null:
+			continue
+		var numbers: Dictionary = view.get_port_numbers()
+		var expected_total: int = definition.input_ports.size() + definition.output_ports.size()
+		assert_eq(numbers.size(), expected_total, "%s 端口编号数量与 ComponentDef 一致" % component_type)
+		assert_eq(view.get_port_positions().size(), expected_total, "%s 端口数量与 ComponentDef 一致" % component_type)
+		for index in range(definition.input_ports.size()):
+			var port_name: String = String(definition.input_ports[index])
+			assert_eq(numbers.get(port_name, ""), str(index + 1), "%s 输入端口 %s 编号" % [component_type, port_name])
+		for index in range(definition.output_ports.size()):
+			var port_name: String = String(definition.output_ports[index])
+			assert_eq(numbers.get(port_name, ""), str(index + 1), "%s 输出端口 %s 编号" % [component_type, port_name])
+
 	view.free()
 	done()
 

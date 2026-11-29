@@ -1,6 +1,8 @@
 extends "res://tests/test_case.gd"
 
 ## T-007 关卡系统用例（CR-001 / R-003 / AC-003-1、2、4、5、6 中可自动化的部分）。
+## T-008 追加：验证 resources/levels 下 5 个正式教学关的结构、目录顺序与标题、
+## 正确电路全组合通过、未搭/错误电路失败（AC-003-2、AC-003-3 的可自动化部分）。
 ## 覆盖：关卡 JSON 加载与拒绝、真值表全组合判定与失败定位、通关持久化、
 ## 重置不丢通关记录、4/5 与 5/5 解锁边界、玩法场景加载与规则限制。
 ## GUI 观感、真实拖拽与真机 UAT 仍需人工验证（见报告未验证项）。
@@ -14,6 +16,15 @@ const ProgressScript = preload("res://scripts/persistence/progress.gd")
 const WIRE_LEVEL_PATH: String = "res://tests/fixtures/levels/wire_level.json"
 const AND_LEVEL_PATH: String = "res://tests/fixtures/levels/and_level.json"
 const LEVEL_PLAY_SCENE: String = "res://scenes/levels/level_play.tscn"
+
+## 正式 5 关（03-design §3.2）：id / 文件名 / 顺序 / 主题 / 允许元件 / 正确电路所需门。
+const REAL_LEVELS: Array = [
+	{ "id": "L01", "file": "01_wire.json", "order": 1, "title": "点亮灯泡", "allowed": [], "gate": "" },
+	{ "id": "L02", "file": "02_and.json", "order": 2, "title": "与门", "allowed": ["and_gate"], "gate": "and_gate" },
+	{ "id": "L03", "file": "03_or.json", "order": 3, "title": "或门", "allowed": ["or_gate"], "gate": "or_gate" },
+	{ "id": "L04", "file": "04_not.json", "order": 4, "title": "非门", "allowed": ["not_gate"], "gate": "not_gate" },
+	{ "id": "L05", "file": "05_xor.json", "order": 5, "title": "异或门", "allowed": ["xor_gate"], "gate": "xor_gate" },
+]
 
 var _temp_dirs: Array[String] = []
 
@@ -277,6 +288,143 @@ func test_level_play_scene_loads_level_and_enforces_rules() -> void:
 	scene.free()
 	_cleanup_temp_dirs()
 	done()
+
+
+# ---------------------------------------------------------------------------
+# T-008 正式 5 关内容（AC-003-2、AC-003-3）
+# ---------------------------------------------------------------------------
+
+func test_real_teaching_levels_load_and_match_catalog() -> void:
+	var paths: Array = LevelRunnerScript.level_file_paths()
+	assert_eq(paths.size(), 5, "resources/levels 恰好 5 份教学关")
+	assert_eq(LevelCatalogScript.count(), 5, "关卡目录固定 5 关")
+
+	for index in range(REAL_LEVELS.size()):
+		var spec: Dictionary = REAL_LEVELS[index]
+		var level_id: String = String(spec["id"])
+		var expected_path: String = LevelRunnerScript.LEVELS_DIR.path_join(String(spec["file"]))
+		assert_eq(
+			String(LevelRunnerScript.find_level_path(level_id)),
+			expected_path,
+			"%s 可按 id 定位到 %s" % [level_id, spec["file"]]
+		)
+
+		var loaded: Array = LevelRunnerScript.load_level_file(expected_path)
+		assert_eq(String(loaded[0]), "", "%s 通过结构校验" % level_id)
+		if loaded[0] != "":
+			continue
+		var level = loaded[1]
+		assert_eq(String(level.id), level_id, "%s id" % level_id)
+		assert_eq(int(level.order), int(spec["order"]), "%s order" % level_id)
+		assert_true(level.title.contains(String(spec["title"])), "%s 中文标题：%s" % [level_id, level.title])
+		assert_false(level.hint.strip_edges().is_empty(), "%s 有中文提示" % level_id)
+		assert_eq(
+			level.get_truth_table().size(),
+			level.get_required_combinations(),
+			"%s 目标真值表覆盖全部输入组合" % level_id
+		)
+
+		var allowed: Array = spec["allowed"]
+		assert_eq(level.allowed_components.size(), allowed.size(), "%s 允许元件数量" % level_id)
+		for component_type in allowed:
+			assert_true(level.allowed_components.has(String(component_type)), "%s 允许 %s" % [level_id, component_type])
+
+		assert_eq(String(LevelCatalogScript.LEVEL_IDS[index]), level_id, "目录第 %d 关 id 一致" % (index + 1))
+		assert_true(
+			String(LevelCatalogScript.LEVEL_TITLES[index]).contains(String(spec["title"])),
+			"目录第 %d 关标题与关卡一致" % (index + 1)
+		)
+	done()
+
+
+func test_real_levels_pass_truth_table_with_correct_circuit() -> void:
+	for spec in REAL_LEVELS:
+		var level_id: String = String(spec["id"])
+		var level = _load_real_level(level_id)
+		assert_true(level != null, "%s 可加载" % level_id)
+		if level == null:
+			continue
+
+		var runner = LevelRunnerScript.new()
+		assert_eq(runner.setup(level, null), "", "%s 初始图搭建成功" % level_id)
+		assert_true(
+			_build_correct_circuit(runner, String(spec["gate"])),
+			"%s 正确电路搭建完成" % level_id
+		)
+
+		var result: Dictionary = runner.check()
+		assert_true(bool(result["ok"]), "%s 正确电路全组合通过" % level_id)
+		assert_eq(
+			int(result["checked_combinations"]),
+			int(level.get_required_combinations()),
+			"%s 遍历全部输入组合" % level_id
+		)
+		assert_eq((result["failures"] as Array).size(), 0, "%s 无失败项" % level_id)
+	done()
+
+
+func test_real_levels_reject_wrong_circuit() -> void:
+	for spec in REAL_LEVELS:
+		var level_id: String = String(spec["id"])
+		var level = _load_real_level(level_id)
+		assert_true(level != null, "%s 可加载" % level_id)
+		if level == null:
+			continue
+
+		var runner = LevelRunnerScript.new()
+		assert_eq(runner.setup(level, null), "", "%s 初始图搭建成功" % level_id)
+		var result: Dictionary = runner.check()
+		assert_false(bool(result["ok"]), "%s 未搭电路时判定失败" % level_id)
+		assert_eq(
+			int(result["checked_combinations"]),
+			int(level.get_required_combinations()),
+			"%s 失败时仍遍历全部组合" % level_id
+		)
+		assert_true((result["failures"] as Array).size() > 0, "%s 返回失败项" % level_id)
+
+	# 语义错误的电路：L05 用「或」替代「异或」，只在 A、B 同为高时暴露差异。
+	var xor_level = _load_real_level("L05")
+	var xor_runner = LevelRunnerScript.new()
+	assert_eq(xor_runner.setup(xor_level, null), "", "L05 初始图搭建成功")
+	assert_eq(xor_runner.graph.add_component("G", "or_gate", Vector2i(5, 2)), "", "L05 放置或门")
+	assert_true(bool(xor_runner.graph.connect_ports("A", "out", "G", "a")["ok"]), "L05 A 接入或门")
+	assert_true(bool(xor_runner.graph.connect_ports("B", "out", "G", "b")["ok"]), "L05 B 接入或门")
+	assert_true(bool(xor_runner.graph.connect_ports("G", "out", "Y", "in")["ok"]), "L05 或门输出接灯")
+
+	var wrong_result: Dictionary = xor_runner.check()
+	assert_false(bool(wrong_result["ok"]), "L05 用或门替代异或门判定失败")
+	var wrong_failures: Array = wrong_result["failures"]
+	assert_eq(wrong_failures.size(), 1, "L05 仅高-高组合不符")
+	if wrong_failures.size() == 1:
+		var failure: Dictionary = wrong_failures[0]
+		assert_eq(int(failure["row"]), 4, "L05 失败定位到真值表第 4 行")
+		assert_false(bool(failure["expected"]), "L05 第 4 行期望灯灭")
+		assert_true(bool(failure["actual"]), "L05 第 4 行实际灯亮")
+	done()
+
+
+## 按关卡类型搭出正确电路：L01 直连；其余接线到对应门后接灯。
+func _build_correct_circuit(runner: Variant, gate_type: String) -> bool:
+	if runner == null or runner.graph == null:
+		return false
+	if gate_type == "":
+		return bool(runner.graph.connect_ports("A", "out", "Y", "in")["ok"])
+	if runner.graph.add_component("G", gate_type, Vector2i(5, 2)) != "":
+		return false
+	var ok: bool = bool(runner.graph.connect_ports("A", "out", "G", "a")["ok"])
+	if gate_type != "not_gate":
+		ok = ok and bool(runner.graph.connect_ports("B", "out", "G", "b")["ok"])
+	return ok and bool(runner.graph.connect_ports("G", "out", "Y", "in")["ok"])
+
+
+func _load_real_level(level_id: String) -> Variant:
+	var path: String = LevelRunnerScript.find_level_path(level_id)
+	if path == "":
+		return null
+	var loaded: Array = LevelRunnerScript.load_level_file(path)
+	if loaded[0] != "":
+		return null
+	return loaded[1]
 
 
 # ---------------------------------------------------------------------------

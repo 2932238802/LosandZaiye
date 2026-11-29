@@ -12,6 +12,7 @@ extends "res://tests/test_case.gd"
 ## 屏幕观感（颜色、光晕、拖动手感）与真机触屏仍需人工 UAT。
 
 const CanvasScene: PackedScene = preload("res://scenes/editor/canvas.tscn")
+const EditorScene: PackedScene = preload("res://scenes/editor/editor.tscn")
 const WireViewScript = preload("res://scripts/editor/wire_view.gd")
 const UndoStackScript = preload("res://scripts/editor/undo_stack.gd")
 const ComponentRegistryScript = preload("res://scripts/core/component_registry.gd")
@@ -270,4 +271,129 @@ func test_cross_bridge_inserted_without_topology_change() -> void:
 	assert_eq(canvas.get_wire_count(), 2, "画桥不新增导线")
 	assert_eq(canvas.get_graph().get_wire_count(), 2, "画桥不改变模型拓扑")
 	canvas.free()
+	done()
+
+
+# ---------------------------------------------------------------------------
+# 元件不重叠（T-020 / AC-002-1）与编辑器场景装配（AC-002-9/10）
+# ---------------------------------------------------------------------------
+
+func test_same_cell_placement_rejected_and_different_cell_allowed() -> void:
+	var canvas = _new_canvas()
+	var gate_id: String = canvas.add_component("and_gate", Vector2i(2, 2))
+	assert_true(gate_id != "", "首次放置成功")
+	assert_true(canvas.is_cell_occupied(Vector2i(2, 2)), "左上格被占")
+	assert_true(canvas.is_cell_occupied(Vector2i(3, 3)), "元件占满 2×2 格")
+	assert_false(canvas.is_cell_occupied(Vector2i(4, 2)), "相邻格未被占")
+	assert_false(canvas.can_place_at(Vector2i(2, 2)), "同格不可再放置")
+
+	var same: String = canvas.add_component("or_gate", Vector2i(2, 2))
+	assert_eq(same, "", "同一 2×2 格二次放置被拒绝")
+	assert_true(canvas.get_last_message().contains("占用"), "拒绝原因可见")
+
+	var overlap: String = canvas.add_component("or_gate", Vector2i(3, 3))
+	assert_eq(overlap, "", "与已有元件部分重叠也被拒绝")
+
+	var free: String = canvas.add_component("or_gate", Vector2i(4, 2))
+	assert_true(free != "", "相邻不同格可放置")
+	assert_eq(canvas.get_graph().get_component_count(), 2, "只有成功放置进入模型")
+	canvas.free()
+	done()
+
+
+func test_move_into_occupied_cell_rejected() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 2))
+	assert_true(switch_id != "" and lamp_id != "", "两个元件放置成功")
+
+	assert_false(canvas.move_component(lamp_id, Vector2i(2, 2)), "移动到已占用格被拒绝")
+	assert_eq(canvas.get_graph().get_component(lamp_id)["pos"], Vector2i(8, 2), "被拒绝后位置不变")
+	assert_true(canvas.get_last_message().contains("占用"), "移动拒绝原因可见")
+
+	assert_true(canvas.move_component(lamp_id, Vector2i(2, 5)), "移动到空闲格成功")
+	assert_eq(canvas.get_graph().get_component(lamp_id)["pos"], Vector2i(2, 5), "移动后位置更新")
+	canvas.free()
+	done()
+
+
+func test_preset_fixed_components_reserve_cells() -> void:
+	var canvas = _new_canvas()
+	var snapshot: Dictionary = {
+		"schema_version": 1,
+		"kind": "circuit",
+		"id": "level",
+		"name": "预置关卡",
+		"author": "",
+		"created_at": "",
+		"updated_at": "",
+		"components": [
+			{"id": "fixed_and", "type": "and_gate", "pos": {"x": 6, "y": 2}, "rotation": 0},
+		],
+		"wires": [],
+	}
+	assert_eq(canvas.load_graph(snapshot), "", "固定元件预置可载入（不受占位校验拦截）")
+	assert_eq(canvas.get_graph().get_component_count(), 1, "预置元件进入模型")
+	assert_false(canvas.can_place_at(Vector2i(6, 2)), "预置元件左上格占位生效")
+	assert_false(canvas.can_place_at(Vector2i(7, 2)), "预置元件右上格占位生效")
+	assert_true(canvas.can_place_at(Vector2i(8, 2)), "预置元件右侧空闲格可放置")
+
+	assert_eq(canvas.add_component("and_gate", Vector2i(6, 2)), "", "与固定元件同格放置被拒绝")
+	assert_eq(canvas.get_graph().get_component_count(), 1, "被拒绝后图不变")
+	assert_true(canvas.get_last_message().contains("占用"), "拒绝原因可见")
+	canvas.free()
+	done()
+
+
+func test_editor_scene_binds_palette_and_drop_creates_full_component() -> void:
+	var editor = EditorScene.instantiate()
+	editor.ensure_ready()
+	var palette = editor.get_palette()
+	var canvas = editor.get_editor_canvas()
+	assert_true(palette != null, "编辑器挂载元件栏")
+	assert_true(canvas != null, "编辑器挂载画布")
+	if palette == null or canvas == null:
+		editor.free()
+		done()
+		return
+	assert_eq(palette.get_entry_count(), 6, "元件栏 6 类条目")
+	assert_true(
+		palette.component_drag_started.is_connected(Callable(canvas, "_on_palette_drag_started")),
+		"画布已绑定元件栏拖拽信号"
+	)
+
+	palette.request_drag("and_gate")
+	canvas.call("_drop_data", Vector2(320, 320), {})
+	var ids: Array = canvas.get_component_ids()
+	assert_eq(ids.size(), 1, "元件栏拖入 AND 创建 1 个元件")
+	var gate_id: String = String(ids[0])
+	var gate_view: Variant = canvas.get_component_view(gate_id)
+	assert_true(gate_view != null, "拖入元件有视图")
+	var gate_def: Variant = ComponentRegistryScript.get_def("and_gate")
+	assert_eq(
+		gate_view.get_port_positions().size(),
+		gate_def.input_ports.size() + gate_def.output_ports.size(),
+		"拖入 AND 端口完整"
+	)
+	assert_eq(gate_view.get_body_size(), Vector2(64, 64), "拖入元件为 64x64")
+
+	palette.request_drag("input_switch")
+	canvas.call("_drop_data", Vector2(640, 320), {})
+	assert_eq(canvas.get_component_ids().size(), 2, "可继续拖入开关")
+	var switch_id: String = ""
+	for component in canvas.get_graph().get_components():
+		if String(component["type"]) == "input_switch":
+			switch_id = String(component["id"])
+	assert_true(switch_id != "", "可定位拖入的开关")
+	assert_true(
+		bool(canvas.connect_ports(switch_id, "out", gate_id, "a")["ok"]),
+		"拖入元件的端口可连线"
+	)
+
+	# 同格再拖入被拒绝，并在编辑器状态栏显示可见提示。
+	palette.request_drag("or_gate")
+	canvas.call("_drop_data", Vector2(320, 320), {})
+	assert_eq(canvas.get_component_ids().size(), 2, "同格二次拖入被拒绝")
+	assert_true(editor.get_status_text().contains("占用"), "编辑器状态栏显示占用提示")
+	editor.free()
 	done()

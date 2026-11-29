@@ -1,17 +1,32 @@
 class_name ComponentView
 extends Node2D
 
-## 元件视图（T-004 / R-001、R-002、R-007）。
+## 元件视图（T-004、T-021 / R-001、R-002、R-007）。
 ## 单一事实来源：LosAngelousDocs/03-design.md §2.1（端口）与 §6（视觉规范）。
 ## 只负责把模型数据画出来；不参与求值、拖放、连线或存档（分别归 T-003/T-005/T-009）。
-## 元件体占位 64x64，原点在左上角；端口位置一律从 ComponentDef 读取，不硬编码端口数。
+## 六类元件统一 64x64 矩形体（AC-007-7 / D-015）：类型只由顶部 10px 色带、标签与
+## 端口数量/编号区分，不使用 D 形/三角/盾形等异形外轮廓；原点在左上角。
+## 端口位置一律从 ComponentDef 读取，不硬编码端口数。
 
 const PixelStyle = preload("res://scripts/ui/pixel_style.gd")
 const ComponentRegistry = preload("res://scripts/core/component_registry.gd")
 
-## 闸门符号内部绘制区域（相对元件体原点），留出端口与色带空间。
-const SYMBOL_MIN: Vector2 = Vector2(14, 18)
-const SYMBOL_MAX: Vector2 = Vector2(50, 48)
+## 统一矩形体契约：所有已注册元件的 get_body_shape() 都返回该值。
+const BODY_SHAPE_RECT: String = "rect"
+
+## 类型标签（03-design §6.2）：唯一的文字类型标识，居中绘制在色带下方。
+const TYPE_LABELS: Dictionary = {
+	"input_switch": "SW",
+	"output_lamp": "LAMP",
+	"and_gate": "AND",
+	"or_gate": "OR",
+	"not_gate": "NOT",
+	"xor_gate": "XOR",
+}
+
+const LABEL_FONT_SIZE: int = 16
+const LABEL_BASELINE_Y: int = 34
+const PORT_NUMBER_FONT_SIZE: int = 12
 
 var component_type: String = ""
 var _def: Variant = null
@@ -89,6 +104,46 @@ static func get_type_color_for(type: String) -> Color:
 
 func get_type_color() -> Color:
 	return get_type_color_for(component_type)
+
+
+## 类型标签（SW/LAMP/AND/OR/NOT/XOR）；未知类型返回空串。
+static func get_label_for(type: String) -> String:
+	return String(TYPE_LABELS.get(type, ""))
+
+
+func get_label() -> String:
+	return get_label_for(component_type)
+
+
+## 元件体外轮廓形状；所有已注册元件统一为 "rect"（AC-007-7 / D-015）。
+func get_body_shape() -> String:
+	return BODY_SHAPE_RECT if component_type != "" else ""
+
+
+## 元件体外轮廓角点（左上、右上、右下、左下），共 4 个矩形角点；
+## 未初始化时为空数组。异形轮廓会在这里暴露为更多/非矩形点。
+func get_body_outline() -> PackedVector2Array:
+	if component_type == "":
+		return PackedVector2Array()
+	var size: Vector2 = get_body_size()
+	return PackedVector2Array([
+		Vector2.ZERO,
+		Vector2(size.x, 0.0),
+		size,
+		Vector2(0.0, size.y),
+	])
+
+
+## 端口名 → 编号：输入按 ComponentDef 顺序为 "1".."n"，输出为 "1".."m"。
+func get_port_numbers() -> Dictionary:
+	var numbers: Dictionary = {}
+	if _def == null:
+		return numbers
+	for index in range(_def.input_ports.size()):
+		numbers[String(_def.input_ports[index])] = str(index + 1)
+	for index in range(_def.output_ports.size()):
+		numbers[String(_def.output_ports[index])] = str(index + 1)
+	return numbers
 
 
 ## 端口名 → 元件局部坐标（左上角为原点）；无端口时为空字典。
@@ -194,17 +249,52 @@ func _draw() -> void:
 	# 顶部类型色带（10px），只作类型提示的小面积彩色。
 	draw_rect(Rect2(Vector2.ZERO, Vector2(body.size.x, float(PixelStyle.TYPE_STRIP_HEIGHT))), get_type_color(), true)
 
-	_draw_type_symbol()
+	# 统一矩形体：内部只有标签与状态小图元，没有异形轮廓。
+	_draw_label()
+	_draw_state_indicator()
 
 	# 统一 2px 黑色描边，最后画以盖住内部图形溢出的部分。
 	draw_rect(body, PixelStyle.OUTLINE, false, float(PixelStyle.OUTLINE_WIDTH))
 
 	_draw_ports()
+	_draw_port_numbers()
 
 	if _selected:
 		_draw_dashed_rect(body.grow(4.0), PixelStyle.SELECTION, float(PixelStyle.SELECTION_WIDTH))
 	if _error:
 		draw_rect(body.grow(6.0), PixelStyle.ERROR, false, 3.0)
+
+
+## 类型标签居中绘制在色带下方，是六类元件唯一的文字类型标识。
+func _draw_label() -> void:
+	var text: String = get_label()
+	if text == "":
+		return
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return
+	var text_size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, LABEL_FONT_SIZE)
+	var position: Vector2 = Vector2(
+		round((get_body_size().x - text_size.x) * 0.5),
+		float(LABEL_BASELINE_Y)
+	)
+	draw_string(font, position, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, LABEL_FONT_SIZE, PixelStyle.TEXT)
+
+
+## 状态小图元（开关拨片、灯亮指示）：只改变内部小方块的颜色/位置，
+## 不改变 64x64 矩形外轮廓（D-015）。选中/错误/电平钩子保持不变。
+func _draw_state_indicator() -> void:
+	match component_type:
+		"input_switch":
+			var track: Rect2 = Rect2(Vector2(18, 46), Vector2(28, 12))
+			draw_rect(track, PixelStyle.FILL_SECONDARY, true)
+			draw_rect(track, PixelStyle.OUTLINE, false, 2.0)
+			var knob_x: float = 34.0 if _high else 20.0
+			draw_rect(Rect2(Vector2(knob_x, 47), Vector2(10, 10)), get_level_color(), true)
+		"output_lamp":
+			var lamp: Rect2 = Rect2(Vector2(46, 46), Vector2(12, 12))
+			draw_rect(lamp, PixelStyle.TYPE_LIGHT if is_lamp_lit() else PixelStyle.FILL_SECONDARY, true)
+			draw_rect(lamp, PixelStyle.OUTLINE, false, 2.0)
 
 
 func _draw_ports() -> void:
@@ -215,73 +305,21 @@ func _draw_ports() -> void:
 		draw_circle(position, radius, get_level_color())
 
 
-func _draw_type_symbol() -> void:
-	match component_type:
-		"input_switch":
-			_draw_switch_symbol()
-		"output_lamp":
-			_draw_lamp_symbol()
-		"and_gate":
-			_draw_and_symbol()
-		"or_gate":
-			_draw_or_symbol()
-		"not_gate":
-			_draw_not_symbol()
-		"xor_gate":
-			_draw_xor_symbol()
-
-
-func _draw_switch_symbol() -> void:
-	var track: Rect2 = Rect2(Vector2(18, 28), Vector2(28, 16))
-	draw_rect(track, PixelStyle.COMPONENT_BODY, true)
-	draw_rect(track, PixelStyle.OUTLINE, false, 2.0)
-	var knob_x: float = 32.0 if _high else 20.0
-	draw_rect(Rect2(Vector2(knob_x, 30), Vector2(12, 12)), get_level_color(), true)
-
-
-func _draw_lamp_symbol() -> void:
-	var center: Vector2 = Vector2(32, 36)
-	draw_circle(center, 12.0, PixelStyle.OUTLINE)
-	draw_circle(center, 10.0, PixelStyle.TYPE_LIGHT if is_lamp_lit() else PixelStyle.FILL_SECONDARY)
-	if not is_lamp_lit():
+## 端口编号：输入侧贴左边缘、输出侧贴右边缘，作为类型区分的辅助提示。
+func _draw_port_numbers() -> void:
+	var numbers: Dictionary = get_port_numbers()
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
 		return
-	# 点亮时补四条短光线，强化与低电平的明度差。
-	draw_line(Vector2(32, 18), Vector2(32, 14), PixelStyle.TYPE_LIGHT, 2.0)
-	draw_line(Vector2(32, 54), Vector2(32, 58), PixelStyle.TYPE_LIGHT, 2.0)
-	draw_line(Vector2(14, 36), Vector2(10, 36), PixelStyle.TYPE_LIGHT, 2.0)
-	draw_line(Vector2(50, 36), Vector2(54, 36), PixelStyle.TYPE_LIGHT, 2.0)
-
-
-func _draw_and_symbol() -> void:
-	var left: float = SYMBOL_MIN.x + 2.0
-	draw_line(Vector2(left, SYMBOL_MIN.y), Vector2(left, SYMBOL_MAX.y), PixelStyle.OUTLINE, 2.0)
-	draw_line(Vector2(left, SYMBOL_MIN.y), Vector2(34, SYMBOL_MIN.y), PixelStyle.OUTLINE, 2.0)
-	draw_line(Vector2(left, SYMBOL_MAX.y), Vector2(34, SYMBOL_MAX.y), PixelStyle.OUTLINE, 2.0)
-	draw_arc(Vector2(34, 32), 14.0, -PI * 0.5, PI * 0.5, 16, PixelStyle.OUTLINE, 2.0, false)
-
-
-func _draw_or_symbol() -> void:
-	var points: PackedVector2Array = PackedVector2Array([
-		Vector2(16, 20), Vector2(30, 20), Vector2(46, 32), Vector2(30, 44),
-		Vector2(16, 44), Vector2(23, 32), Vector2(16, 20),
-	])
-	draw_polyline(points, PixelStyle.OUTLINE, 2.0, false)
-
-
-func _draw_not_symbol() -> void:
-	var points: PackedVector2Array = PackedVector2Array([
-		Vector2(16, 18), Vector2(16, 46), Vector2(42, 32), Vector2(16, 18),
-	])
-	draw_polyline(points, PixelStyle.OUTLINE, 2.0, false)
-	draw_circle(Vector2(46, 32), 3.0, PixelStyle.OUTLINE)
-
-
-func _draw_xor_symbol() -> void:
-	_draw_or_symbol()
-	var extra: PackedVector2Array = PackedVector2Array([
-		Vector2(11, 20), Vector2(17, 26), Vector2(17, 38), Vector2(11, 44),
-	])
-	draw_polyline(extra, PixelStyle.OUTLINE, 2.0, false)
+	for port_name in _port_positions:
+		var number: String = String(numbers.get(port_name, ""))
+		if number == "":
+			continue
+		var text_size: Vector2 = font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PORT_NUMBER_FONT_SIZE)
+		var port_position: Vector2 = _port_positions[port_name]
+		var x: float = 4.0 if port_position.x <= 0.0 else round(get_body_size().x - 4.0 - text_size.x)
+		var baseline: float = round(port_position.y + float(PORT_NUMBER_FONT_SIZE) * 0.35)
+		draw_string(font, Vector2(x, baseline), number, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PORT_NUMBER_FONT_SIZE, PixelStyle.TEXT_SECONDARY)
 
 
 func _draw_dashed_rect(rect: Rect2, color: Color, width: float) -> void:

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "L03",
+  "order": 3,
+  "title": "或门：任意一个按下就亮",
+  "hint": "把 A、B 分别接到「或」门的两个输入，再把「或」的输出接到灯 Y；A、B 任意一个打开灯就亮。",
+  "allowed_components": ["or_gate"],
+  "fixed_components": [
+    { "id": "A", "type": "input_switch", "pos": { "x": 1, "y": 1 }, "label": "A", "state": false },
+    { "id": "B", "type": "input_switch", "pos": { "x": 1, "y": 4 }, "label": "B", "state": false },
+    { "id": "Y", "type": "output_lamp", "pos": { "x": 9, "y": 2 }, "label": "Y" }
+  ],
+  "goal": {
+    "type": "truth_table",
+    "inputs": [
+      { "component": "A", "key": "A" },
+      { "component": "B", "key": "B" }
+    ],
+    "outputs": [ { "component": "Y", "key": "Y" } ],
+    "table": [
+      { "A": false, "B": false, "Y": false },
+      { "A": false, "B": true, "Y": true },
+      { "A": true, "B": false, "Y": true },
+      { "A": true, "B": true, "Y": true }
+    ]
+  }
+}

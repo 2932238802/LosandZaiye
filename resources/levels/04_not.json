@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "L04",
+  "order": 4,
+  "title": "非门：把信号反过来",
+  "hint": "把 A 接到「非」门的输入，再把「非」的输出接到灯 Y；A 关闭时灯亮，A 打开时灯灭。",
+  "allowed_components": ["not_gate"],
+  "fixed_components": [
+    { "id": "A", "type": "input_switch", "pos": { "x": 1, "y": 3 }, "label": "A", "state": false },
+    { "id": "Y", "type": "output_lamp", "pos": { "x": 9, "y": 3 }, "label": "Y" }
+  ],
+  "goal": {
+    "type": "truth_table",
+    "inputs": [ { "component": "A", "key": "A" } ],
+    "outputs": [ { "component": "Y", "key": "Y" } ],
+    "table": [
+      { "A": false, "Y": true },
+      { "A": true, "Y": false }
+    ]
+  }
+}

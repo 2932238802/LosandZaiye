@@ -15,6 +15,8 @@ extends Control
 
 signal graph_changed
 signal selection_changed
+## 放置/移动因网格占用被拒绝时发出，供宿主场景显示可见提示（T-020）。
+signal placement_rejected(message: String)
 
 const PixelStyle = preload("res://scripts/ui/pixel_style.gd")
 const ComponentRegistry = preload("res://scripts/core/component_registry.gd")
@@ -157,6 +159,18 @@ func get_component_ids() -> Array:
 func get_component_view(component_id: String) -> Variant:
 	ensure_ready()
 	return _views.get(component_id, null)
+
+
+## 以 grid_pos 为左上角放置元件是否与已有 2×2 占位冲突（T-020）。
+## ignore_component_id 用于移动自身；关卡预置元件同样计入占用。
+func can_place_at(grid_pos: Vector2i, ignore_component_id: String = "") -> bool:
+	ensure_ready()
+	return _graph.can_place_at(grid_pos, ignore_component_id)
+
+
+func is_cell_occupied(cell: Vector2i, ignore_component_id: String = "") -> bool:
+	ensure_ready()
+	return _graph.is_cell_occupied(cell, ignore_component_id)
 
 
 func get_wire_count() -> int:
@@ -337,6 +351,9 @@ func add_component(component_type: String, grid_pos: Vector2i, record_undo: bool
 	if _level_rules_enabled and not _allowed_types.has(component_type):
 		_last_message = "本关不允许放置该元件：%s" % component_type
 		return ""
+	if not _graph.can_place_at(grid_pos):
+		_reject_placement("该位置已被占用，无法放置元件")
+		return ""
 	var component_id: String = _alloc_component_id()
 	var error: String = _graph.add_component(component_id, component_type, grid_pos)
 	if error != "":
@@ -355,6 +372,9 @@ func add_component(component_type: String, grid_pos: Vector2i, record_undo: bool
 ## 松手时再提交一次快照。
 func move_component(component_id: String, grid_pos: Vector2i, record_undo: bool = true) -> bool:
 	ensure_ready()
+	if not _graph.can_place_at(grid_pos, component_id):
+		_reject_placement("该位置已被占用，无法移动元件")
+		return false
 	var error: String = _graph.move_component(component_id, grid_pos)
 	if error != "":
 		_last_message = error
@@ -815,6 +835,9 @@ func _drag_component_to(local_position: Vector2) -> void:
 	var current: Vector2i = Vector2i(int(round(view.position.x / float(GRID_SIZE))), int(round(view.position.y / float(GRID_SIZE))))
 	if current == grid_pos:
 		return
+	if not _graph.can_place_at(grid_pos, _drag_id):
+		_reject_placement("该位置已被占用，无法移动元件")
+		return
 	if _graph.move_component(_drag_id, grid_pos) != "":
 		return
 	view.position = Vector2(grid_pos) * float(GRID_SIZE)
@@ -931,6 +954,14 @@ func _snapshot() -> Dictionary:
 
 func _commit_undo() -> void:
 	_undo.commit(_snapshot())
+
+
+## 统一处理放置/移动被拒绝：记录消息并通知宿主显示提示；重复消息不重复刷屏。
+func _reject_placement(message: String) -> void:
+	if _last_message == message:
+		return
+	_last_message = message
+	placement_rejected.emit(message)
 
 
 # ---------------------------------------------------------------------------

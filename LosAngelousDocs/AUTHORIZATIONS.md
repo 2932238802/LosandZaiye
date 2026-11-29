@@ -60,6 +60,21 @@ escalate_when:
 
 <!-- auth:rows -->
 
+## AUTH-20261129-007
+
+- 时间：2026-11-29 18:22:06 +0800
+- CR/T：CR-001 / T-008/T-020/T-021
+- 动作：批准 PG-5a 单分支批次 commit（T-008/T-020/T-021 代码+测试+关卡+文档；排除并发 game-design 改动）
+- 级别：A1c
+- 策略条款：06-authorization §1.1 A1c（Review 在 G3 后批准，单分支 main）
+- 证据：D:/PROJECT/LosandZaiye/LosAngelousDocs/reports/review-2026-11-29-T-008-T-020-T-021.md
+- 批准：review-agent
+- 范围：resources/levels/01_wire.json~05_xor.json；scripts/core/circuit_graph.gd；scripts/editor/canvas.gd、component_view.gd、editor.gd；scenes/editor/editor.tscn；tests/cases/canvas_test.gd、component_view_test.gd、levels_test.gd；LosAngelousDocs/04-tasks.md（仅 T-008/T-020/T-021 hunk）、CHANGELOG.md、STATUS.md、00-overview.md、PROJECT_BRAIN.md、WORKLOG.md、reports/dev-2026-11-29-T-008.md、dev-2026-11-29-T-020.md、dev-2026-11-29-T-021.md、reports/review-2026-11-29-T-008-T-020-T-021.md、reports/review-index.md；不含 AGENTS.md、CLAUDE.md、03-design.md、05-decisions.md（D-016/game-design）及 04-tasks.md 的 T-024 hunk
+- 有效期：随 CR 结束
+- 撤销：否
+- 幂等键：CR-001:T-008/T-020/T-021:commit:A1c
+
+
 ## AUTH-20261129-006
 
 - 时间：2026-11-29 18:00:07 +0800

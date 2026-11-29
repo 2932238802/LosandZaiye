@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "L05",
+  "order": 5,
+  "title": "异或门：只有一个按下才亮",
+  "hint": "把 A、B 分别接到「异或」门的两个输入，再把「异或」的输出接到灯 Y；两个开关状态不同时灯亮，相同时灯灭。",
+  "allowed_components": ["xor_gate"],
+  "fixed_components": [
+    { "id": "A", "type": "input_switch", "pos": { "x": 1, "y": 1 }, "label": "A", "state": false },
+    { "id": "B", "type": "input_switch", "pos": { "x": 1, "y": 4 }, "label": "B", "state": false },
+    { "id": "Y", "type": "output_lamp", "pos": { "x": 9, "y": 2 }, "label": "Y" }
+  ],
+  "goal": {
+    "type": "truth_table",
+    "inputs": [
+      { "component": "A", "key": "A" },
+      { "component": "B", "key": "B" }
+    ],
+    "outputs": [ { "component": "Y", "key": "Y" } ],
+    "table": [
+      { "A": false, "B": false, "Y": false },
+      { "A": false, "B": true, "Y": true },
+      { "A": true, "B": false, "Y": true },
+      { "A": true, "B": true, "Y": false }
+    ]
+  }
+}

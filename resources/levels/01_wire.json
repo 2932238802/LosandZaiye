@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "L01",
+  "order": 1,
+  "title": "点亮灯泡",
+  "hint": "点一下开关 A，从它的输出端口拖一条线到灯 Y 的输入端口；连好后点「检查」。",
+  "allowed_components": [],
+  "fixed_components": [
+    { "id": "A", "type": "input_switch", "pos": { "x": 2, "y": 3 }, "label": "A", "state": false },
+    { "id": "Y", "type": "output_lamp", "pos": { "x": 8, "y": 3 }, "label": "Y" }
+  ],
+  "goal": {
+    "type": "truth_table",
+    "inputs": [ { "component": "A", "key": "A" } ],
+    "outputs": [ { "component": "Y", "key": "Y" } ],
+    "table": [
+      { "A": false, "Y": false },
+      { "A": true, "Y": true }
+    ]
+  }
+}

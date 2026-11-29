@@ -17,6 +17,10 @@ const SCHEMA_VERSION: int = 1
 const DOCUMENT_KIND: String = "circuit"
 const NAME_MAX_LENGTH: int = 40
 const AUTHOR_MAX_LENGTH: int = 24
+## 元件占位（T-020 / 03-design §6.2）：64×64 元件在 32px 网格上占 2×2 格，
+## pos 是左上角格坐标。只做占位查询，不强制 add_component/from_dict 拒绝重叠：
+## 关卡预置与旧存档允许固定元件占位，编辑器的放置/移动由 Canvas 层调用本类校验。
+const COMPONENT_FOOTPRINT: Vector2i = Vector2i(2, 2)
 ## 名称/作者名中不允许出现的字符（控制字符另行按码点判断）。
 const ILLEGAL_NAME_CHARS: String = "/\\:*?\"<>|"
 
@@ -186,6 +190,45 @@ func get_components() -> Array:
 
 func get_component_count() -> int:
 	return _components.size()
+
+
+# ---------------------------------------------------------------------------
+# 占位查询（T-020 / AC-002-1「元件不重叠」）
+# ---------------------------------------------------------------------------
+
+## 元件覆盖的 2×2 网格单元；元件不存在返回空数组。
+func get_component_cells(component_id: String) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	if not _components.has(component_id):
+		return cells
+	var grid_pos: Vector2i = _components[component_id]["pos"]
+	for dx in range(COMPONENT_FOOTPRINT.x):
+		for dy in range(COMPONENT_FOOTPRINT.y):
+			cells.append(grid_pos + Vector2i(dx, dy))
+	return cells
+
+
+## 该网格单元是否被任一元件（可排除 ignore_component_id 自身）占据。
+func is_cell_occupied(cell: Vector2i, ignore_component_id: String = "") -> bool:
+	for component_id in _components:
+		if String(component_id) == ignore_component_id:
+			continue
+		var grid_pos: Vector2i = _components[component_id]["pos"]
+		if (
+			cell.x >= grid_pos.x and cell.x < grid_pos.x + COMPONENT_FOOTPRINT.x
+			and cell.y >= grid_pos.y and cell.y < grid_pos.y + COMPONENT_FOOTPRINT.y
+		):
+			return true
+	return false
+
+
+## 以 pos 为左上角放置 2×2 元件是否与已有元件重叠；ignore_component_id 用于移动自身。
+func can_place_at(pos: Vector2i, ignore_component_id: String = "") -> bool:
+	for dx in range(COMPONENT_FOOTPRINT.x):
+		for dy in range(COMPONENT_FOOTPRINT.y):
+			if is_cell_occupied(pos + Vector2i(dx, dy), ignore_component_id):
+				return false
+	return true
 
 
 # ---------------------------------------------------------------------------
