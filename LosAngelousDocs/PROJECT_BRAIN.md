@@ -62,7 +62,7 @@
 | 改动 | 命令 | 最后验证 |
 |---|---|---|
 | 默认冒烟 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --quit` | 2026-11-29 通过（EXIT=0） |
-| 单元测试 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 2026-11-29 通过（10 文件 / 1097 断言 / 0 失败） |
+| 单元测试 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 2026-11-29 通过（12 文件 / 1276 断言 / 0 失败） |
 | Android 导出 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --export-debug "Android" build/android/game.apk` | 未执行（待 T-011） |
 
 ## 6. 热点与雷区
@@ -106,6 +106,8 @@
 | D-011 | 持久化 Dictionary 信封、CRC 覆盖、进度容错 | T-009 | 05-decisions §D-011 |
 | D-012 | save_id 字符与长度约束 | T-009 | 05-decisions §D-012 |
 | D-013 | 记录文件放文档根 `LosAngelousDocs/` | T-017 | 05-decisions §D-013 |
+| D-014 | 决策文档采用「总览表 + 详情块」 | 文档/流程 | 05-decisions §D-014 |
+| D-015 | 元件统一矩形外观，仅端口数/色带/标签区分 | R-007/T-021 | 05-decisions §D-015 |
 
 ## 9. 最近变更（最多 10 条，Steward 维护）
 
@@ -116,6 +118,7 @@
 | 2026-11-29 | CR-001 / T-004,T-009,T-016 | 元件视觉、存档/作品码、模型只读访问 | Editor/Persistence/Core | `reports/dev-2026-11-29-T-009-rework1.md` 等 |
 | 2026-11-29 | CR-001 / T-017 | 记录文件迁入文档根；skill 默认记录根改为文档根 | 工作流 | `04-tasks.md` T-017 |
 | 2026-11-29 | CR-001 / T-003,T-005,T-010 | 求值引擎、画布/连线、主菜单/关卡选择/设置 | Core/Editor/UI | `reports/review-2026-11-29-T-003-T-005-T-010.md` |
+| 2026-11-29 | CR-001 / T-006,T-007,T-011 | 触屏/安全区/自动存档、关卡系统与真值表、Android 预设（导出阻塞） | Editor/Levels/Build | `reports/review-2026-11-29-T-006-T-007-T-011.md` |
 
 ## 10. 模块卡（大项目按需）
 

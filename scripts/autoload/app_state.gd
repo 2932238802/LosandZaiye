@@ -64,6 +64,13 @@ func get_volume() -> float:
 	return float(progress.get_volume())
 
 
+## 把当前进度写入 user://progress.json；返回 "" 或可展示错误（T-006 切后台自动保存）。
+func save_progress() -> String:
+	ensure_progress()
+	last_save_error = progress.save()
+	return last_save_error
+
+
 ## 设置并持久化音量；值由 Progress 截断到 0~1，非有限值被拒绝。
 ## 返回 false 表示未写入（非法值或保存失败），此时 `last_save_error` 有原因。
 func set_volume(value: float) -> bool:

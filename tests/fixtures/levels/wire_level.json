@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "L01",
+  "order": 1,
+  "title": "点亮灯泡",
+  "hint": "把开关接到灯：连好后点「检查」。",
+  "allowed_components": [],
+  "fixed_components": [
+    { "id": "S", "type": "input_switch", "pos": { "x": 2, "y": 3 }, "label": "S", "state": false },
+    { "id": "L", "type": "output_lamp", "pos": { "x": 8, "y": 3 }, "label": "L" }
+  ],
+  "goal": {
+    "type": "truth_table",
+    "inputs": [ { "component": "S", "key": "S" } ],
+    "outputs": [ { "component": "L", "key": "L" } ],
+    "table": [
+      { "S": false, "L": false },
+      { "S": true, "L": true }
+    ]
+  }
+}

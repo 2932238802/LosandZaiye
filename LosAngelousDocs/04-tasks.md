@@ -5,8 +5,9 @@
 
 ## 任务总览
 
-> **当前进行中**：无（PG-3 已提交，待派发 PG-4）
-> **当前门禁**：G3 已接受 → PG-4 待派发
+> **当前进行中**：无（PG-4 完成，待 G2 合流 / G3 评审）
+> **阻塞**：T-011（Android 导出环境缺失，见 STATUS）
+> **当前门禁**：PG-4 完成 → G2 合流 → G3 评审
 > 当前门禁、并行组与阻塞以 `STATUS.md` 为准；改任务状态时，本表与下方任务卡必须同步。
 > 派单时把对应行改为 `DOING` 并在这里写明负责人；完成后改 `DONE` 并更新备注。
 > 备注里的 7 位十六进制是**交付该任务的 git commit 短哈希**（`git show <hash>` 可查看）；未提交任务不写。
@@ -19,12 +20,12 @@
 | T-003 | 实现信号求值引擎与环检测 | DONE | R-001 | M | Dev | [dev](reports/dev-2026-11-29-T-003.md) | G3 有条件通过 |
 | T-004 | 实现元件栏与元件视觉 | DONE | R-001/R-002 | M | Dev | [dev](reports/dev-2026-11-29-T-004.md) / [review](reports/review-2026-11-29-T-004-T-009-T-016.md) | G3 有条件通过 |
 | T-005 | 实现画布与连线交互 | DONE | R-002 | L | Dev | [dev](reports/dev-2026-11-29-T-005.md) | G3 有条件通过；求值接入转 T-019；场景装配转 T-020 |
-| T-006 | 实现触屏手势与移动端适配 | TODO | R-002/R-005 | M | Dev | — | 依赖 T-005 |
-| T-007 | 实现关卡系统与真值表判定 | TODO | R-003 | M | Dev | — | 依赖 T-003 |
+| T-006 | 实现触屏手势与移动端适配 | DONE | R-002/R-005 | M | Dev | [dev](reports/dev-2026-11-29-T-006.md) | 单指/双指、安全区、切后台；真机待 UAT |
+| T-007 | 实现关卡系统与真值表判定 | DONE | R-003 | M | Dev | [dev](reports/dev-2026-11-29-T-007.md) | 关卡加载/判定/解锁/玩法场景 |
 | T-008 | 编写 5 个递进教学关内容 | TODO | R-003 | M | Dev | — | 依赖 T-007 |
 | T-009 | 实现本地存档与作品码 | DONE | R-004 | M | Dev | [dev](reports/dev-2026-11-29-T-009-rework1.md) / [review](reports/review-2026-11-29-T-009-rework1.md) | G3 有条件通过（`AUTH-20261129-004`） |
 | T-010 | 实现主菜单、关卡选择与设置 | DONE | R-006 | M | Dev | [dev](reports/dev-2026-11-29-T-010.md) | G3 有条件通过；AC-006-2 待 T-007 |
-| T-011 | Android 导出与真机验证 | TODO | R-005 | M | Dev | — | 待 Android SDK |
+| T-011 | Android 导出与真机验证 | **BLOCKED** | R-005 | M | Dev | — | 缺 JDK / Android SDK / Godot 导出模板；预设已细化 |
 | T-012 | 建立 headless 测试基线 | DONE | 全局质量 | S | Dev | [dev](reports/dev-2026-11-29-T-001-T-012.md) / [review](reports/review-2026-11-29-T-012-rework1.md) | `096eb34` |
 | T-013 | 发布合规准备清单 | TODO | 发行约束 | S | Doc | — | 软著/版号/TapTap |
 | T-014 | 建立明亮黑白灰像素视觉基线 | DONE | R-007 | M | Dev | [dev](reports/dev-2026-11-29-T-014.md) | `4a96c35` |
@@ -34,6 +35,9 @@
 | T-018 | 存档写入成功后再回写 doc.id | TODO | R-004 | S | Dev | — | 评审 P3-3 |
 | T-019 | 画布接入求值器与视图绑定 | TODO | R-001/R-002 | M | Dev | — | T-005 遗留：开关→电平/导线颜色 |
 | T-020 | 编辑器场景装配与元件不重叠 | TODO | R-002 | M | Dev | — | PG-3 P2-1/2：Palette+Canvas 同场景、禁止同格叠加 |
+| T-021 | 元件视觉统一矩形（Godot） | TODO | R-007 | S | Dev | — | 替换 T-004 的 D 形/三角/盾形；HTML 已改 |
+| T-022 | 移动端接入与触摸 release 修复 | TODO | R-005/R-002 | M | Dev | — | PG-4 P2-1/2/3：SafeArea、自动恢复、触摸清理 |
+| T-023 | 关卡交互收口：自动判定与白名单提示 | TODO | R-003 | S | Dev | — | PG-4 P2-4/5 |
 
 ### T-001 建立 Godot 工程骨架与导出基线（状态：DONE）
 
@@ -111,21 +115,24 @@
 - 证据：`tests/cases/canvas_test.gd`（11 用例，含拖入元件完整端口/可求值）与 `tests/cases/core_model_test.gd::test_move_and_switch_state_api` 自动断言通过；全量 `用例文件 10 / 断言 1097 / 失败 0`，退出码 0。
 - 规模：L
 
-### T-006 实现触屏手势与移动端适配（状态：TODO）
+### T-006 实现触屏手势与移动端适配（状态：DONE）
+
+- 实现状态：开发完成（G2，2026-11-29）；任务总览表由 Doc 维护，待其同步后置 DONE。
 
 - 来源：CR-001 / R-002、R-005（v1）
 - 关联需求：R-002 / AC-002-6；R-005 / AC-005-2、AC-005-3、AC-005-5
 - 目标：统一输入抽象（鼠标/触摸）；单指拖拽、双指缩放平移；安全区；切后台恢复。
-- 涉及文件/模块：`scripts/editor/input_router.gd`、`scenes/ui/safe_area.gd`、`project.godot` 输入配置。
+- 涉及文件/模块：`scripts/editor/input_router.gd`、`scripts/ui/safe_area.gd`、`scripts/editor/canvas.gd`、`scripts/autoload/app_state.gd`、`tests/cases/touch_input_test.gd`；`project.godot` 显示/输入基线未改。
 - 前置依赖：T-005
 - DoR：手势冲突规则已记录 / Android 设备可用 —— 满足
 - 验证方式：Android 真机完成第 1 关；20:9 机型截图检查安全区。
 - 回归范围：PC 鼠标路径
 - 发布/回滚：配置可回退
 - 风险：手势冲突（拖元件 vs 平移画布）；用长按/端口起手判定。
+- 完成证据（2026-11-29）：`InputRouter` 把鼠标与原始触摸归一为 press/move/release/cancel/gesture_*，忽略触摸模拟鼠标（device=-1）避免重复；起手优先级端口 > 元件 > 导线，双指开始先发 cancel 取消单指连线预览/拖动；端口屏幕热区在 0.5×/1×/2× 均 ≥24px。`EditorCanvas` 统一消费指针动作，双指以中心平移 + 距离比缩放，取消拖动时元件回起手格。`SafeArea` 纯函数计算 16:9 / 20:9 安全矩形并支持 DisplayServer 安全区换算。`NOTIFICATION_APPLICATION_PAUSED` 经 `SaveManager` 自动存档画布、经 `AppState.save_progress()` 保存进度，`restore_autosave()` 可恢复。`touch_input_test` 14 用例覆盖上述可测部分；全量 headless `用例文件 12 / 断言 1276 / 失败 0`（退出码 0），冒烟退出码 0。真机触屏、APK 安装与 20:9 实机安全区仍待 T-011/UAT。
 - 规模：M
 
-### T-007 实现关卡系统与真值表判定（状态：TODO）
+### T-007 实现关卡系统与真值表判定（状态：DONE）
 
 - 来源：CR-001 / R-003（v1）
 - 关联需求：R-003 / AC-003-1、AC-003-2、AC-003-4、AC-003-5、AC-003-6
@@ -137,6 +144,7 @@
 - 回归范围：存档读写
 - 发布/回滚：纯新增文件
 - 风险：判定与玩家搭建的输入端口映射不一致；关卡定义显式绑定输入/输出元件 ID。
+- 完成证据（2026-11-29）：新增 `scripts/levels/{level_def,level_runner,truth_table_checker,level_play}.gd`、`scenes/levels/level_play.tscn`、`tests/cases/levels_test.gd` 与 `tests/fixtures/levels/` 两份测试关卡；`canvas.gd` 增加整图载入与关卡规则（固定元件不可删、`allowed_components` 白名单）。`levels_test` 7 用例覆盖 JSON 加载/拒绝、全组合通过、失败行号-期望-实际定位、通关持久化、重置保留记录、4/5 与 5/5 解锁、玩法场景加载与规则限制（T-007 自身 103 断言）；同批全量 headless `用例文件 12 / 断言 1276 / 失败 0`（退出码 0，含并行 T-006 新增用例）；冒烟与 `level_play` 场景启动退出码 0。判定在电路副本上进行，不改变玩家画布开关；正式 5 关内容与文案仍归 T-008。GUI 观感、真实拖拽与真机 UAT 未验证。
 - 规模：M
 
 ### T-008 编写 5 个递进教学关内容（状态：TODO）
@@ -183,18 +191,20 @@
 - 风险：与 T-007 的进度接口耦合；先按接口编程。
 - 规模：M
 
-### T-011 Android 导出与真机验证（状态：TODO）
+### T-011 Android 导出与真机验证（状态：BLOCKED）
 
 - 来源：CR-001 / R-005（v1）
 - 关联需求：R-005 / AC-005-2
 - 目标：Android debug APK 构建、图标/启动画面、横屏锁定、安全区、真机安装运行。
 - 涉及文件/模块：`export_presets.cfg`、`assets/icons/`、`project.godot`（display/window）。
 - 前置依赖：T-001、T-010（可选 T-006）
-- DoR：Android SDK/JDK 路径可用 / keystore（debug）就绪 —— 待验证
+- DoR：Android SDK/JDK 路径可用 / keystore（debug）就绪 —— **不满足（2026-11-29 探测）**：本机无有效 JDK（`JAVA_HOME` 未设、`java`/`keytool` 不存在）、无 Android SDK（`ANDROID_HOME`/`ANDROID_SDK_ROOT` 未设，所需 `platform-tools`/`build-tools`/`adb`/`apksigner` 均缺失）、Godot 导出模板目录为空（缺 `android_debug.apk`/`android_release.apk`）、无 debug keystore。
 - 验证方式：`godot --headless --export-debug "Android" build/android/game.apk`；真机安装并完成第 1 关。
 - 回归范围：PC 构建
 - 发布/回滚：删除导出产物
 - 风险：导出模板缺失；需在 G1 后确认本机 Android 环境。
+- 完成证据（2026-11-29）：`export_presets.cfg` 已细化（包名 `com.losandzaiye.game`、版本 `0.1.0`、`arm64-v8a` + `armeabi-v7a`、无自定义权限、默认 debug keystore）；横屏沿用 `project.godot` `display/window/handheld/orientation=0`，未改显示/输入基线；`assets/icons/` 为空，暂用引擎默认图标占位。导出命令退出码 1，`build/android/` 未产出 APK；PC 冒烟退出码 0、核心/画布/求值/存档/UI 用例全通过（详见 `reports/dev-2026-11-29-T-011.md`）。
+- 阻塞：本机 Android 导出环境缺失（JDK / Android SDK / 导出模板 / debug keystore）。需用户提供 JDK 与 Android SDK 路径、安装 Godot 4.7.2 导出模板后复跑导出与真机 UAT。
 - 规模：M
 
 ### T-012 建立无第三方依赖的 headless 测试基线（状态：DONE）
@@ -322,6 +332,48 @@
 - 风险：不重叠规则可能影响关卡预置布局，需允许预置元件固定占位。
 - 规模：M
 
+### T-021 元件视觉统一矩形（Godot）（状态：TODO）
+
+- 来源：用户反馈 / D-015（`05-decisions.md` §D-015）
+- 关联需求：R-007 / AC-007-7
+- 目标：`ComponentView` 六类元件统一 64×64 矩形体，仅顶部色带、标签、端口数量/编号不同；移除 D 形/三角/盾形路径；更新 `component_view_test`。
+- 涉及文件/模块：`scripts/editor/component_view.gd`、`tests/cases/component_view_test.gd`、`resources/theme/theme.tres`。
+- 前置依赖：T-004
+- DoR：D-015 已记录 / 现有元件视图测试可用 —— 满足
+- 验证方式：六类 body 均为矩形；端口数量与 `ComponentDef` 一致；选中/错误/电平平色不退化；全量测试 0 失败。
+- 回归范围：Editor 元件视图、T-005 画布
+- 发布/回滚：视图层替换
+- 风险：低
+- 规模：S
+
+### T-022 移动端接入与触摸 release 修复（状态：TODO）
+
+- 来源：CR-001 / Review PG-4 P2-1/P2-2/P2-3（`reports/review-2026-11-29-T-006-T-007-T-011.md`）
+- 关联需求：R-005 / AC-005-3、AC-005-5；R-002 / AC-002-6
+- 目标：把 `SafeArea` 挂载到 UI/玩法场景；启动调用 `restore_autosave()`；修复画布内按下、画布外抬起导致触摸索引残留的问题。
+- 涉及文件/模块：`scripts/ui/safe_area.gd`、`scripts/editor/canvas.gd`、`scripts/editor/input_router.gd`、`scenes/levels/level_play.tscn`、`tests/cases/touch_input_test.gd`。
+- 前置依赖：T-006、T-007
+- DoR：P2-1/2/3 已记录 / 现有触摸与安全区工具可用 —— 满足
+- 验证方式：20:9 场景安全区生效；启动恢复自动存档；画布内外抬起不残留触摸索引；全量测试 0 失败。
+- 回归范围：Editor 输入、UI 安全区、自动存档
+- 发布/回滚：接入层，可回退
+- 风险：恢复自动存档与关卡初始状态可能冲突，需明确优先级。
+- 规模：M
+
+### T-023 关卡交互收口：自动判定与白名单提示（状态：TODO）
+
+- 来源：CR-001 / Review PG-4 P2-4/P2-5
+- 关联需求：R-003 / AC-003-2；R-002 / AC-002-9
+- 目标：明确并实现“搭建正确后自动判定”（或改文档为手动检查）；白名单外元件拖入时在玩法 UI 显示可见提示，不再只写内部变量。
+- 涉及文件/模块：`scripts/levels/level_runner.gd`、`level_play.gd`、`scripts/editor/canvas.gd`。
+- 前置依赖：T-007
+- DoR：P2-4/5 已记录 / 关卡场景可用 —— 满足
+- 验证方式：正确电路自动/手动判定路径与文档一致；白名单外拖入有可见提示；全量测试 0 失败。
+- 回归范围：关卡判定、编辑器放置
+- 发布/回滚：行为调整
+- 风险：自动判定可能频繁触发；需去抖。
+- 规模：S
+
 ## 并行组
 
 | 组 | 任务 | 前提 |
@@ -333,7 +385,7 @@
 | PG-2c | T-003 | T-016 完成（模型 API 冻结后） |
 | PG-3 | T-003、T-005、T-010 | T-002/T-004/T-014 完成 |
 | PG-4 | T-006、T-007、T-011 | T-005、T-003、T-010 完成 |
-| PG-5 | T-008、T-018、T-019、T-020 | T-007、T-009、T-005/T-003 完成 |
+| PG-5 | T-008、T-018、T-019、T-020、T-021、T-022、T-023 | T-007、T-009、T-005/T-003、T-004、T-006 完成 |
 
 > 默认最多 3 个写代理并行；同一文件不得被两个任务同时修改。
 
@@ -353,17 +405,17 @@
 | AC-002-3 | 手工：选择与删除 | T-005 | 删线、删元件连带删线自动断言通过（`canvas_test`）；点击选中高亮待 UAT |
 | AC-002-4 | 手工：缩放平移边界 | T-005 | 缩放 0.5×–2.0× 钳制与平移钳制实现并自动断言缩放边界；实际平移手感待 UAT |
 | AC-002-5 | 自动化：撤销栈 20 步 | T-005 | 自动断言通过（`canvas_test::test_undo_stack_caps_at_20_and_clears_redo`：封顶 20、20 步撤销/重做、新操作清空重做） |
-| AC-002-6 | 真机：单指/双指手势 | T-006 | 待验证 |
-| AC-002-7 | 手工：缩放后端口热区 | T-005、T-006 | 自动断言 0.5×/2.0× 下屏幕热区均 ≥24px（`test_port_hotzone_scales_with_zoom`）；真机点击手感待 T-006/UAT |
+| AC-002-6 | 真机：单指/双指手势 | T-006 | 自动断言手势分类（单指点击/拖元件/端口拖线、双指画布手势）、双指开始取消单指动作、端口优先与双指取消回位（`touch_input_test`）；真机触屏手感待 T-011/UAT |
+| AC-002-7 | 手工：缩放后端口热区 | T-005、T-006 | 自动断言 0.5×/2.0× 下屏幕热区均 ≥24px（`test_port_hotzone_scales_with_zoom`、`test_port_hotzone_stays_24px_after_zoom`）；0.5× 下端口可完成连线（`test_canvas_zoom_scaled_port_hotzone_drives_wire`）；真机点击手感待 T-011/UAT |
 | AC-002-8 | 手工：两条导线交叉处跨桥、未误连 | T-005 | 跨桥方向纯函数（水平左右/垂直上下）与交叉插入、拓扑不变自动断言通过（`canvas_test`）；截图观感待 UAT |
 | AC-002-9 | 手工：拖入 AND 与预置 AND 外观/端口一致 | T-004、T-005 | 拖入/预置/重建均走同一 `ComponentRegistry` + `ComponentView.setup`；自动断言拖入 AND 端口完整、64x64（`canvas_test`）；屏幕外观一致待 UAT；元件栏→画布端到端待 T-020 |
 | AC-002-10 | 手工/自动化：拖入元件可连线并参与求值，删除连带删线 | T-003、T-005 | 自动断言拖入元件完整端口、可连线、经 `CircuitEvaluator` 得真值（`canvas_test::test_dropped_components_full_ports_and_evaluate`）、删元件连带删线；手工 UAT 与端到端可达性待 T-020 |
-| AC-003-1 | 代码检查 + 新增一关不改核心 | T-007 | 待验证 |
-| AC-003-2 | 手工：第 1 关自动判定 | T-008 | 待验证 |
+| AC-003-1 | 代码检查 + 新增一关不改核心 | T-007 | 自动化通过（`levels_test::test_level_def_loads_two_levels_from_json`：同一 LevelDef 解析 L01/L02 两份 JSON；`test_level_def_rejects_invalid_data` 覆盖未知元件/端口/表结构拒绝） |
+| AC-003-2 | 手工：第 1 关自动判定 | T-008 | 判定链路自动化通过（`levels_test::test_truth_table_checker_passes_all_combinations` + L01 场景连线后检查）；正式第 1 关内容与手工 UAT 待 T-008 |
 | AC-003-3 | 手工：5 关递进与提示 | T-008 | 待验证 |
-| AC-003-4 | 自动化：真值表全组合 + 错误定位 | T-007、T-012 | 测试基线就位；用例待 T-007 |
-| AC-003-5 | 手工：重启保留 / 全通解锁 | T-007、T-010 | 待验证 |
-| AC-003-6 | 手工：关卡重置 | T-007 | 待验证 |
+| AC-003-4 | 自动化：真值表全组合 + 错误定位 | T-007、T-012 | 自动化通过（`levels_test::test_truth_table_checker_passes_all_combinations` 遍历 4 组合；`test_truth_table_checker_reports_row_expected_actual` 定位第 4 行、期望 1、实际 0 并含输入组合） |
+| AC-003-5 | 手工：重启保留 / 全通解锁 | T-007、T-010 | 持久化与解锁边界自动化通过（`test_runner_completion_persists_and_reset_keeps_record` 重读进度文件；`test_free_play_unlock_boundary` 4/5 锁定、5/5 解锁）；主菜单置灰与真实重启 UAT 待人工 |
+| AC-003-6 | 手工：关卡重置 | T-007 | 自动化通过（`test_runner_completion_persists_and_reset_keeps_record`：重置后图归零且进度仍在；`test_level_play_scene_loads_level_and_enforces_rules` 场景重置） |
 | AC-004-1 | 自动化 + 手工：保存重启读取 | T-009 | 自动化通过（`persistence_test::test_save_load_round_trip`）；重启手工走查待 UAT |
 | AC-004-2 | 自动化：作品码 round-trip（多长度） | T-009 | 自动化通过（`test_codec_round_trip` + `test_codec_round_trip_multiple_lengths`：40 例覆盖 payload 长度 mod 4 = 0/2/3，规范化与逐项还原） |
 | AC-004-3 | 自动化：损坏码不崩溃 | T-009 | 自动化通过（`test_codec_damaged_rejected`：截断/CRC/篡改/非法格式） |
@@ -371,10 +423,10 @@
 | AC-004-5 | 代码检查：UI 依赖接口 | T-009 | `ShareService` + `LocalShareService` 就位（`test_local_share_service` 覆盖 publish/fetch/list）；UI 接入待 T-010 |
 | AC-004-6 | 自动化：名称长度/非法字符 | T-002、T-009 | 数据层 + 存档/作品码入口拒绝（`test_name_and_author_limits`）；UI 提示待 T-010 |
 | AC-005-1 | 手工：PC 全流程 | T-001 ~ T-010 | 工程可启动；完整流程待 T-002~T-010 |
-| AC-005-2 | 真机：APK 安装完成第 1 关 | T-011 | 待验证 |
-| AC-005-3 | 真机截图：16:9 / 20:9 | T-006、T-011 | 待验证 |
+| AC-005-2 | 真机：APK 安装完成第 1 关 | T-011 | 阻塞：本机缺 JDK / Android SDK / Godot 导出模板 / debug keystore，导出退出码 1、未产出 APK；T-006 触屏输入层已自动断言就绪（`touch_input_test`），APK 安装与真机完成第 1 关仍待 T-011 |
+| AC-005-3 | 真机截图：16:9 / 20:9 | T-006、T-011 | 自动断言 16:9 全屏、20:9 两侧避让与四角内缩、超大/非法 insets 钳制（`test_safe_area_16_9_and_20_9`、`test_safe_area_rejects_invalid_and_oversized_insets`）；20:9 实机截图待 T-011/UAT |
 | AC-005-4 | 手工：飞行模式启动 | T-001、T-011 | 离线基线就位（无网络依赖）；完整验证待 T-011 |
-| AC-005-5 | 真机：切后台恢复 | T-006 | 待验证 |
+| AC-005-5 | 真机：切后台恢复 | T-006 | 自动断言 `NOTIFICATION_APPLICATION_PAUSED` 经 SaveManager 存档画布、`restore_autosave()` 恢复元件/导线、进度复用 AppState/Progress 格式（`test_pause_save_and_restore_canvas`、`test_app_state_save_progress_uses_existing_format`）；真机切后台/回前台待 T-011/UAT |
 | AC-006-1 | 手工：主菜单锁定态 | T-010 | 启动进入主菜单与自由创造 0/5 关锁定自动断言通过（`ui_flow_test`）；置灰观感待 UAT |
 | AC-006-2 | 手工：关卡选择页 | T-010 | 5 关列表/状态/未解锁置灰自动断言通过（`ui_flow_test`）；进入已解锁关卡待 T-007 的玩法场景与 UAT |
 | AC-006-3 | 手工：音量持久化 | T-010 | 音量读写、0~1 截断与重启保留自动断言通过（`ui_flow_test`）；滑块手感待 UAT |
@@ -386,3 +438,4 @@
 | AC-007-4 | 手工：网格对齐与 1× 直线锐利 | T-005、T-014 | 网格 32 常量与 2D 像素对齐配置自动断言通过；1× 直线视觉待 T-005 与 UAT |
 | AC-007-5 | 手工：缩放保持最近邻 | T-005、T-014 | 最近邻过滤 + `msaa_2d=0` 自动断言通过；缩放视觉待 T-005 与 UAT |
 | AC-007-6 | 手工：中文文本整数字号可读 | T-010、T-014 | 主题 Label 16px / 标题 32px 整数字号自动断言通过；中文可读性待 UAT |
+| AC-007-7 | 手工：六类元件统一矩形体，仅色带/标签/端口数不同 | T-021 | 待验证 |

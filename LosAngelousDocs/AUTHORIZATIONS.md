@@ -60,6 +60,21 @@ escalate_when:
 
 <!-- auth:rows -->
 
+## AUTH-20261129-006
+
+- 时间：2026-11-29 18:00:07 +0800
+- CR/T：CR-001 / T-006/T-007/T-011
+- 动作：commit
+- 级别：A1c
+- 策略条款：CR-001 / 06-authorization §1.1 A1c（Review 在 G3 后批准，单分支 main）
+- 证据：D:/PROJECT/LosandZaiye/LosAngelousDocs/reports/review-2026-11-29-T-006-T-007-T-011.md
+- 批准：review-agent
+- 范围：scripts/editor/input_router.gd、scripts/editor/canvas.gd、scripts/ui/safe_area.gd、scripts/autoload/app_state.gd、scripts/levels/level_def.gd、level_runner.gd、truth_table_checker.gd、level_play.gd、scenes/levels/level_play.tscn、tests/cases/touch_input_test.gd、levels_test.gd、tests/fixtures/levels/wire_level.json、and_level.json、export_presets.cfg、LosAngelousDocs/04-tasks.md、CHANGELOG.md、STATUS.md、PROJECT_BRAIN.md、00-overview.md、WORKLOG.md、reports/dev-2026-11-29-T-006.md、dev-2026-11-29-T-007.md、dev-2026-11-29-T-011.md、reports/review-2026-11-29-T-006-T-007-T-011.md、reports/review-index.md；不含 assets/mockups/*、*.uid、*.import、build/*
+- 有效期：随 CR 结束
+- 撤销：否
+- 幂等键：CR-001:T-006/T-007/T-011:commit:A1c
+
+
 ## AUTH-20261129-005
 
 - 时间：2026-11-29 15:55:24 +0800

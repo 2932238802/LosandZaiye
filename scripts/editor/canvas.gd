@@ -1,7 +1,7 @@
 class_name EditorCanvas
 extends Control
 
-## 编辑器画布（T-005 / CR-001 / R-002 / AC-002-1~5、AC-002-7、AC-002-8）。
+## 编辑器画布（T-005 / T-006 / CR-001 / R-002 / AC-002-1~8、AC-005-5）。
 ## 单一事实来源：
 ## - 03-design §5「编辑器交互规格」：32px 网格、端口吸附 ≥24px、缩放 0.5×–2.0×、
 ##   撤销/重做基于图快照（上限 20 步）、新操作清空重做栈。
@@ -10,7 +10,8 @@ extends Control
 ##
 ## 职责边界：输入 → 模型（CircuitGraph）→ 视图（ComponentView / WireView）。
 ## 求值不在本类（T-003）；删除导线后仅发出 graph_changed 并刷新视图，由求值器订阅后重算。
-## 触屏手势不在本类（T-006）；这里只处理鼠标/键盘与引擎拖放。
+## 鼠标与触摸统一经 `InputRouter` 归一为指针动作（T-006）：单指拖元件/端口连线，
+## 双指平移/缩放画布；应用切后台时经 SaveManager / AppState 自动存档。
 
 signal graph_changed
 signal selection_changed
@@ -22,9 +23,10 @@ const WireViewScript = preload("res://scripts/editor/wire_view.gd")
 const SelectionScript = preload("res://scripts/editor/selection.gd")
 const UndoStackScript = preload("res://scripts/editor/undo_stack.gd")
 const ComponentViewScene = preload("res://scenes/editor/component_view.tscn")
+const InputRouterScript = preload("res://scripts/editor/input_router.gd")
+const SaveManagerScript = preload("res://scripts/persistence/save_manager.gd")
 
 const GRID_SIZE: int = PixelStyle.GRID_SIZE
-const PORT_SNAP: int = PixelStyle.PORT_HOTZONE
 const ZOOM_MIN: float = 0.5
 const ZOOM_MAX: float = 2.0
 const CANVAS_PADDING: float = 200.0
@@ -33,6 +35,8 @@ const WIRE_HIT_RADIUS: float = 8.0
 const UNDO_LIMIT: int = 20
 const DOCUMENT_ID: String = "canvas"
 const DOCUMENT_NAME: String = "未命名"
+const AUTOSAVE_DIR: String = "user://autosave"
+const AUTOSAVE_ID: String = "canvas"
 
 var _graph = null
 var _world: Node2D = null
@@ -55,6 +59,7 @@ var _pan_last: Vector2 = Vector2.ZERO
 var _drag_id: String = ""
 var _drag_offset: Vector2 = Vector2.ZERO
 var _drag_moved: bool = false
+var _drag_origin_grid: Vector2i = Vector2i.ZERO
 
 var _connecting: bool = false
 var _connect_from: Dictionary = {}
@@ -62,6 +67,17 @@ var _connect_start: Vector2 = Vector2.ZERO
 
 var _palette_type: String = ""
 var _last_message: String = ""
+
+## 指针输入（T-006）：鼠标与触摸统一经 InputRouter；_pointer_mode 记录起手意图。
+var _router = InputRouterScript.new()
+var _pointer_mode: String = ""
+var _autosave_dir: String = AUTOSAVE_DIR
+var _last_pause_save: Dictionary = {}
+
+## 关卡规则（T-007）：仅当关卡显式设置时启用；普通编辑器默认不受限。
+var _level_rules_enabled: bool = false
+var _locked_components: Dictionary = {}
+var _allowed_types: Array = []
 
 
 func _ready() -> void:
@@ -160,12 +176,11 @@ func get_port_world_position(component_id: String, port_name: String) -> Vector2
 ## 端口热区边长（世界单位）。屏幕热区始终 ≥ 24px：低缩放时世界热区变大，
 ## 保证 AC-002-7「不出现点不中的小端口」；1× 时严格为 24。
 func get_port_hotzone_world_size() -> float:
-	var zoom: float = _zoom if _zoom > 0.0 else 1.0
-	return maxf(float(PORT_SNAP), float(PORT_SNAP) / zoom)
+	return InputRouterScript.port_hotzone_world_size(_zoom)
 
 
 func get_port_hotzone_screen_size() -> float:
-	return get_port_hotzone_world_size() * _zoom
+	return InputRouterScript.port_hotzone_screen_size(_zoom)
 
 
 ## 导线当前折线（世界坐标，未含跨桥）；不存在返回空数组。
@@ -196,6 +211,120 @@ func can_redo() -> bool:
 
 
 # ---------------------------------------------------------------------------
+# 切后台自动存档（T-006 / AC-005-5）
+# ---------------------------------------------------------------------------
+
+## 应用切后台时保存当前画布与进度（复用 SaveManager 电路文档格式与 AppState 进度格式，
+## 不新增存档格式）。返回 {ok, progress, canvas, save_id}；`save_progress=false` 仅供
+## 测试隔离进度文件。
+func save_on_app_pause(save_progress: bool = true) -> Dictionary:
+	ensure_ready()
+	var result: Dictionary = {"ok": true, "progress": "skipped", "canvas": "", "save_id": ""}
+	if save_progress:
+		var app_state: Variant = _find_app_state()
+		if app_state != null and app_state.has_method("save_progress"):
+			var progress_error: String = String(app_state.save_progress())
+			result["progress"] = progress_error
+			if progress_error != "":
+				result["ok"] = false
+	var save_result: Dictionary = _autosave_manager().save(_graph)
+	if bool(save_result.get("ok", false)):
+		result["save_id"] = String(save_result.get("save_id", ""))
+	else:
+		result["canvas"] = String(save_result.get("error", "自动存档失败"))
+		result["ok"] = false
+	_last_pause_save = result.duplicate(true)
+	return result
+
+
+## 从切后台自动存档恢复画布；成功返回 true。由玩法场景在启动时调用。
+func restore_autosave() -> bool:
+	ensure_ready()
+	var save_id: String = String(_graph.id) if String(_graph.id) != "" else AUTOSAVE_ID
+	var loaded: Dictionary = _autosave_manager().load_doc(save_id)
+	if not bool(loaded.get("ok", false)):
+		_last_message = String(loaded.get("error", "没有可恢复的自动存档"))
+		return false
+	var document: Variant = loaded.get("doc", null)
+	if document == null:
+		_last_message = "自动存档内容为空"
+		return false
+	if not _apply_snapshot(document.to_dict()):
+		return false
+	_undo.reset(_snapshot())
+	graph_changed.emit()
+	_last_message = "已恢复自动存档"
+	return true
+
+
+func set_autosave_dir(path: String) -> void:
+	_autosave_dir = path if path != "" else AUTOSAVE_DIR
+
+
+func get_autosave_dir() -> String:
+	return _autosave_dir
+
+
+func get_last_pause_save() -> Dictionary:
+	return _last_pause_save.duplicate(true)
+
+
+func _autosave_manager() -> Variant:
+	return SaveManagerScript.new(_autosave_dir)
+
+
+func _find_app_state() -> Variant:
+	var loop: MainLoop = Engine.get_main_loop()
+	if loop is SceneTree:
+		return (loop as SceneTree).root.get_node_or_null("AppState")
+	return null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		save_on_app_pause()
+
+
+# ---------------------------------------------------------------------------
+# 关卡规则与整图载入（T-007）
+# ---------------------------------------------------------------------------
+
+## 设置关卡规则：固定元件不可删除，玩家只能放置 allowed_component_types 中的元件。
+## 显式调用后才启用；空 allowed 列表表示「本关不允许放置任何元件」。
+func set_level_rules(locked_component_ids: Array, allowed_component_types: Array) -> void:
+	_level_rules_enabled = true
+	_locked_components.clear()
+	for component_id in locked_component_ids:
+		_locked_components[String(component_id)] = true
+	_allowed_types.clear()
+	for component_type in allowed_component_types:
+		_allowed_types.append(String(component_type))
+
+
+## 载入整张电路图（关卡预置/外部快照）并重建视图与撤销基线。
+## 成功返回 ""；失败返回原因且保持原图不变。
+func load_graph(snapshot: Dictionary) -> String:
+	ensure_ready()
+	var error: String = _graph.from_dict(snapshot)
+	if error != "":
+		_last_message = error
+		return error
+	_selection.clear()
+	_connecting = false
+	_connect_from = {}
+	_drag_id = ""
+	_drag_moved = false
+	_clear_preview()
+	_rebuild_component_views()
+	_refresh_wires()
+	_undo.reset(_snapshot())
+	graph_changed.emit()
+	selection_changed.emit()
+	queue_redraw()
+	return ""
+
+
+# ---------------------------------------------------------------------------
 # 模型操作（画布对外入口）
 # ---------------------------------------------------------------------------
 
@@ -204,6 +333,9 @@ func add_component(component_type: String, grid_pos: Vector2i, record_undo: bool
 	ensure_ready()
 	if not ComponentRegistry.is_known_type(component_type):
 		_last_message = "未知元件类型：%s" % component_type
+		return ""
+	if _level_rules_enabled and not _allowed_types.has(component_type):
+		_last_message = "本关不允许放置该元件：%s" % component_type
 		return ""
 	var component_id: String = _alloc_component_id()
 	var error: String = _graph.add_component(component_id, component_type, grid_pos)
@@ -323,6 +455,9 @@ func delete_selected() -> bool:
 		var component_id: String = _selection.get_id()
 		if not _graph.has_component(component_id):
 			_selection.clear()
+			return false
+		if _level_rules_enabled and _locked_components.has(component_id):
+			_last_message = "固定元件不可删除：%s" % component_id
 			return false
 		_graph.remove_component(component_id)
 		_selection.clear()
@@ -458,13 +593,59 @@ func _drop_data(at_position: Vector2, data: Variant) -> void:
 func _gui_input(event: InputEvent) -> void:
 	ensure_ready()
 	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if not _panning:
+				_dispatch_pointer_actions(_router.handle_mouse_button(event))
+			accept_event()
+			return
 		_handle_mouse_button(event)
 	elif event is InputEventMouseMotion:
+		if _router.has_pointer() and _router.get_pointer_source() == "mouse":
+			_dispatch_pointer_actions(_router.handle_mouse_motion(event))
+			return
 		_handle_mouse_motion(event)
 	elif event is InputEventKey:
 		_handle_key(event)
 
 
+## 触摸走 _input：原始多点触摸可稳定区分单指/双指。
+## 触摸模拟出的鼠标事件（device == -1）由 InputRouter 忽略，避免单指动作执行两次；
+## 项目不关闭 emulate_mouse_from_touch，按钮等其它 Control 不受影响。
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		return
+	if not is_inside_tree() or not is_visible_in_tree():
+		return
+	var local_position: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
+	if not Rect2(Vector2.ZERO, size).has_point(local_position):
+		return
+	_dispatch_pointer_actions(_router.handle_touch_event(event, local_position))
+
+
+func _dispatch_pointer_actions(actions: Array) -> void:
+	for action in actions:
+		apply_pointer_action(action)
+
+
+## 指针动作入口：鼠标与触摸共用（headless 测试可直接调用）。
+func apply_pointer_action(action: Dictionary) -> void:
+	var action_type: String = String(action.get("type", ""))
+	if action_type == "press":
+		_on_pointer_press(action.get("position", Vector2.ZERO))
+	elif action_type == "move":
+		_on_pointer_move(action.get("position", Vector2.ZERO))
+	elif action_type == "release":
+		_on_pointer_release(
+			action.get("position", Vector2.ZERO),
+			String(action.get("gesture", ""))
+		)
+	elif action_type == "cancel":
+		_cancel_pointer_action(String(action.get("reason", "")))
+	elif action_type == "gesture_update":
+		_apply_canvas_gesture(action)
+
+
+## 滚轮缩放与中/右键平移；左键指针动作由 InputRouter 分发。
 func _handle_mouse_button(event: InputEventMouseButton) -> void:
 	var position: Vector2 = event.position
 	match event.button_index:
@@ -485,21 +666,24 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 				_panning = false
 				_pan_button = MOUSE_BUTTON_NONE
 			accept_event()
-		MOUSE_BUTTON_LEFT:
-			if event.pressed:
-				_on_left_press(position)
-			else:
-				_on_left_release(position)
-			accept_event()
 
 
-func _on_left_press(local_position: Vector2) -> void:
-	grab_focus()
+func _on_pointer_press(local_position: Vector2) -> void:
+	if is_inside_tree():
+		grab_focus()
 	var world_point: Vector2 = _local_to_world(local_position)
-	# 端口命中优先于元件体（03-design §5）。
+	# 起手命中优先级：端口 > 元件体 > 导线 > 空白（03-design §5）。
 	var port: Dictionary = _find_port_at(world_point, 0)
-	if not port.is_empty():
-		if bool(port["is_output"]):
+	var component_id: String = "" if not port.is_empty() else _find_component_at(world_point)
+	var wire_id: String = "" if (not port.is_empty() or component_id != "") else _find_wire_at(world_point)
+	var start_kind: String = InputRouterScript.press_priority(
+		not port.is_empty(), component_id != "", wire_id != ""
+	)
+	_pointer_mode = InputRouterScript.classify_press(start_kind)
+	_router.set_start_intent(start_kind)
+
+	if _pointer_mode == InputRouterScript.MODE_LINK:
+		if bool(port.get("is_output", false)):
 			_connecting = true
 			_connect_from = {"component": String(port["component"]), "port": String(port["port"])}
 			_connect_start = port["position"]
@@ -507,26 +691,35 @@ func _on_left_press(local_position: Vector2) -> void:
 		else:
 			select_component(String(port["component"]))
 		return
-	var component_id: String = _find_component_at(world_point)
-	if component_id != "":
+	if _pointer_mode == InputRouterScript.MODE_DRAG:
 		select_component(component_id)
 		var view: Variant = _views.get(component_id, null)
 		if view != null and is_instance_valid(view):
 			_drag_id = component_id
 			_drag_offset = world_point - view.position
 			_drag_moved = false
+			_drag_origin_grid = _grid_of_world(view.position)
 		return
-	var wire_id: String = _find_wire_at(world_point)
-	if wire_id != "":
+	if _pointer_mode == InputRouterScript.MODE_WIRE:
 		select_wire(wire_id)
 		return
+
+	_pointer_mode = ""
 	_selection.clear()
 	_apply_selection_visuals()
 	selection_changed.emit()
 	queue_redraw()
 
 
-func _on_left_release(local_position: Vector2) -> void:
+func _on_pointer_move(local_position: Vector2) -> void:
+	if _connecting:
+		_update_preview(_local_to_world(local_position))
+		return
+	if _drag_id != "":
+		_drag_component_to(local_position)
+
+
+func _on_pointer_release(local_position: Vector2, gesture: String = "") -> void:
 	if _connecting:
 		var world_point: Vector2 = _local_to_world(local_position)
 		var target: Dictionary = _find_port_at(world_point, 2)
@@ -544,32 +737,73 @@ func _on_left_release(local_position: Vector2) -> void:
 		_connecting = false
 		_connect_from = {}
 		_clear_preview()
+		_pointer_mode = ""
 		return
 	if _drag_id != "":
 		if _drag_moved:
 			_commit_undo()
 			graph_changed.emit()
-		else:
+		elif gesture == InputRouterScript.MODE_TAP or gesture == "":
 			# 单击（未拖动）开关时切换开/关；其它元件仅选中。
 			toggle_component_state(_drag_id)
 		_drag_id = ""
 		_drag_moved = false
+	_pointer_mode = ""
 
 
-func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
-	var position: Vector2 = event.position
-	if _panning:
-		_pan += position - _pan_last
-		_pan_last = position
+## 双指手势开始：取消单指连线预览/拖动，拖动中的元件回到起手格（不记撤销）。
+func _cancel_pointer_action(_reason: String) -> void:
+	var canceled: bool = false
+	if _connecting:
+		_connecting = false
+		_connect_from = {}
+		_clear_preview()
+		canceled = true
+	if _drag_id != "":
+		var view: Variant = _views.get(_drag_id, null)
+		if view != null and is_instance_valid(view) and _drag_moved:
+			_graph.move_component(_drag_id, _drag_origin_grid)
+			view.position = Vector2(_drag_origin_grid) * float(GRID_SIZE)
+			_refresh_wires()
+		_drag_id = ""
+		_drag_moved = false
+		canceled = true
+	_pointer_mode = ""
+	if canceled:
+		_last_message = "双指手势：已取消当前操作"
+		queue_redraw()
+
+
+## 双指：中心平移 + 距离比缩放，缩放以双指中心为锚点。
+func _apply_canvas_gesture(action: Dictionary) -> void:
+	var center: Vector2 = action.get("center", _viewport_size() * 0.5)
+	var factor: float = float(action.get("zoom_factor", 1.0))
+	if is_finite(factor) and factor > 0.0 and not is_equal_approx(_zoom * factor, _zoom):
+		set_zoom(_zoom * factor, center)
+	var pan_delta: Vector2 = action.get("pan", Vector2.ZERO)
+	if pan_delta != Vector2.ZERO:
+		_pan += pan_delta
 		_clamp_pan()
 		_apply_world_transform()
 		queue_redraw()
+
+
+func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
+	if not _panning:
 		return
-	if _connecting:
-		_update_preview(_local_to_world(position))
-		return
-	if _drag_id != "":
-		_drag_component_to(position)
+	var position: Vector2 = event.position
+	_pan += position - _pan_last
+	_pan_last = position
+	_clamp_pan()
+	_apply_world_transform()
+	queue_redraw()
+
+
+func _grid_of_world(world_position: Vector2) -> Vector2i:
+	return Vector2i(
+		int(round(world_position.x / float(GRID_SIZE))),
+		int(round(world_position.y / float(GRID_SIZE)))
+	)
 
 
 func _drag_component_to(local_position: Vector2) -> void:
