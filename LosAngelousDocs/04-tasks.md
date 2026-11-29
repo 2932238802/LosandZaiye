@@ -5,10 +5,10 @@
 
 ## 任务总览
 
-> **当前进行中**：无（求值绑定已完成，待 G2 合流 / G3 评审）
-> **下一步**：T-025（导线双击删除与中点弯折，待本批提交后派发）
+> **当前进行中**：无（T-025 已接受，待提交）
+> **下一步**：T-025 复审 → 提交 → T-026
 > **阻塞**：T-011（Android 导出环境缺失，见 STATUS）
-> **当前门禁**：T-019 完成 → G2 合流 → G3 评审
+> **当前门禁**：G3 已接受（T-025）→ 待提交
 > 当前门禁、并行组与阻塞以 `STATUS.md` 为准；改任务状态时，本表与下方任务卡必须同步。
 > 派单时把对应行改为 `DOING` 并在这里写明负责人；完成后改 `DONE` 并更新备注。
 > 备注里的 7 位十六进制是**交付该任务的 git commit 短哈希**（`git show <hash>` 可查看）；未提交任务不写。
@@ -40,7 +40,7 @@
 | T-022 | 移动端接入与触摸 release 修复 | TODO | R-005/R-002 | M | Dev | — | PG-4 P2-1/2/3：SafeArea、自动恢复、触摸清理 |
 | T-023 | 关卡交互收口：自动判定与白名单提示 | TODO | R-003 | S | Dev | — | PG-4 P2-4/5 |
 | T-024 | 教学节奏与自由模式引导 | TODO | R-003/R-006 | M | Dev | — | 毕业时刻、半加器顶点关、沙盒种子挑战 |
-| T-025 | 导线双击删除与中点弯折 | TODO | R-002 | M | Dev | — | draw.io 式中点手柄；waypoints 序列化 |
+| T-025 | 导线双击删除与中点弯折 | DONE | R-002 | M | Dev | [dev](reports/dev-2026-11-29-T-025-rework1.md) / [review](reports/review-2026-11-29-T-025.md) | 返工 1：真实输入用例；手柄/双触已修 |
 | T-026 | 求值绑定回归：撤销/整图载入视图刷新 | TODO | R-001 | S | Dev | — | T-019 P2-2：补视图刷新断言 |
 
 ### T-001 建立 Godot 工程骨架与导出基线（状态：DONE）
@@ -399,7 +399,7 @@
 - 风险：毕业反馈过长打断节奏；控制为一次性短提示。
 - 规模：M
 
-### T-025 导线双击删除与中点弯折（状态：TODO）
+### T-025 导线双击删除与中点弯折（状态：DONE）
 
 - 来源：用户新需求（D-018）
 - 关联需求：R-002 / AC-002-11、AC-002-12
@@ -412,6 +412,7 @@
 - 发布/回滚：交互层 + 序列化字段，可回退
 - 风险：弯折点与跨桥/端口吸附冲突，需先吸附再布线。
 - 规模：M
+- 验证结果（2026-11-29 返工1）：修复 G3 P1-1（选中/取消选中经 `_refresh_handles()` 同步视图手柄，不再只在 `_refresh_wires` 写入）、P1-2（手柄按下未拖动也参与双触判定，逻辑线段中点可删除导线）、P2-2（端口/元件/空白起手清空双击窗口，避免「导线→空白→导线」误删）、P3-2（waypoint 变更只刷新几何，不触发全量求值、不重复 `_refresh_wires`）。真实指针 press/release 集成用例：`canvas_test::test_select_wire_via_pointer_shows_handles_and_blank_clears`、`test_touch_double_tap_at_midpoint_deletes_wire`、`test_touch_double_tap_off_midpoint_deletes_wire`、`test_wire_blank_wire_taps_do_not_delete`、`test_handle_drag_via_pointer_inserts_waypoint_and_undo`、`test_waypoint_change_does_not_trigger_full_evaluation` 通过；原模型/存档用例如旧。全量 12 文件 / 1669 断言 / 0 失败。P3-1（端口同轴时首/末段水平约束）未改，待 UAT 决定观感。真机双触与手柄拖拽手感待 UAT。
 
 ### T-026 求值绑定回归：撤销/整图载入视图刷新（状态：TODO）
 
@@ -460,11 +461,11 @@
 | AC-002-5 | 自动化：撤销栈 20 步 | T-005 | 自动断言通过（`canvas_test::test_undo_stack_caps_at_20_and_clears_redo`：封顶 20、20 步撤销/重做、新操作清空重做） |
 | AC-002-6 | 真机：单指/双指手势 | T-006 | 自动断言手势分类（单指点击/拖元件/端口拖线、双指画布手势）、双指开始取消单指动作、端口优先与双指取消回位（`touch_input_test`）；真机触屏手感待 T-011/UAT |
 | AC-002-7 | 手工：缩放后端口热区 | T-005、T-006 | 自动断言 0.5×/2.0× 下屏幕热区均 ≥24px（`test_port_hotzone_scales_with_zoom`、`test_port_hotzone_stays_24px_after_zoom`）；0.5× 下端口可完成连线（`test_canvas_zoom_scaled_port_hotzone_drives_wire`）；真机点击手感待 T-011/UAT |
-| AC-002-8 | 手工：两条导线交叉处跨桥、未误连 | T-005 | 跨桥方向纯函数（水平左右/垂直上下）与交叉插入、拓扑不变自动断言通过（`canvas_test`）；截图观感待 UAT |
+| AC-002-8 | 手工：两条导线交叉处跨桥、未误连 | T-005、T-025 | 跨桥方向纯函数（水平左右/垂直上下）与交叉插入、拓扑不变自动断言通过（`canvas_test`）；T-025 起手柄按逻辑线段计算，跨桥不增加手柄（`test_handle_count_ignores_cross_bridge_decorations`）；截图观感待 UAT |
 | AC-002-9 | 手工：拖入 AND 与预置 AND 外观/端口一致 | T-004、T-005、T-020 | 拖入/预置/重建均走同一 `ComponentRegistry` + `ComponentView.setup`；自动断言拖入 AND 端口完整、64x64（`canvas_test`）；编辑器场景从元件栏拖入 AND 创建完整 `ComponentView` 并可连线（`test_editor_scene_binds_palette_and_drop_creates_full_component`）；屏幕外观一致与真实拖拽观感待 UAT |
 | AC-002-10 | 手工/自动化：拖入元件可连线并参与求值，删除连带删线 | T-003、T-005、T-020、T-019 | 自动断言拖入元件完整端口、可连线、经 `CircuitEvaluator` 得真值（`canvas_test::test_dropped_components_full_ports_and_evaluate`）、删元件连带删线；编辑器场景从元件栏拖入开关与门并完成连线（`test_editor_scene_binds_palette_and_drop_creates_full_component`）；画布求值→视图联动：开关/门/灯/导线随求值更新（`test_switch_toggle_updates_levels_and_wire_within_frame`、`test_gate_views_follow_evaluator`）；手工 UAT 待人工 |
-| AC-002-11 | 手工：双击导线删除并触发求值刷新 | T-025 | 待验证 |
-| AC-002-12 | 手工：单击导线显示中点手柄，拖拽生成正交弯折 | T-025 | 待验证 |
+| AC-002-11 | 手工：双击导线删除并触发求值刷新 | T-025 | 自动化：鼠标双击导线删除、下游灯同帧回落、撤销/重做恢复（`canvas_test::test_mouse_double_click_wire_deletes_and_undo_restores`）；真实指针 press/release 双触（`apply_pointer_action`）：线段中点删除（`test_touch_double_tap_at_midpoint_deletes_wire`，手柄命中不吞双击）、非中点删除（`test_touch_double_tap_off_midpoint_deletes_wire`）、导线→空白→导线不误删（`test_wire_blank_wire_taps_do_not_delete`）；350ms 阈值（`test_touch_double_tap_wire_respects_interval_threshold`）；删线后求值刷新由 `test_waypoints_keep_color_binding_and_component_follow` 覆盖；真实鼠标/真机双触手感待 UAT |
+| AC-002-12 | 手工：单击导线显示中点手柄，拖拽生成正交弯折 | T-025 | 自动化：`waypoints` 模型/存档/作品码 round-trip（`core_model_test::test_wire_waypoints_round_trip_and_validation`、`test_wire_waypoints_codec_round_trip`）；真实指针选中后视图显示每条逻辑线段一个中点手柄、点空白清空（`canvas_test::test_select_wire_via_pointer_shows_handles_and_blank_clears`，断言 `WireView.get_handles()`）；真实指针按下手柄→move→release 插入弯折点并撤销（`test_handle_drag_via_pointer_inserts_waypoint_and_undo`）；直接 API 插入/再拖移动同一弯折点/正交/撤销重做（`test_handle_drag_inserts_and_moves_waypoint_with_undo`）；带跨桥导线手柄数等于逻辑线段数（`test_handle_count_ignores_cross_bridge_decorations`）；弯折点变更不触发全量求值（`test_waypoint_change_does_not_trigger_full_evaluation`）；手柄观感与真机拖拽待 UAT |
 | AC-003-1 | 代码检查 + 新增一关不改核心 | T-007 | 自动化通过（`levels_test::test_level_def_loads_two_levels_from_json`：同一 LevelDef 解析 L01/L02 两份 JSON；`test_level_def_rejects_invalid_data` 覆盖未知元件/端口/表结构拒绝） |
 | AC-003-2 | 手工：第 1 关自动判定 | T-008 | 正式 L01（`resources/levels/01_wire.json`，开关 A→灯 Y）结构加载与全组合判定自动化通过（`levels_test::test_real_levels_pass_truth_table_with_correct_circuit`、`test_real_levels_reject_wrong_circuit`）；GUI 真实拖拽与自动判定手感待 UAT 与 T-023 |
 | AC-003-3 | 手工：5 关递进与提示 | T-008 | 5 关数据/递进自动化通过（`levels_test::test_real_teaching_levels_load_and_match_catalog`：L01→L05 顺序、allowed 递进 AND/OR/NOT/XOR、中文标题与提示、目录标题一致；`test_real_levels_pass_truth_table_with_correct_circuit` 逐关全组合通关）；真实玩家按提示手工通关 UAT 待人工 |

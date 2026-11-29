@@ -295,6 +295,21 @@ func remove_wire(wire_id: String) -> String:
 	return ""
 
 
+## 设置导线弯折点（T-025 / AC-002-12）。waypoints 为网格整数坐标（Vector2i 或整数 Vector2），
+## 空数组表示恢复默认三段路由。成功返回 ""，失败返回原因且不修改原导线。
+func set_wire_waypoints(wire_id: String, waypoints: Array) -> String:
+	if not _wires.has(wire_id):
+		return "导线不存在：%s" % wire_id
+	var coerced: Array[Vector2i] = []
+	for index in range(waypoints.size()):
+		var grid_point: Variant = _coerce_grid_pos(waypoints[index])
+		if grid_point == null:
+			return "导线 %s 的 waypoints[%d] 必须是网格整数坐标" % [wire_id, index]
+		coerced.append(grid_point)
+	_wires[wire_id].waypoints = coerced
+	return ""
+
+
 func has_wire(wire_id: String) -> bool:
 	return _wires.has(wire_id)
 
@@ -529,13 +544,30 @@ func from_dict(data: Variant) -> String:
 			)
 		occupied_inputs[input_key] = wire_id
 
-		temp_wires[wire_id] = WireScript.new(
+		# waypoints 可选（03-design §2.2）：缺失或空数组按默认三段路由；存在时逐点校验网格整数。
+		var wire_waypoints: Array[Vector2i] = []
+		if wire_data.has("waypoints"):
+			if typeof(wire_data["waypoints"]) != TYPE_ARRAY:
+				return "%s的 waypoints 必须是数组" % context
+			var waypoint_index: int = 0
+			for raw_waypoint in wire_data["waypoints"]:
+				var waypoint_field: Array = _read_waypoint(
+					raw_waypoint, "%s的 waypoints[%d]" % [context, waypoint_index]
+				)
+				waypoint_index += 1
+				if waypoint_field[0] != "":
+					return waypoint_field[0]
+				wire_waypoints.append(waypoint_field[1])
+
+		var wire = WireScript.new(
 			wire_id,
 			from_endpoint["component"],
 			from_endpoint["port"],
 			to_endpoint["component"],
 			to_endpoint["port"]
 		)
+		wire.waypoints.assign(wire_waypoints)
+		temp_wires[wire_id] = wire
 
 	# 全部校验通过后才替换，避免半成品污染当前图（事务边界，见 02-architecture）。
 	_components = temp_components
@@ -626,6 +658,22 @@ static func _read_grid_number(data: Dictionary, key: String, context: String) ->
 	if not _is_integral_number(value):
 		return ["%s的 pos.%s 必须是整数" % [context, key], 0]
 	return ["", int(value)]
+
+
+## 解析一个弯折点 {x, y}；返回 [错误信息, Vector2i]。
+static func _read_waypoint(raw_waypoint: Variant, context: String) -> Array:
+	if typeof(raw_waypoint) != TYPE_DICTIONARY:
+		return ["%s必须是对象" % context, Vector2i.ZERO]
+	var waypoint: Dictionary = raw_waypoint
+	if not waypoint.has("x"):
+		return ["%s缺少 x" % context, Vector2i.ZERO]
+	if not _is_integral_number(waypoint["x"]):
+		return ["%s.x 必须是整数" % context, Vector2i.ZERO]
+	if not waypoint.has("y"):
+		return ["%s缺少 y" % context, Vector2i.ZERO]
+	if not _is_integral_number(waypoint["y"]):
+		return ["%s.y 必须是整数" % context, Vector2i.ZERO]
+	return ["", Vector2i(int(waypoint["x"]), int(waypoint["y"]))]
 
 
 ## JSON 数字统一解析为 float，因此整数校验同时接受 int 与「值为整数」的 float。

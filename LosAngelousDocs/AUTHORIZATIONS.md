@@ -60,6 +60,21 @@ escalate_when:
 
 <!-- auth:rows -->
 
+## AUTH-20261129-009
+
+- 时间：2026-11-29 20:03:50 +0800
+- CR/T：CR-001 / T-025
+- 动作：commit
+- 级别：A1c
+- 策略条款：06-authorization §1.1 A1c（Review 在 G3 后批准，单分支 main）
+- 证据：D:/PROJECT/LosandZaiye/LosAngelousDocs/reports/review-2026-11-29-T-025-rework1.md
+- 批准：review-agent
+- 范围：scripts/core/wire.gd、scripts/core/circuit_graph.gd、scripts/editor/canvas.gd、scripts/editor/wire_view.gd、tests/cases/canvas_test.gd、tests/cases/core_model_test.gd；LosAngelousDocs/04-tasks.md（T-025 卡片/总览行、AC-002-8/11/12 行）、CHANGELOG.md（T-025 条）；reports/dev-2026-11-29-T-025.md、reports/dev-2026-11-29-T-025-rework1.md、reports/review-2026-11-29-T-025.md、reports/review-2026-11-29-T-025-rework1.md、reports/review-index.md；记录同步 00-overview.md、PROJECT_BRAIN.md、STATUS.md、WORKLOG.md、AUTHORIZATIONS.md；不含 01-requirements.md、03-design.md、05-decisions.md、.tmp_archify.md、.vscode/
+- 有效期：随 CR 结束
+- 撤销：否
+- 幂等键：CR-001:T-025:commit:A1c
+
+
 ## AUTH-20261129-008
 
 - 时间：2026-11-29 19:13:45 +0800
@@ -73,6 +88,7 @@ escalate_when:
 - 有效期：随 CR 结束
 - 撤销：否
 - 幂等键：CR-001:T-019:commit:A1c
+- Commit：82062ed
 
 
 ## AUTH-20261129-007

@@ -594,3 +594,296 @@ func test_level_judgment_uses_copy_and_keeps_canvas_views() -> void:
 	assert_true(canvas.get_component_view(lamp_id).is_high(), "判定不改变玩家画布视图")
 	canvas.free()
 	done()
+
+
+# ---------------------------------------------------------------------------
+# 导线双击删除与中点弯折（T-025 / AC-002-11、AC-002-12、AC-002-8 手柄不因桥增加）
+# ---------------------------------------------------------------------------
+
+func _wire_midpoint(canvas, wire_id: String) -> Vector2:
+	var points: PackedVector2Array = canvas.get_wire_points(wire_id)
+	if points.size() < 2:
+		return Vector2.ZERO
+	return (points[0] + points[1]) * 0.5
+
+
+func test_mouse_double_click_wire_deletes_and_undo_restores() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 3))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 3))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	assert_eq(canvas.get_wire_count(), 1, "先建立一条导线")
+	canvas.toggle_component_state(switch_id)
+	assert_true(canvas.get_component_view(lamp_id).is_high(), "双击删除前灯亮")
+
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.double_click = true
+	event.position = _wire_midpoint(canvas, wire_id)
+	canvas._gui_input(event)
+
+	assert_eq(canvas.get_wire_count(), 0, "鼠标双击导线直接删除")
+	assert_false(canvas.get_component_view(lamp_id).is_high(), "删除后触发求值刷新、下游灯灭")
+	assert_true(canvas.can_undo(), "双击删除进入撤销栈")
+	assert_true(canvas.undo(), "可撤销双击删除")
+	assert_eq(canvas.get_wire_count(), 1, "撤销后导线恢复")
+	assert_true(canvas.get_graph().has_wire(wire_id), "撤销后导线 id 一致")
+	assert_true(canvas.redo(), "可重做双击删除")
+	assert_eq(canvas.get_wire_count(), 0, "重做后导线再次删除")
+	canvas.free()
+	done()
+
+
+func test_touch_double_tap_wire_respects_interval_threshold() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 3))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 3))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	var point: Vector2 = _wire_midpoint(canvas, wire_id)
+
+	assert_false(canvas.register_wire_tap(wire_id, 1000, point), "首次点击只选中，不删除")
+	assert_eq(canvas.get_wire_count(), 1, "单次点击保留导线")
+	assert_false(canvas.register_wire_tap(wire_id, 2000, point), "间隔超过阈值不视为双击")
+	assert_eq(canvas.get_wire_count(), 1, "超时点击不删除导线")
+	assert_true(canvas.register_wire_tap(wire_id, 2200, point), "阈值内二次点击删除导线")
+	assert_eq(canvas.get_wire_count(), 0, "触屏双触删除该导线")
+	assert_true(canvas.undo(), "触屏删除可撤销")
+	assert_eq(canvas.get_wire_count(), 1, "撤销后导线恢复")
+	canvas.free()
+	done()
+
+
+func test_handle_drag_inserts_and_moves_waypoint_with_undo() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 6))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	canvas.select_wire(wire_id)
+
+	var points: PackedVector2Array = canvas.get_wire_points(wire_id)
+	assert_eq(canvas.get_wire_handle_points(wire_id).size(), points.size() - 1, "每条逻辑线段一个中点手柄")
+	assert_true(canvas.drag_wire_handle(wire_id, 0, Vector2i(5, 2)), "拖动第一段中点插入弯折点")
+	var waypoints: Array = canvas.get_wire_waypoints(wire_id)
+	assert_eq(waypoints.size(), 1, "插入一个弯折点")
+	assert_eq(waypoints[0], Vector2i(5, 2), "弯折点为吸附后的网格坐标")
+
+	points = canvas.get_wire_points(wire_id)
+	assert_eq(canvas.get_wire_handle_points(wire_id).size(), points.size() - 1, "弯折后手柄数跟随逻辑线段")
+	for index in range(1, points.size()):
+		assert_true(
+			is_equal_approx(points[index - 1].x, points[index].x)
+			or is_equal_approx(points[index - 1].y, points[index].y),
+			"弯折后折线保持正交（第 %d 段）" % index
+		)
+
+	# 找到从新弯折点出发的线段，拖它应移动同一个弯折点而不是继续新增。
+	var waypoint_world: Vector2 = Vector2(5, 2) * float(WireViewScript.GRID_SIZE)
+	var move_segment: int = -1
+	for index in range(1, points.size()):
+		if points[index - 1].is_equal_approx(waypoint_world):
+			move_segment = index - 1
+			break
+	assert_true(move_segment >= 0, "可定位新弯折点出发的逻辑线段")
+	assert_true(canvas.drag_wire_handle(wire_id, move_segment, Vector2i(5, 4)), "拖动该手柄移动弯折点")
+	waypoints = canvas.get_wire_waypoints(wire_id)
+	assert_eq(waypoints.size(), 1, "移动弯折点不新增弯折点")
+	assert_eq(waypoints[0], Vector2i(5, 4), "弯折点移动到新网格坐标")
+
+	assert_true(canvas.undo(), "可撤销移动弯折点")
+	assert_eq(canvas.get_wire_waypoints(wire_id)[0], Vector2i(5, 2), "撤销回到上一个弯折位置")
+	assert_true(canvas.undo(), "可撤销插入弯折点")
+	assert_eq(canvas.get_wire_waypoints(wire_id).size(), 0, "撤销后恢复默认路由")
+	assert_true(canvas.redo(), "可重做插入弯折点")
+	assert_eq(canvas.get_wire_waypoints(wire_id).size(), 1, "重做后弯折点恢复")
+	canvas.free()
+	done()
+
+
+func test_handle_count_ignores_cross_bridge_decorations() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_right: String = canvas.add_component("output_lamp", Vector2i(10, 2))
+	var gate_id: String = canvas.add_component("and_gate", Vector2i(6, 6))
+	var lamp_bottom: String = canvas.add_component("output_lamp", Vector2i(8, 0))
+	canvas.connect_ports(switch_id, "out", lamp_right, "in")
+	canvas.connect_ports(gate_id, "out", lamp_bottom, "in")
+
+	var horizontal_id: String = _wire_id_by_from(canvas, switch_id)
+	var vertical_id: String = _wire_id_by_from(canvas, gate_id)
+	var horizontal: PackedVector2Array = canvas.get_wire_points(horizontal_id)
+	var logical: PackedVector2Array = canvas.get_wire_points(vertical_id)
+	var hopped: PackedVector2Array = WireViewScript.compute_hops(logical, [horizontal])
+	assert_true(hopped.size() > logical.size(), "后绘制导线在交叉处插入跨桥点")
+
+	canvas.select_wire(vertical_id)
+	assert_eq(canvas.get_wire_handle_points(vertical_id).size(), 1, "带跨桥的直线导线仍只有一个中点手柄")
+	assert_eq(
+		canvas.get_wire_handle_points(vertical_id).size(),
+		logical.size() - 1,
+		"手柄数等于逻辑线段数，不因跨桥增加"
+	)
+	canvas.free()
+	done()
+
+
+func test_waypoints_keep_color_binding_and_component_follow() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 6))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	canvas.toggle_component_state(switch_id)
+	assert_true(canvas.get_wire_high(wire_id), "连线且开关打开时导线为高电平")
+
+	assert_true(canvas.set_wire_waypoints(wire_id, [Vector2i(5, 2)]), "设置弯折点成功")
+	assert_true(canvas.get_wire_high(wire_id), "改弯折点后导线仍为高电平颜色")
+
+	assert_true(canvas.move_component(switch_id, Vector2i(2, 5)), "拖动已连接元件成功")
+	var points: PackedVector2Array = canvas.get_wire_points(wire_id)
+	assert_eq(points[0], canvas.get_port_world_position(switch_id, "out"), "弯折后起点仍跟随输出端口")
+	assert_eq(
+		points[points.size() - 1],
+		canvas.get_port_world_position(lamp_id, "in"),
+		"弯折后终点仍跟随输入端口"
+	)
+	assert_eq(canvas.get_wire_waypoints(wire_id)[0], Vector2i(5, 2), "拖动元件不丢弯折点")
+	assert_true(canvas.get_wire_high(wire_id), "拖动元件后导线电平颜色仍正确")
+
+	assert_true(canvas.delete_wire(wire_id), "删除导线成功")
+	assert_false(canvas.get_component_view(lamp_id).is_high(), "删线后下游灯灭")
+	assert_eq(canvas.get_wire_count(), 0, "导线已移除")
+	canvas.free()
+	done()
+
+
+# --- 真实指针路径的交互集成用例（T-025 返工 / P1-1、P1-2、P2-1、P2-2、P3-2） ---
+# 约定：headless 默认 zoom=1、pan=0，世界坐标与画布局部坐标一致，
+# 因此直接把世界坐标作为 apply_pointer_action 的 position。
+
+func _pointer_tap(canvas, world_point: Vector2, gesture: String = "select_wire") -> void:
+	canvas.apply_pointer_action({"type": "press", "position": world_point})
+	canvas.apply_pointer_action({"type": "release", "position": world_point, "gesture": gesture})
+
+
+func test_select_wire_via_pointer_shows_handles_and_blank_clears() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 3))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 3))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	var mid: Vector2 = _wire_midpoint(canvas, wire_id)
+
+	_pointer_tap(canvas, mid)
+	assert_true(canvas.get_selection().is_wire(), "真实点击选中导线")
+	assert_eq(canvas.get_selection().get_id(), wire_id, "选中的是这条导线")
+	assert_eq(canvas.get_wire_handle_view_points().size(), 1, "选中后视图收到中点手柄（P1-1）")
+
+	_pointer_tap(canvas, Vector2(420, 420))
+	assert_false(canvas.get_selection().is_wire(), "点空白清除选中")
+	assert_eq(canvas.get_wire_handle_view_points().size(), 0, "取消选中后视图手柄清空")
+	canvas.free()
+	done()
+
+
+func test_touch_double_tap_at_midpoint_deletes_wire() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 3))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 3))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	var mid: Vector2 = _wire_midpoint(canvas, wire_id)
+
+	_pointer_tap(canvas, mid)
+	assert_true(canvas.get_selection().is_wire(), "首触选中导线")
+	assert_eq(canvas.get_wire_handle_view_points().size(), 1, "首触后中点手柄可见，第二次落在手柄上")
+	_pointer_tap(canvas, mid)
+	assert_eq(canvas.get_wire_count(), 0, "中点双触删除导线（手柄命中不吞掉双击，P1-2）")
+	assert_true(canvas.can_undo(), "双触删除进入撤销栈")
+	assert_true(canvas.undo(), "可撤销双触删除")
+	assert_eq(canvas.get_wire_count(), 1, "撤销后导线恢复")
+	canvas.free()
+	done()
+
+
+func test_touch_double_tap_off_midpoint_deletes_wire() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 3))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 3))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	var off: Vector2 = _wire_midpoint(canvas, wire_id) + Vector2(24, 0)
+
+	_pointer_tap(canvas, off)
+	assert_true(canvas.get_selection().is_wire(), "非中点首触选中导线")
+	_pointer_tap(canvas, off)
+	assert_eq(canvas.get_wire_count(), 0, "非中点双触删除导线")
+	canvas.free()
+	done()
+
+
+func test_wire_blank_wire_taps_do_not_delete() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 3))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 3))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	var mid: Vector2 = _wire_midpoint(canvas, wire_id)
+
+	_pointer_tap(canvas, mid)
+	assert_eq(canvas.get_wire_count(), 1, "首触不删除")
+	_pointer_tap(canvas, Vector2(420, 420))
+	assert_eq(canvas.get_wire_count(), 1, "点空白不删除导线")
+	_pointer_tap(canvas, mid)
+	assert_eq(canvas.get_wire_count(), 1, "空白点击清空双击窗口，再点导线不误删（P2-2）")
+	assert_true(canvas.get_selection().is_wire(), "再次点击重新选中导线")
+	canvas.free()
+	done()
+
+
+func test_handle_drag_via_pointer_inserts_waypoint_and_undo() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 6))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	canvas.select_wire(wire_id)
+	var handles: Array = canvas.get_wire_handle_points(wire_id)
+	assert_true(handles.size() >= 1, "选中后有可拖拽手柄")
+	var handle_point: Vector2 = Vector2(handles[0])
+	var target_world: Vector2 = Vector2(Vector2i(5, 2)) * float(WireViewScript.GRID_SIZE)
+
+	canvas.apply_pointer_action({"type": "press", "position": handle_point})
+	canvas.apply_pointer_action({"type": "move", "position": target_world})
+	canvas.apply_pointer_action({"type": "release", "position": target_world, "gesture": "select_wire"})
+
+	var waypoints: Array = canvas.get_wire_waypoints(wire_id)
+	assert_eq(waypoints.size(), 1, "按下手柄→move→release 后插入一个弯折点")
+	assert_eq(waypoints[0], Vector2i(5, 2), "弯折点为吸附后的网格坐标")
+	assert_true(canvas.can_undo(), "拖拽弯折进入撤销栈")
+	assert_true(canvas.undo(), "可撤销弯折插入")
+	assert_eq(canvas.get_wire_waypoints(wire_id).size(), 0, "撤销后恢复默认路由")
+	canvas.free()
+	done()
+
+
+func test_waypoint_change_does_not_trigger_full_evaluation() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 6))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	var before: int = canvas.get_evaluator().get_evaluation_count()
+
+	assert_true(canvas.set_wire_waypoints(wire_id, [Vector2i(5, 2)]), "设置弯折点成功")
+	assert_eq(
+		canvas.get_evaluator().get_evaluation_count(),
+		before,
+		"弯折点变更不触发全量求值（P3-2）"
+	)
+	canvas.free()
+	done()
+

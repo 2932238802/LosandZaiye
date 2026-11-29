@@ -6,6 +6,7 @@ extends "res://tests/test_case.gd"
 
 const CircuitGraphScript = preload("res://scripts/core/circuit_graph.gd")
 const ComponentRegistryScript = preload("res://scripts/core/component_registry.gd")
+const CodecScript = preload("res://scripts/persistence/codec.gd")
 
 const SAMPLE_CREATED: String = "2026-11-29T12:00:00Z"
 const SAMPLE_UPDATED: String = "2026-11-29T12:05:00Z"
@@ -321,6 +322,73 @@ func test_move_and_switch_state_api() -> void:
 	assert_false(graph.set_component_state("lamp1", true), "非 stateful 元件拒绝设置状态")
 	assert_false(graph.set_component_state("missing", true), "不存在的元件返回 false")
 	assert_false(graph.set_component_state("sw1", 1), "非布尔状态值被拒绝")
+	done()
+
+
+## T-025 / AC-002-12：waypoints 数据模型、校验、旧数据兼容与作品码保留。
+func test_wire_waypoints_round_trip_and_validation() -> void:
+	var graph = CircuitGraphScript.new("c-wp", "弯折点电路", "tester")
+	assert_eq(graph.add_component("sw1", "input_switch", Vector2i(0, 0)), "", "添加开关")
+	assert_eq(graph.add_component("lamp1", "output_lamp", Vector2i(2, 1)), "", "添加灯")
+	assert_eq(graph.connect_ports("sw1", "out", "lamp1", "in")["ok"], true, "连接开关到灯")
+	assert_eq(graph.set_wire_waypoints("w1", [Vector2i(5, 4), Vector2i(5, 8)]), "", "设置弯折点成功")
+	var wps: Array = graph.get_wire("w1").waypoints
+	assert_eq(wps.size(), 2, "模型保留两个弯折点")
+	assert_eq(wps[0], Vector2i(5, 4), "弯折点 1 为网格坐标")
+
+	var document: Dictionary = graph.to_dict()
+	var wire_dict: Dictionary = document["wires"][0]
+	var serialized: Array = wire_dict["waypoints"]
+	assert_eq(serialized.size(), 2, "to_dict 输出 waypoints")
+	assert_eq(serialized[0], {"x": 5, "y": 4}, "弯折点序列化为 {x,y}")
+
+	var restored = CircuitGraphScript.new()
+	assert_eq(restored.from_dict(JSON.parse_string(JSON.stringify(document))), "", "含 waypoints 可反序列化")
+	var restored_wps: Array = restored.get_wire("w1").waypoints
+	assert_eq(restored_wps[0], Vector2i(5, 4), "JSON float 被还原为整数网格坐标")
+	assert_eq(restored_wps[1], Vector2i(5, 8), "第二个弯折点保留")
+
+	# 旧数据没有 waypoints 字段仍可读，等价于空数组。
+	var legacy: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}},
+		{"id": "lamp1", "type": "output_lamp", "pos": {"x": 2, "y": 0}},
+	], [
+		{"id": "w1", "from": {"component": "sw1", "port": "out"}, "to": {"component": "lamp1", "port": "in"}},
+	])
+	var legacy_graph = CircuitGraphScript.new()
+	assert_eq(legacy_graph.from_dict(legacy), "", "旧数据（无 waypoints）可读取")
+	assert_eq(legacy_graph.get_wire("w1").waypoints.size(), 0, "缺失 waypoints 默认为空数组")
+
+	# 非法弯折点被拒绝，且不修改原导线。
+	assert_true(graph.set_wire_waypoints("w1", [Vector2(1.5, 2.0)]) != "", "非整数弯折点被拒绝")
+	assert_eq(graph.get_wire("w1").waypoints.size(), 2, "拒绝后原弯折点不变")
+	var fractional: Dictionary = document.duplicate(true)
+	fractional["wires"][0]["waypoints"] = [{"x": 1.5, "y": 0}]
+	assert_true(CircuitGraphScript.new().from_dict(fractional).contains("整数"), "反序列化拒绝非整数弯折点")
+	var wrong_shape: Dictionary = document.duplicate(true)
+	wrong_shape["wires"][0]["waypoints"] = [{"x": 1}]
+	assert_true(CircuitGraphScript.new().from_dict(wrong_shape).contains("waypoints"), "反序列化拒绝缺 y 的弯折点")
+	var wrong_type: Dictionary = document.duplicate(true)
+	wrong_type["wires"][0]["waypoints"] = "nope"
+	assert_true(CircuitGraphScript.new().from_dict(wrong_type).contains("数组"), "waypoints 非数组被拒绝")
+	done()
+
+
+## T-025：作品码（codec）保留 waypoints。
+func test_wire_waypoints_codec_round_trip() -> void:
+	var graph = CircuitGraphScript.new("c-wp-code", "作品码弯折点", "tester")
+	graph.add_component("sw1", "input_switch", Vector2i(0, 0))
+	graph.add_component("lamp1", "output_lamp", Vector2i(2, 1))
+	graph.connect_ports("sw1", "out", "lamp1", "in")
+	assert_eq(graph.set_wire_waypoints("w1", [Vector2i(4, 3)]), "", "设置作品码测试弯折点")
+
+	var encoded: Dictionary = CodecScript.encode_doc(graph)
+	assert_true(bool(encoded["ok"]), "含 waypoints 可生成作品码")
+	var decoded: Dictionary = CodecScript.decode_doc(encoded["code"])
+	assert_true(bool(decoded["ok"]), "含 waypoints 作品码可解码")
+	var decoded_wps: Array = decoded["doc"].get_wire("w1").waypoints
+	assert_eq(decoded_wps.size(), 1, "作品码保留弯折点数量")
+	assert_eq(decoded_wps[0], Vector2i(4, 3), "作品码保留弯折点坐标")
 	done()
 
 

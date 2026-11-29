@@ -18,10 +18,12 @@ const WIRE_WIDTH: float = 4.0
 const HALO_WIDTH: float = 12.0
 const SELECTION_WIDTH: float = 6.0
 const SELECTION_DASH: float = 6.0
+const HANDLE_SIZE: float = 10.0
 const EPSILON: float = 0.01
 
 var _wires: Array = []
 var _selected_id: String = ""
+var _handles: PackedVector2Array = PackedVector2Array()
 
 
 ## 设置导线折线。每项：{id: String, points: PackedVector2Array, high: bool}。
@@ -68,6 +70,16 @@ func get_selected_wire() -> String:
 	return _selected_id
 
 
+## 选中导线的中点手柄（逻辑线段中点，未含跨桥）；由画布按 route_segments 计算后传入。
+func set_handles(points: PackedVector2Array) -> void:
+	_handles = points
+	queue_redraw()
+
+
+func get_handles() -> PackedVector2Array:
+	return _handles
+
+
 func _draw() -> void:
 	for index in range(_wires.size()):
 		var base: PackedVector2Array = _wires[index]["points"]
@@ -83,6 +95,16 @@ func _draw() -> void:
 		draw_polyline(points, color, WIRE_WIDTH)
 		if String(_wires[index]["id"]) == _selected_id:
 			_draw_dashed_polyline(points, PixelStyle.SELECTION, SELECTION_WIDTH, SELECTION_DASH)
+	_draw_handles()
+
+
+## draw.io 风格中点手柄：背景色方块 + 选中色描边，保证在导线与跨桥上仍可辨识。
+func _draw_handles() -> void:
+	var half: Vector2 = Vector2(HANDLE_SIZE, HANDLE_SIZE) * 0.5
+	for point in _handles:
+		var rect: Rect2 = Rect2(point - half, Vector2.ONE * HANDLE_SIZE)
+		draw_rect(rect, PixelStyle.CANVAS_BG, true)
+		draw_rect(rect, PixelStyle.SELECTION, false, 2.0)
 
 
 func _draw_dashed_polyline(points: PackedVector2Array, color: Color, width: float, dash: float) -> void:
@@ -93,6 +115,56 @@ func _draw_dashed_polyline(points: PackedVector2Array, color: Color, width: floa
 # ---------------------------------------------------------------------------
 # 纯函数：端口折线、跨桥方向、交叉点、命中距离（均可 headless 测试）
 # ---------------------------------------------------------------------------
+
+## 弯折点导线（T-025 / AC-002-12）：按 waypoints（世界坐标）正交重排。
+## - 无弯折点：完全沿用 route_between 的默认三段路由（03-design §2.2）。
+## - 有弯折点：逐个锚点走「正交折线」，从输出端口水平离开、进入输入端口前保持水平。
+## 返回每段 {from, to, gap}，gap 是该段所属的锚点区间下标（0 = from→第一个弯折点）。
+## 手柄与弯折点插入/移动都基于这些「逻辑线段」，跨桥（compute_hops）在此之后才加，不参与。
+static func route_segments(from_point: Vector2, waypoint_points: Array, to_point: Vector2) -> Array:
+	var segments: Array = []
+	if waypoint_points.is_empty():
+		var straight: PackedVector2Array = route_between(from_point, to_point)
+		for index in range(1, straight.size()):
+			segments.append({"from": straight[index - 1], "to": straight[index], "gap": 0})
+		return segments
+
+	var anchors: Array = [from_point]
+	for waypoint in waypoint_points:
+		anchors.append(waypoint)
+	anchors.append(to_point)
+
+	var current: Vector2 = anchors[0]
+	for anchor_index in range(1, anchors.size()):
+		var target: Vector2 = anchors[anchor_index]
+		var gap: int = anchor_index - 1
+		if current.is_equal_approx(target):
+			# 重合锚点（相邻弯折点相同）不产生零长线段与手柄。
+			continue
+		if _same(current.x, target.x) or _same(current.y, target.y):
+			segments.append({"from": current, "to": target, "gap": gap})
+		else:
+			# 末段用「先竖后横」，保证水平进入输入端口；其余段先横后竖，水平离开输出端口。
+			var corner: Vector2
+			if anchor_index == anchors.size() - 1:
+				corner = Vector2(current.x, target.y)
+			else:
+				corner = Vector2(target.x, current.y)
+			if not current.is_equal_approx(corner):
+				segments.append({"from": current, "to": corner, "gap": gap})
+			segments.append({"from": corner, "to": target, "gap": gap})
+		current = target
+	return segments
+
+
+static func route_through(from_point: Vector2, waypoint_points: Array, to_point: Vector2) -> PackedVector2Array:
+	var points: PackedVector2Array = PackedVector2Array()
+	for segment in route_segments(from_point, waypoint_points, to_point):
+		if points.is_empty():
+			points.append(segment["from"])
+		points = _append_distinct(points, segment["to"])
+	return points
+
 
 ## 两端口的正交折线：同轴直线；否则在中间列走竖线（3 段，最多 4 点）。
 static func route_between(from_point: Vector2, to_point: Vector2) -> PackedVector2Array:
