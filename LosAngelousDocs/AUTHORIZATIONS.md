@@ -60,6 +60,21 @@ escalate_when:
 
 <!-- auth:rows -->
 
+## AUTH-20261129-008
+
+- 时间：2026-11-29 19:13:45 +0800
+- CR/T：CR-001 / T-019
+- 动作：批准 T-019 单分支批次 commit（代码+测试+T-019 文档；排除 T-025/并发产物）
+- 级别：A1c
+- 策略条款：06-authorization §1.1 A1c（Review 在 G3 后批准，单分支 main）
+- 证据：D:/PROJECT/LosandZaiye/LosAngelousDocs/reports/review-2026-11-29-T-019.md
+- 批准：review-agent
+- 范围：scripts/editor/canvas.gd、scripts/editor/wire_view.gd、tests/cases/canvas_test.gd；LosAngelousDocs/04-tasks.md（仅 T-019 状态/完成证据/AC-001-*、AC-002-10、AC-007-2 行）、05-decisions.md（仅 D-017）、CHANGELOG.md（T-019 条）、00-overview.md、PROJECT_BRAIN.md、STATUS.md、WORKLOG.md、reports/dev-2026-11-29-T-019.md、reports/review-2026-11-29-T-019.md、reports/review-index.md；不含 01-requirements.md、03-design.md（T-025/并发）、05-decisions.md 的 D-018 hunk、04-tasks.md 的 T-025 hunk、assets/mockups/*、.playwright-mcp/*
+- 有效期：随 CR 结束
+- 撤销：否
+- 幂等键：CR-001:T-019:commit:A1c
+
+
 ## AUTH-20261129-007
 
 - 时间：2026-11-29 18:22:06 +0800

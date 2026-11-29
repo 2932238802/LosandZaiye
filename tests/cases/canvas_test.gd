@@ -17,6 +17,8 @@ const WireViewScript = preload("res://scripts/editor/wire_view.gd")
 const UndoStackScript = preload("res://scripts/editor/undo_stack.gd")
 const ComponentRegistryScript = preload("res://scripts/core/component_registry.gd")
 const CircuitEvaluatorScript = preload("res://scripts/core/circuit_evaluator.gd")
+const LevelDefScript = preload("res://scripts/levels/level_def.gd")
+const TruthTableCheckerScript = preload("res://scripts/levels/truth_table_checker.gd")
 
 
 func _new_canvas():
@@ -396,4 +398,199 @@ func test_editor_scene_binds_palette_and_drop_creates_full_component() -> void:
 	assert_eq(canvas.get_component_ids().size(), 2, "同格二次拖入被拒绝")
 	assert_true(editor.get_status_text().contains("占用"), "编辑器状态栏显示占用提示")
 	editor.free()
+	done()
+
+
+# ---------------------------------------------------------------------------
+# 求值 → 视图绑定（T-019 / AC-001-1、AC-001-4、AC-002-10、AC-007-2）
+# ---------------------------------------------------------------------------
+
+func test_switch_toggle_updates_levels_and_wire_within_frame() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 2))
+	assert_true(bool(canvas.connect_ports(switch_id, "out", lamp_id, "in")["ok"]), "开关→灯连线成功")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	assert_true(wire_id != "", "可定位导线")
+
+	var switch_view: Variant = canvas.get_component_view(switch_id)
+	var lamp_view: Variant = canvas.get_component_view(lamp_id)
+	assert_false(switch_view.is_high(), "开关初始为低电平")
+	assert_false(lamp_view.is_high(), "灯初始为灭")
+	assert_false(canvas.get_wire_high(wire_id), "导线初始为低电平")
+
+	var before: int = canvas.get_evaluator().get_evaluation_count()
+	canvas.toggle_component_state(switch_id)
+
+	# 开关切换同步触发脏求值，返回后同一帧（不跨帧）完成视图回写。
+	assert_true(switch_view.is_high(), "开关切换后视图输出电平为高")
+	assert_true(lamp_view.is_high(), "灯在同一帧点亮")
+	assert_true(lamp_view.is_lamp_lit(), "灯点亮状态可读")
+	assert_true(canvas.get_wire_high(wire_id), "导线切换为高电平颜色")
+	assert_true(
+		canvas.get_evaluator().get_evaluation_count() > before,
+		"开关切换触发一次求值"
+	)
+	canvas.free()
+	done()
+
+
+func test_delete_wire_zeroes_downstream_views() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 2))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	canvas.toggle_component_state(switch_id)
+	assert_true(canvas.get_component_view(lamp_id).is_high(), "删线前灯亮")
+
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	canvas.select_wire(wire_id)
+	assert_true(canvas.delete_selected(), "删除选中导线成功")
+
+	assert_eq(canvas.get_wire_count(), 0, "导线已从模型移除")
+	assert_false(canvas.get_component_view(lamp_id).is_high(), "删线后下游灯灭")
+	assert_false(canvas.get_component_view(lamp_id).is_lamp_lit(), "删线后灯不再点亮")
+	assert_true(canvas.get_component_view(switch_id).is_high(), "开关自身仍为开")
+
+	# 重新连线后下游恢复（图的再次变更同样触发求值）。
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	assert_true(canvas.get_component_view(lamp_id).is_high(), "重新连线后灯再次点亮")
+	canvas.free()
+	done()
+
+
+func test_gate_views_follow_evaluator() -> void:
+	var cases: Array = [
+		{"type": "and_gate", "a": false, "b": true, "expect": false},
+		{"type": "and_gate", "a": true, "b": true, "expect": true},
+		{"type": "or_gate", "a": false, "b": true, "expect": true},
+		{"type": "or_gate", "a": false, "b": false, "expect": false},
+		{"type": "not_gate", "a": false, "b": false, "expect": true},
+		{"type": "not_gate", "a": true, "b": false, "expect": false},
+		{"type": "xor_gate", "a": true, "b": false, "expect": true},
+		{"type": "xor_gate", "a": true, "b": true, "expect": false},
+	]
+	for case in cases:
+		var canvas = _new_canvas()
+		var switch_a: String = canvas.add_component("input_switch", Vector2i(2, 2))
+		var switch_b: String = canvas.add_component("input_switch", Vector2i(2, 6))
+		var gate_id: String = canvas.add_component(String(case["type"]), Vector2i(6, 4))
+		var lamp_id: String = canvas.add_component("output_lamp", Vector2i(10, 4))
+		canvas.connect_ports(switch_a, "out", gate_id, "a")
+		if String(case["type"]) != "not_gate":
+			canvas.connect_ports(switch_b, "out", gate_id, "b")
+		canvas.connect_ports(gate_id, "out", lamp_id, "in")
+
+		canvas.set_component_state(switch_a, bool(case["a"]))
+		canvas.set_component_state(switch_b, bool(case["b"]))
+		assert_eq(
+			canvas.get_component_view(gate_id).is_high(),
+			bool(case["expect"]),
+			"%s 门输出视图电平 a=%s b=%s" % [case["type"], case["a"], case["b"]]
+		)
+		assert_eq(
+			canvas.get_component_view(lamp_id).is_high(),
+			bool(case["expect"]),
+			"%s 下游灯视图" % case["type"]
+		)
+		canvas.free()
+	done()
+
+
+func test_feedback_loop_marks_oscillating_without_hanging() -> void:
+	var canvas = _new_canvas()
+	var not_id: String = canvas.add_component("not_gate", Vector2i(2, 2))
+	assert_true(bool(canvas.connect_ports(not_id, "out", not_id, "a")["ok"]), "允许 NOT 自反馈连线")
+
+	assert_true(canvas.get_evaluator().is_oscillating(not_id), "反馈环被标记为振荡")
+	assert_true(canvas.get_component_view(not_id).is_error(), "振荡元件显示红色边框")
+	assert_true(canvas.get_evaluator().get_round_count() <= 50, "有限轮次内结束，不卡死")
+	canvas.free()
+	done()
+
+
+func test_evaluator_caches_when_idle_and_recomputes_on_change() -> void:
+	var canvas = _new_canvas()
+	canvas.add_component("input_switch", Vector2i(2, 2))
+	var evaluator: Variant = canvas.get_evaluator()
+	assert_true(evaluator != null, "画布实例化求值器")
+	var count_after_add: int = evaluator.get_evaluation_count()
+
+	# 无图变更时重复读取只命中缓存，不触发全量重算（不每帧重算）。
+	evaluator.evaluate_dirty()
+	evaluator.evaluate_dirty()
+	assert_eq(evaluator.get_evaluation_count(), count_after_add, "空闲读取命中缓存")
+
+	canvas.add_component("output_lamp", Vector2i(8, 2))
+	assert_true(evaluator.get_evaluation_count() > count_after_add, "图变更后重新求值")
+	canvas.free()
+	done()
+
+
+func test_editor_and_level_scenes_bind_canvas_evaluator() -> void:
+	# 编辑器场景：画布自带求值器，开关切换点亮灯。
+	var editor = EditorScene.instantiate()
+	editor.ensure_ready()
+	var editor_canvas: Variant = editor.get_editor_canvas()
+	assert_true(editor_canvas != null, "编辑器挂载画布")
+	if editor_canvas != null:
+		editor_canvas.ensure_ready()
+		assert_true(editor_canvas.get_evaluator() != null, "编辑器画布持有求值器")
+		var switch_id: String = editor_canvas.add_component("input_switch", Vector2i(2, 2))
+		var lamp_id: String = editor_canvas.add_component("output_lamp", Vector2i(8, 2))
+		editor_canvas.connect_ports(switch_id, "out", lamp_id, "in")
+		editor_canvas.toggle_component_state(switch_id)
+		assert_true(editor_canvas.get_component_view(lamp_id).is_high(), "编辑器画布灯随开关点亮")
+	editor.free()
+
+	# 关卡玩法场景：复用同一 canvas.tscn，同样获得求值绑定。
+	var level_scene: PackedScene = preload("res://scenes/levels/level_play.tscn")
+	var play = level_scene.instantiate()
+	play.ensure_ready()
+	var level_canvas: Variant = play.get_node_or_null("Canvas")
+	assert_true(level_canvas != null, "关卡场景挂载画布")
+	if level_canvas != null:
+		level_canvas.ensure_ready()
+		assert_true(level_canvas.get_evaluator() != null, "关卡画布持有求值器")
+	play.free()
+	done()
+
+
+func test_level_judgment_uses_copy_and_keeps_canvas_views() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 2))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	canvas.toggle_component_state(switch_id)
+	assert_true(canvas.get_component_view(lamp_id).is_high(), "玩家画布灯亮")
+
+	var level = LevelDefScript.new()
+	var level_error: String = level.from_dict({
+		"schema_version": 1,
+		"id": "T19",
+		"order": 1,
+		"title": "求值绑定测试",
+		"hint": "开关接灯",
+		"allowed_components": [],
+		"fixed_components": [
+			{"id": switch_id, "type": "input_switch", "pos": {"x": 2, "y": 2}, "state": false},
+			{"id": lamp_id, "type": "output_lamp", "pos": {"x": 8, "y": 2}},
+		],
+		"goal": {
+			"type": "truth_table",
+			"inputs": [{"component": switch_id, "key": "A"}],
+			"outputs": [{"component": lamp_id, "key": "Y"}],
+			"table": [
+				{"A": false, "Y": false},
+				{"A": true, "Y": true},
+			],
+		},
+	})
+	assert_eq(level_error, "", "测试关卡数据可加载")
+
+	var result: Dictionary = TruthTableCheckerScript.check(canvas.get_graph(), level)
+	assert_true(bool(result.get("ok", false)), "判定在电路副本上通过")
+	assert_true(canvas.get_component_state(switch_id), "判定不改变玩家开关状态")
+	assert_true(canvas.get_component_view(lamp_id).is_high(), "判定不改变玩家画布视图")
+	canvas.free()
 	done()

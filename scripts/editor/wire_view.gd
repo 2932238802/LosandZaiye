@@ -51,6 +51,14 @@ func get_wire_points(wire_id: String) -> PackedVector2Array:
 	return PackedVector2Array()
 
 
+## 导线当前是否画为高电平色（由画布求值结果回写；测试可读）。
+func get_wire_high(wire_id: String) -> bool:
+	for entry in _wires:
+		if String(entry["id"]) == wire_id:
+			return bool(entry["high"])
+	return false
+
+
 func set_selected_wire(wire_id: String) -> void:
 	_selected_id = wire_id
 	queue_redraw()

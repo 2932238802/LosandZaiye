@@ -62,7 +62,7 @@
 | 改动 | 命令 | 最后验证 |
 |---|---|---|
 | 默认冒烟 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --quit` | 2026-11-29 通过（EXIT=0） |
-| 单元测试 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 2026-11-29 通过（12 文件 / 1520 断言 / 0 失败） |
+| 单元测试 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 2026-11-29 通过（12 文件 / 1570 断言 / 0 失败） |
 | Android 导出 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --export-debug "Android" build/android/game.apk` | 未执行（待 T-011） |
 
 ## 6. 热点与雷区
@@ -83,6 +83,10 @@
 | Core 模型 | `tests/cases/core_model_test.gd` | 单元测试命令（§5） |
 | Core 求值 | `tests/cases/evaluator_test.gd`（T-003 新增） | 单元测试命令（§5） |
 | Editor 视觉 | `tests/cases/component_view_test.gd` | 单元测试命令（§5） |
+| Editor 画布/求值绑定 | `tests/cases/canvas_test.gd` | 单元测试命令（§5） |
+| Levels 判定 | `tests/cases/levels_test.gd` | 单元测试命令（§5） |
+| UI 流程 | `tests/cases/ui_flow_test.gd` | 单元测试命令（§5） |
+| 触屏输入 | `tests/cases/touch_input_test.gd` | 单元测试命令（§5） |
 | Persistence | `tests/cases/persistence_test.gd` | 单元测试命令（§5） |
 | 主题/渲染 | `tests/cases/theme_test.gd` | 单元测试命令（§5） |
 | 测试运行器 | `tests/cases/runner_self_test.gd`、`runner_aggregation_test.gd` | 单元测试命令（§5） |

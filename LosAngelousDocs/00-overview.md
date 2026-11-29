@@ -27,7 +27,7 @@
 | 双击 `run.bat` | Windows 一键启动游戏（GUI） | 是（`--headless --quit` 转发路径已验证；GUI 窗口待人工） |
 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64.exe" --path .` | 直接运行游戏（GUI） | 是 |
 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --quit` | 无头启动冒烟 | 是 |
-| `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 运行测试基线 | 是（12 文件 / 1520 断言 / 0 失败） |
+| `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 运行测试基线 | 是（12 文件 / 1570 断言 / 0 失败） |
 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --export-debug "Android" build/android/game.apk` | 导出 Android debug APK | 否（T-011 后） |
 
 ## 目录地图

@@ -8,8 +8,10 @@ extends Control
 ## - 03-design §2.4「导线交叉绘制」：跨桥方向、光晕、不改变拓扑（绘制在 wire_view.gd）。
 ## - 03-design §6「视觉规范」：背景/网格/选中/导线配色取自 PixelStyle。
 ##
-## 职责边界：输入 → 模型（CircuitGraph）→ 视图（ComponentView / WireView）。
-## 求值不在本类（T-003）；删除导线后仅发出 graph_changed 并刷新视图，由求值器订阅后重算。
+## 职责边界：输入 → 模型（CircuitGraph）→ 求值（CircuitEvaluator）→ 视图
+## （ComponentView / WireView）。求值语义归 T-003，本类只负责在 graph_changed
+## （放置/移动提交/连线/删线/开关切换/撤销重做/整图载入）后标记脏并求值一次，
+## 把结果经 signal_evaluated/结果字典回写到视图；空闲帧不重算（T-019）。
 ## 鼠标与触摸统一经 `InputRouter` 归一为指针动作（T-006）：单指拖元件/端口连线，
 ## 双指平移/缩放画布；应用切后台时经 SaveManager / AppState 自动存档。
 
@@ -21,6 +23,7 @@ signal placement_rejected(message: String)
 const PixelStyle = preload("res://scripts/ui/pixel_style.gd")
 const ComponentRegistry = preload("res://scripts/core/component_registry.gd")
 const CircuitGraphScript = preload("res://scripts/core/circuit_graph.gd")
+const CircuitEvaluatorScript = preload("res://scripts/core/circuit_evaluator.gd")
 const WireViewScript = preload("res://scripts/editor/wire_view.gd")
 const SelectionScript = preload("res://scripts/editor/selection.gd")
 const UndoStackScript = preload("res://scripts/editor/undo_stack.gd")
@@ -41,6 +44,8 @@ const AUTOSAVE_DIR: String = "user://autosave"
 const AUTOSAVE_ID: String = "canvas"
 
 var _graph = null
+## 画布求值器（T-019）：图变更/开关切换后由画布标脏求值；视图只读结果。
+var _evaluator = null
 var _world: Node2D = null
 var _wire_view = null
 var _component_layer: Node2D = null
@@ -120,6 +125,10 @@ func ensure_ready() -> void:
 
 	if _graph == null:
 		_graph = CircuitGraphScript.new(DOCUMENT_ID, DOCUMENT_NAME, "")
+	if _evaluator == null:
+		_evaluator = CircuitEvaluatorScript.new(_graph)
+		_evaluator.signal_evaluated.connect(_on_signal_evaluated)
+		graph_changed.connect(_on_graph_changed)
 	_undo.reset(_snapshot())
 	_apply_world_transform()
 	resized.connect(_on_resized)
@@ -132,6 +141,30 @@ func ensure_ready() -> void:
 func get_graph() -> Variant:
 	ensure_ready()
 	return _graph
+
+
+## 画布持有的求值器（T-019）；测试可读取求值次数、振荡标记与端口电平。
+func get_evaluator() -> Variant:
+	ensure_ready()
+	return _evaluator
+
+
+## 手动标记脏并求值一次（宿主在画布外改动图后调用）；返回 {component_id: {端口: bool}}。
+## 正常的图变更由画布内部经 graph_changed 自动触发，无需手动调用。
+func reevaluate() -> Dictionary:
+	ensure_ready()
+	if _evaluator == null:
+		return {}
+	_evaluator.mark_dirty()
+	return _evaluate_dirty()
+
+
+## 导线当前是否承载高电平（用于验证求值→导线颜色绑定）。
+func get_wire_high(wire_id: String) -> bool:
+	ensure_ready()
+	if _wire_view != null and is_instance_valid(_wire_view):
+		return _wire_view.get_wire_high(wire_id)
+	return false
 
 
 func get_selection() -> Variant:
@@ -434,6 +467,9 @@ func set_component_state(component_id: String, state: bool, record_undo: bool = 
 	if record_undo:
 		_commit_undo()
 		graph_changed.emit()
+	else:
+		# 不记撤销时不会发 graph_changed，但下游灯/导线仍须跟着开关变化。
+		_request_evaluation()
 	queue_redraw()
 	return true
 
@@ -904,15 +940,69 @@ func _sync_component_state_view(component_id: String) -> void:
 		view.set_level(bool(component.get("state", false)))
 
 
+# ---------------------------------------------------------------------------
+# 求值 → 视图绑定（T-019 / R-001、R-002 / AC-001-1、AC-001-4、AC-002-10）
+# ---------------------------------------------------------------------------
+
+## 图变更后标脏并求值一次；空闲帧不重算（03-design §2.3 第 2、5 条）。
+func _on_graph_changed() -> void:
+	_request_evaluation()
+
+
+func _request_evaluation() -> void:
+	if _evaluator == null:
+		return
+	_evaluator.mark_dirty()
+	_evaluate_dirty()
+
+
+## 脏时全量求值，干净时命中缓存。元件电平经 signal_evaluated 逐元件回写；
+## 求值后统一刷新振荡标记与导线高/低电平。
+func _evaluate_dirty() -> Dictionary:
+	if _evaluator == null:
+		return {}
+	var results: Dictionary = _evaluator.evaluate_dirty()
+	_apply_oscillation_views()
+	_refresh_wires()
+	return results
+
+
+func _on_signal_evaluated(component_id: String, outputs: Dictionary) -> void:
+	var view: Variant = _views.get(component_id, null)
+	if view == null or not is_instance_valid(view):
+		return
+	view.set_level(_output_level(outputs))
+
+
+## 反馈环元件标红（沿用 ComponentView 的错误/振荡边框，不卡死、不闪烁抖动）。
+func _apply_oscillation_views() -> void:
+	for component_id in _views:
+		var view: Variant = _views[component_id]
+		if is_instance_valid(view):
+			view.set_oscillating(_evaluator.is_oscillating(String(component_id)))
+
+
+## 结果字典的「代表电平」：门/开关取输出端口 out，输出灯取状态端口 in。
+static func _output_level(outputs: Dictionary) -> bool:
+	if outputs.has("out"):
+		return bool(outputs["out"])
+	if outputs.has("in"):
+		return bool(outputs["in"])
+	return false
+
+
 func _refresh_wires() -> void:
 	var entries: Array = []
 	for wire in _graph.get_wires():
 		var from_point: Vector2 = get_port_world_position(wire.from_component, wire.from_port)
 		var to_point: Vector2 = get_port_world_position(wire.to_component, wire.to_port)
+		var high: bool = false
+		if _evaluator != null:
+			high = bool(_evaluator.get_value(wire.from_component, wire.from_port))
 		entries.append({
 			"id": wire.id,
 			"points": WireViewScript.route_between(from_point, to_point),
-			"high": false,
+			"high": high,
 		})
 	if _wire_view != null and is_instance_valid(_wire_view):
 		_wire_view.set_wires(entries)
