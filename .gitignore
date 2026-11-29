@@ -1,0 +1,18 @@
+# Godot 4 缓存与导入产物
+.godot/
+
+# 构建 / 导出产物
+build/
+export_credentials.cfg
+
+# 临时文件
+*.tmp
+
+# 系统临时文件
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# 编辑器交换文件
+*.swp
+*~

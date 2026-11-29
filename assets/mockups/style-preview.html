@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LosandZaiye · 视觉风格预览</title>
+<style>
+  :root{
+    --bg:#F4F5F2; --grid:#D7DAD5; --ink:#000000; --body:#FFFFFF; --hi:#FFFFFF;
+    --switch:#E0A800; --lamp:#E8730C; --and:#2E9E5B; --or:#1E88C7; --not:#8B4BC2; --xor:#D64545;
+    --high:#16A34A; --low:#A8ADB3; --text:#111315; --select:#111315; --err:#D93025;
+    --panel:#FFFFFF; --bar:#FFFFFF;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:#E9EBE7;
+    color:var(--text);
+    font-family:"Segoe UI","Microsoft YaHei","Noto Sans SC",sans-serif;
+    -webkit-font-smoothing:none;
+  }
+  .page-head{
+    max-width:1100px;margin:0 auto;padding:28px 20px 12px;
+    display:flex;align-items:flex-end;justify-content:space-between;gap:16px;
+  }
+  .page-head h1{margin:0;font-size:26px;letter-spacing:1px;}
+  .page-head h1 span{font-size:14px;font-weight:400;color:#5F6670;margin-left:10px;}
+  .page-head p{margin:8px 0 0;color:#5F6670;font-size:13px;}
+  .badge{
+    font:700 12px/1 Consolas,monospace;color:var(--ink);background:var(--switch);
+    border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:8px 10px;white-space:nowrap;
+  }
+  main{max-width:1100px;margin:0 auto;padding:12px 20px 60px;}
+  .preview{margin:26px 0 8px;}
+  .preview-head{display:flex;align-items:baseline;gap:12px;margin:0 0 10px 4px;}
+  .preview-head h2{margin:0;font-size:16px;letter-spacing:1px;}
+  .preview-head span{font-size:12px;color:#5F6670;}
+  .stage{position:relative;width:100%;}
+  .artboard{
+    position:absolute;top:0;left:0;width:960px;height:540px;overflow:hidden;
+    background:var(--bg);border:4px solid #000;box-shadow:0 0 0 2px #C9CCC7;
+    transform-origin:top left;
+    background-image:radial-gradient(circle at 1px 1px, #D7DAD5 1px, transparent 0);
+    background-size:32px 32px;
+  }
+  /* ---------- 通用像素控件 ---------- */
+  .btn{
+    font:700 14px/1 "Segoe UI","Microsoft YaHei",sans-serif;
+    color:var(--ink);background:var(--body);
+    border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);
+    padding:10px 12px;cursor:pointer;image-rendering:pixelated;
+    transition:none;
+  }
+  .btn:hover{filter:brightness(1.06);}
+  .btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink);}
+  .btn.primary{background:var(--ink);color:#FFFFFF;}
+  .btn.green{background:var(--body);color:var(--ink);}
+  .btn.gray{background:#E8EAE7;color:var(--ink);}
+  .btn.big{display:block;width:250px;font-size:17px;padding:14px 12px;text-align:left;letter-spacing:1px;}
+  .btn.big::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;background:var(--dot,var(--ink));}
+  .icon-btn{
+    width:32px;height:32px;display:grid;place-items:center;
+    background:var(--body);border:3px solid var(--ink);box-shadow:2px 2px 0 var(--ink);
+    color:var(--ink);font:700 16px/1 Consolas,monospace;cursor:pointer;padding:0;
+  }
+  .icon-btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink);}
+
+  /* ---------- 主菜单 ---------- */
+  .menu .logo-wrap{position:absolute;left:66px;top:84px;}
+  .logo{
+    font:900 64px/0.9 Consolas,"Courier New",monospace;letter-spacing:5px;color:var(--ink);
+    text-shadow:5px 5px 0 #C9CCC7, 10px 10px 0 rgba(0,0,0,.10);
+  }
+  .logo span{color:#5F6670;}
+  .tagline{
+    margin-top:18px;font:700 17px/1 "Microsoft YaHei",sans-serif;color:var(--text);
+    letter-spacing:6px;text-shadow:3px 3px 0 #C9CCC7;
+  }
+  .tagline::before{content:"";display:inline-block;width:12px;height:12px;background:var(--and);border:3px solid var(--ink);margin-right:10px;vertical-align:-1px;}
+  .menu-buttons{position:absolute;left:72px;top:306px;display:flex;flex-direction:column;gap:12px;}
+  .menu-foot{
+    position:absolute;left:72px;bottom:22px;font:700 21px/1 Consolas,monospace;color:var(--hi);
+    font-size:12px;letter-spacing:2px;color:#5F6670;
+  }
+  .mascot{
+    position:absolute;right:86px;top:112px;width:220px;height:220px;
+    animation:float 2.4s steps(2,end) infinite;
+    filter:drop-shadow(8px 8px 0 rgba(0,0,0,.35));
+  }
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .menu-deco{
+    position:absolute;background:var(--body);border:3px solid var(--ink);
+    box-shadow:4px 4px 0 rgba(0,0,0,.35);display:grid;place-items:center;
+    font:700 12px/1 Consolas,monospace;color:var(--ink);width:74px;height:54px;
+  }
+  .menu-deco::before{content:"";position:absolute;left:6px;right:6px;top:6px;height:8px;background:var(--band,#2E9E5B);border:2px solid var(--ink);}
+  .deco-1{right:352px;top:72px;transform:rotate(-6deg);--band:var(--and);}
+  .deco-2{right:64px;top:382px;transform:rotate(5deg);--band:var(--or);}
+  .deco-3{right:332px;bottom:44px;transform:rotate(3deg);--band:var(--xor);}
+
+  /* ---------- 编辑器 ---------- */
+  .topbar{
+    position:absolute;left:0;right:0;top:0;height:48px;background:var(--bar);
+    border-bottom:3px solid var(--ink);display:flex;align-items:center;gap:12px;padding:0 10px;
+  }
+  .tb-title{font:700 15px/1 "Microsoft YaHei",sans-serif;color:var(--text);letter-spacing:1px;}
+  .tb-title em{font-style:normal;color:var(--switch);}
+  .dots{display:flex;gap:6px;margin-left:auto;}
+  .dot{width:14px;height:14px;background:var(--low);border:2px solid var(--ink);}
+  .dot.done{background:var(--and);}
+  .dot.cur{background:var(--switch);box-shadow:0 0 0 2px var(--ink);}
+  .palette{
+    position:absolute;left:0;top:48px;bottom:40px;width:136px;background:var(--panel);
+    border-right:3px solid var(--ink);padding:10px 8px;
+  }
+  .pal-label{font:700 12px/1 "Microsoft YaHei",sans-serif;color:#5F6670;letter-spacing:2px;margin:2px 0 10px 4px;}
+  .palette-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .pal-item{
+    height:66px;background:var(--body);border:3px solid var(--ink);box-shadow:2px 2px 0 var(--ink);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:grab;
+    touch-action:none;user-select:none;
+  }
+  .pal-item:active{cursor:grabbing;transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink);}
+  .pal-item .band{width:40px;height:8px;border:2px solid var(--ink);background:var(--band);}
+  .pal-item b{font:700 10px/1 Consolas,monospace;color:var(--ink);}
+  .pal-hint{
+    margin-top:10px;font:700 10px/1.4 "Microsoft YaHei",sans-serif;
+    color:#5F6670;text-align:center;
+  }
+  .pal-del{
+    width:100%;margin-top:8px;padding:7px 2px;background:#C9CCC7;color:#3A3F45;
+    border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);
+    font:700 10px/1 "Microsoft YaHei",sans-serif;cursor:pointer;
+  }
+  .pal-del:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink);}
+  .canvas{position:absolute;left:136px;right:216px;top:48px;bottom:40px;overflow:hidden;touch-action:none;}
+  .canvas svg{display:block;width:100%;height:100%;}
+  .side{
+    position:absolute;right:0;top:48px;bottom:40px;width:216px;background:var(--panel);
+    border-left:3px solid var(--ink);padding:10px;
+  }
+  .side-title{font:700 13px/1 "Microsoft YaHei",sans-serif;color:var(--ink);letter-spacing:2px;margin:2px 0 8px;}
+  .tt{width:100%;border-collapse:collapse;font:700 11px/1 Consolas,monospace;color:var(--text);}
+  .tt th{
+    background:#ECEEF0;color:#5F6670;border:2px solid var(--ink);padding:5px 2px;font-weight:700;
+  }
+  .tt td{border:2px solid var(--ink);padding:4px 2px;text-align:center;background:#F7F8F6;}
+  .tt tr.cur td{background:#111315;color:var(--hi);box-shadow:inset 3px 0 0 var(--high);}
+  .tip{
+    margin:10px 0;background:#ECEEF0;border:2px solid #D7DAD5;padding:8px;
+    font:400 11px/1.5 "Microsoft YaHei",sans-serif;color:#3A3F45;
+  }
+  .tip b{color:var(--ink);}
+  .side .btn{width:100%;margin-top:6px;text-align:center;}
+  .status{
+    margin-top:10px;padding:6px 4px;border-top:2px dashed #D7DAD5;
+    font:700 11px/1.4 Consolas,monospace;color:#3A3F45;text-align:center;
+  }
+  .hintbar{
+    position:absolute;left:0;right:0;bottom:0;height:40px;background:var(--bar);
+    border-top:3px solid var(--ink);display:flex;align-items:center;gap:10px;padding:0 14px;
+    font:400 12px/1 "Microsoft YaHei",sans-serif;color:#3A3F45;
+  }
+  .hintbar .ico{
+    width:16px;height:16px;background:var(--body);border:2px solid var(--ink);color:var(--ink);
+    display:grid;place-items:center;font:700 11px/1 Consolas,monospace;
+  }
+
+  /* SVG 元件与导线 */
+  .comp{cursor:pointer;}
+  .comp .body{fill:var(--body);stroke:var(--ink);stroke-width:3;}
+  .comp .accent{stroke:var(--ink);stroke-width:2;}
+  .comp text{font:700 11px/1 Consolas,monospace;fill:var(--ink);text-anchor:middle;dominant-baseline:middle;user-select:none;}
+  .port{stroke:var(--ink);stroke-width:2;}
+  .wire{fill:none;stroke-width:4;stroke-linejoin:miter;stroke-linecap:square;}
+  .wire-halo{fill:none;stroke:#F4F5F2;stroke-width:12;stroke-linejoin:miter;stroke-linecap:square;}
+  .sel{fill:none;stroke:var(--select);stroke-width:3;stroke-dasharray:6 4;}
+  #swA .knob,#swB .knob{transform-box:fill-box;transform-origin:left center;}
+  #swA.on .knob,#swB.on .knob{transform:translateX(12px);fill:var(--switch);}
+  #swA.on .track,#swB.on .track{fill:#C8E6D2;}
+  #lamp.on .bulb{fill:var(--switch);}
+  #lamp.on .glow{opacity:1;}
+  #lamp .glow{opacity:0;}
+  #gate .lamp-ind{fill:var(--low);}
+  #gate.on .lamp-ind{fill:var(--and);}
+  .comp.placed{cursor:grab;}
+  .comp.placed .sel2{display:none;fill:none;stroke:#111315;stroke-width:3;stroke-dasharray:6 4;}
+  .comp.placed.selected .sel2{display:block;}
+
+  /* ---------- 色板 / 元件 ---------- */
+  .sheet{
+    margin-top:22px;background:#FFFFFF;border:3px solid #D7DAD5;padding:18px;
+  }
+  .sheet h3{margin:0 0 12px;font-size:14px;letter-spacing:2px;color:var(--ink);}
+  .swatches{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;}
+  .sw{border:2px solid var(--ink);height:54px;position:relative;display:flex;align-items:flex-end;padding:4px;}
+  .sw span{font:700 9px/1 Consolas,monospace;background:rgba(255,255,255,.9);color:#111315;padding:3px 4px;border:1px solid rgba(17,19,21,.25);}
+  .components{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:18px;}
+  .cs{background:#F7F8F6;border:2px solid #D7DAD5;padding:10px;text-align:center;}
+  .cs .box{
+    width:64px;height:64px;margin:0 auto 8px;background:var(--body);border:3px solid var(--ink);
+    box-shadow:3px 3px 0 var(--ink);position:relative;
+  }
+  .cs .box::before{content:"";position:absolute;left:5px;right:5px;top:4px;height:9px;background:var(--band);border:2px solid var(--ink);}
+  .cs .box::after{content:attr(data-label);position:absolute;left:0;right:0;top:31px;text-align:center;font:700 10px/1 Consolas,monospace;color:var(--ink);}
+  .cs p{margin:0;font-size:11px;color:#3A3F45;}
+  .footnote{margin-top:16px;color:#5F6670;font-size:11px;line-height:1.6;}
+  @media (max-width:760px){
+    .swatches{grid-template-columns:repeat(4,1fr);}
+    .components{grid-template-columns:repeat(3,1fr);}
+    .page-head{flex-direction:column;align-items:flex-start;}
+  }
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <div>
+    <h1>LosandZaiye <span>视觉风格预览</span></h1>
+    <p>沙盒建造 · 卡通 · 像素风　｜　明亮浅底 · 黑白灰主色 · 彩色仅作提示 · 960×540 · 整数缩放 · 最近邻</p>
+  </div>
+  <div class="badge">R-007 / D-009</div>
+</header>
+
+<main>
+
+  <!-- ================= 主菜单 ================= -->
+  <section class="preview">
+    <div class="preview-head"><h2>01 · 主菜单</h2><span>像素标题、硬阴影按钮、像素吉祥物</span></div>
+    <div class="stage">
+      <div class="artboard menu">
+        <div class="menu-deco deco-1">AND</div>
+        <div class="menu-deco deco-2">OR</div>
+        <div class="menu-deco deco-3">XOR</div>
+
+        <div class="logo-wrap">
+          <div class="logo">LOSAND<br><span>ZAIYE</span></div>
+          <div class="tagline">逻辑电路拼装沙盒</div>
+        </div>
+
+        <div class="menu-buttons">
+          <button class="btn big primary" style="--dot:#FFFFFF" data-scroll="editor-stage">开始游戏</button>
+          <button class="btn big green" style="--dot:var(--and)" data-scroll="editor-stage">自由创造</button>
+          <button class="btn big gray" style="--dot:#5F6670">设置</button>
+        </div>
+
+        <div class="menu-foot">v0.1.0 · 离线可玩 · 像素卡通风</div>
+
+        <svg class="mascot" viewBox="0 0 180 180" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="86" y="8" width="8" height="28" fill="#000000"/>
+          <rect x="74" y="0" width="32" height="14" fill="#E0A800" stroke="#000000" stroke-width="4"/>
+          <rect x="18" y="34" width="144" height="116" fill="#FFFFFF" stroke="#000000" stroke-width="4"/>
+          <rect x="38" y="54" width="104" height="64" fill="#1B1D20" stroke="#000000" stroke-width="4"/>
+          <rect x="56" y="72" width="16" height="20" fill="#16A34A"/>
+          <rect x="108" y="72" width="16" height="20" fill="#16A34A"/>
+          <rect x="76" y="130" width="28" height="6" fill="#000000"/>
+          <rect x="26" y="124" width="12" height="8" fill="#D64545"/>
+          <rect x="142" y="124" width="12" height="8" fill="#D64545"/>
+          <rect x="10" y="52" width="8" height="8" fill="#000000"/>
+          <rect x="10" y="76" width="8" height="8" fill="#000000"/>
+          <rect x="10" y="100" width="8" height="8" fill="#000000"/>
+          <rect x="162" y="52" width="8" height="8" fill="#000000"/>
+          <rect x="162" y="76" width="8" height="8" fill="#000000"/>
+          <rect x="162" y="100" width="8" height="8" fill="#000000"/>
+          <rect x="36" y="150" width="12" height="8" fill="#000000"/>
+          <rect x="60" y="150" width="12" height="8" fill="#000000"/>
+          <rect x="108" y="150" width="12" height="8" fill="#000000"/>
+          <rect x="132" y="150" width="12" height="8" fill="#000000"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 编辑器 ================= -->
+  <section class="preview" id="editor-stage">
+    <div class="preview-head"><h2>02 · 教学关编辑器</h2><span>点击开关切换；从元件库拖元件到画布；选中可拖动/删除</span></div>
+    <div class="stage">
+      <div class="artboard">
+        <!-- 顶栏 -->
+        <div class="topbar">
+          <button class="icon-btn" title="返回">‹</button>
+          <div class="tb-title">第 2 关 <em>·</em> 与门</div>
+          <div class="dots">
+            <div class="dot done"></div><div class="dot cur"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+          </div>
+          <button class="icon-btn" title="设置">⚙</button>
+        </div>
+
+        <!-- 元件库 -->
+        <div class="palette">
+          <div class="pal-label">元件库</div>
+          <div class="palette-grid">
+            <div class="pal-item" data-type="SW" style="--band:var(--switch)"><div class="band"></div><b>SW</b></div>
+            <div class="pal-item" data-type="LAMP" style="--band:var(--lamp)"><div class="band"></div><b>LAMP</b></div>
+            <div class="pal-item" data-type="AND" style="--band:var(--and)"><div class="band"></div><b>AND</b></div>
+            <div class="pal-item" data-type="OR" style="--band:var(--or)"><div class="band"></div><b>OR</b></div>
+            <div class="pal-item" data-type="NOT" style="--band:var(--not)"><div class="band"></div><b>NOT</b></div>
+            <div class="pal-item" data-type="XOR" style="--band:var(--xor)"><div class="band"></div><b>XOR</b></div>
+          </div>
+          <button class="pal-del" id="delBtn">删除选中</button>
+          <div class="pal-hint">拖元件到画布<br>点击选中 · 可拖动</div>
+        </div>
+
+        <!-- 画布 -->
+        <div class="canvas">
+          <svg viewBox="0 0 608 452" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges">
+            <defs>
+              <pattern id="grid32" width="32" height="32" patternUnits="userSpaceOnUse">
+                <rect width="32" height="32" fill="#F4F5F2"/>
+                <rect x="14" y="14" width="4" height="4" fill="#D7DAD5"/>
+              </pattern>
+            </defs>
+            <rect width="608" height="452" fill="url(#grid32)"/>
+
+            <!-- 导线：A 走下输入，B 走上输入；B 在 x=208 处跨过 A，用背景色光晕 + 抬高做跨桥 -->
+            <polyline id="wireA" class="wire" points="96,96 208,96 208,176 320,176" stroke="#A8ADB3"/>
+            <polyline id="wireB-halo" class="wire-halo" points="96,256 160,256 160,144 196,144 196,136 220,136 220,144 320,144" stroke="#F4F5F2"/>
+            <polyline id="wireB" class="wire" points="96,256 160,256 160,144 196,144 196,136 220,136 220,144 320,144" stroke="#A8ADB3"/>
+            <polyline id="wireY" class="wire" points="384,160 496,160" stroke="#A8ADB3"/>
+
+            <!-- 开关 A -->
+            <g id="swA" class="comp" transform="translate(32,64)">
+              <rect class="body" x="0" y="0" width="64" height="64"/>
+              <rect class="accent" x="5" y="4" width="54" height="10" fill="#E0A800"/>
+              <text x="32" y="34">A</text>
+              <rect class="track" x="14" y="44" width="36" height="12" fill="#A8ADB3" stroke="#000000" stroke-width="2"/>
+              <rect class="knob" x="16" y="46" width="12" height="8" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+              <rect class="port" id="portA" x="60" y="28" width="8" height="8" fill="#A8ADB3"/>
+            </g>
+
+            <!-- 开关 B -->
+            <g id="swB" class="comp" transform="translate(32,224)">
+              <rect class="body" x="0" y="0" width="64" height="64"/>
+              <rect class="accent" x="5" y="4" width="54" height="10" fill="#E0A800"/>
+              <text x="32" y="34">B</text>
+              <rect class="track" x="14" y="44" width="36" height="12" fill="#A8ADB3" stroke="#000000" stroke-width="2"/>
+              <rect class="knob" x="16" y="46" width="12" height="8" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+              <rect class="port" id="portB" x="60" y="28" width="8" height="8" fill="#A8ADB3"/>
+            </g>
+
+            <!-- AND 门（选中态） -->
+            <g id="gate" class="comp" transform="translate(320,128)">
+              <rect class="sel" x="-5" y="-5" width="74" height="74"/>
+              <path class="body" d="M0 0 H32 V8 H40 V16 H48 V24 H56 V40 H48 V48 H40 V56 H32 V64 H0 Z"/>
+              <rect class="accent" x="5" y="4" width="22" height="8" fill="#2E9E5B"/>
+              <text x="24" y="36">AND</text>
+              <rect class="lamp-ind" x="40" y="50" width="8" height="8" stroke="#000000" stroke-width="2"/>
+              <rect class="port" id="portAin" x="-8" y="12" width="8" height="8" fill="#A8ADB3"/>
+              <rect class="port" id="portBin" x="-8" y="44" width="8" height="8" fill="#A8ADB3"/>
+              <rect class="port" id="portYout" x="64" y="28" width="8" height="8" fill="#A8ADB3"/>
+            </g>
+
+            <!-- 灯 -->
+            <g id="lamp" class="comp" transform="translate(496,128)">
+              <rect class="body" x="0" y="0" width="64" height="64"/>
+              <rect class="accent" x="5" y="4" width="54" height="10" fill="#E8730C"/>
+              <rect class="bulb" x="20" y="22" width="24" height="22" fill="#A8ADB3" stroke="#000000" stroke-width="3"/>
+              <rect x="26" y="44" width="12" height="6" fill="#000000"/>
+              <g class="glow">
+                <rect x="10" y="14" width="6" height="6" fill="#E0A800"/>
+                <rect x="48" y="14" width="6" height="6" fill="#E0A800"/>
+                <rect x="6" y="30" width="6" height="6" fill="#E0A800"/>
+                <rect x="52" y="30" width="6" height="6" fill="#E0A800"/>
+                <rect x="28" y="10" width="8" height="6" fill="#FFC93C"/>
+              </g>
+              <rect class="port" id="portYin" x="-8" y="28" width="8" height="8" fill="#A8ADB3"/>
+              <text x="32" y="58">Y</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- 右侧面板 -->
+        <div class="side">
+          <div class="side-title">目标真值表</div>
+          <table class="tt" id="tt">
+            <thead><tr><th>A</th><th>B</th><th>灯 Y</th></tr></thead>
+            <tbody>
+              <tr><td>0</td><td>0</td><td>灭</td></tr>
+              <tr><td>0</td><td>1</td><td>灭</td></tr>
+              <tr><td>1</td><td>0</td><td>灭</td></tr>
+              <tr><td>1</td><td>1</td><td>亮</td></tr>
+            </tbody>
+          </table>
+          <div class="tip">
+            <b>提示：</b>把 A、B 接到「与」门的两个输入，再把输出接到灯。<br>
+            只有两个开关同时打开，灯才会亮。
+          </div>
+          <button class="btn primary" id="checkBtn">检查电路</button>
+          <button class="btn gray" id="resetBtn">重置</button>
+          <div class="status" id="status">A=0 B=0 → 灯灭</div>
+        </div>
+
+        <!-- 底部提示 -->
+        <div class="hintbar">
+          <div class="ico">!</div>
+          点击 A、B 开关看灯；从左侧拖元件到画布；导线交叉处用跨桥（hop）绘制，不表示连接。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 色板 / 元件 ================= -->
+  <section class="sheet">
+    <h3>03 · 调色板与元件样式（黑白灰为主，彩色只做提示）</h3>
+    <div class="swatches">
+      <div class="sw" style="background:#F4F5F2"><span>#F4F5F2 背景</span></div>
+      <div class="sw" style="background:#D7DAD5"><span>#D7DAD5 网格</span></div>
+      <div class="sw" style="background:#000000"><span>#000000 描边</span></div>
+      <div class="sw" style="background:#FFFFFF"><span>#FFFFFF 元件体</span></div>
+      <div class="sw" style="background:#E8EAE7"><span>#E8EAE7 次填充</span></div>
+      <div class="sw" style="background:#E0A800"><span>#E0A800 开关</span></div>
+      <div class="sw" style="background:#E8730C"><span>#E8730C 灯</span></div>
+      <div class="sw" style="background:#2E9E5B"><span>#2E9E5B AND</span></div>
+      <div class="sw" style="background:#1E88C7"><span>#1E88C7 OR</span></div>
+      <div class="sw" style="background:#8B4BC2"><span>#8B4BC2 NOT</span></div>
+      <div class="sw" style="background:#D64545"><span>#D64545 XOR</span></div>
+      <div class="sw" style="background:#16A34A"><span>#16A34A 高电平</span></div>
+      <div class="sw" style="background:#A8ADB3"><span>#A8ADB3 低电平</span></div>
+      <div class="sw" style="background:#111315"><span>#111315 选中</span></div>
+      <div class="sw" style="background:#D93025"><span>#D93025 振荡/错误</span></div>
+      <div class="sw" style="background:#111315"><span>#111315 文本</span></div>
+    </div>
+
+    <div class="components">
+      <div class="cs"><div class="box" style="--band:var(--switch)" data-label="SW"></div><p>输入开关</p></div>
+      <div class="cs"><div class="box" style="--band:var(--lamp)" data-label="LAMP"></div><p>输出灯</p></div>
+      <div class="cs"><div class="box" style="--band:var(--and)" data-label="AND"></div><p>与门</p></div>
+      <div class="cs"><div class="box" style="--band:var(--or)" data-label="OR"></div><p>或门</p></div>
+      <div class="cs"><div class="box" style="--band:var(--not)" data-label="NOT"></div><p>非门</p></div>
+      <div class="cs"><div class="box" style="--band:var(--xor)" data-label="XOR"></div><p>异或门</p></div>
+    </div>
+
+    <p class="footnote">
+      说明：前 5 个是基础色（背景/网格/描边/元件体/次填充），承担全部界面与结构；后面的彩色只用于状态提示——高电平、开关/灯/门的类型识别、选中、错误与振荡。这是静态风格稿，用于确认配色、描边、像素比例与控件手感，不是 Godot 最终实现。正式版按 R-007 / 03-design §6 在 Godot 内程序化绘制；字体暂用系统字体，后续可替换为 OFL 像素字体。
+    </p>
+  </section>
+
+</main>
+
+<script>
+(function(){
+  var NS = 'http://www.w3.org/2000/svg';
+  var HIGH = '#16A34A', LOW = '#A8ADB3';
+  var COMP = {
+    SW:   { band:'#E0A800', label:'SW' },
+    LAMP: { band:'#E8730C', label:'LAMP' },
+    AND:  { band:'#2E9E5B', label:'AND' },
+    OR:   { band:'#1E88C7', label:'OR' },
+    NOT:  { band:'#8B4BC2', label:'NOT' },
+    XOR:  { band:'#D64545', label:'XOR' }
+  };
+  function $(s){ return document.querySelector(s); }
+  function $$(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); }
+
+  var svg = $('.canvas svg');
+  var state = { A:false, B:false };
+  var selected = null;
+  var drag = null;
+
+  function setStatus(t){ $('#status').textContent = t; }
+  function snap(v){ return Math.round(v / 32) * 32; }
+  function svgPoint(evt){
+    var pt = svg.createSVGPoint();
+    pt.x = evt.clientX; pt.y = evt.clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  }
+
+  // ---- 固定电路：开关 → 与门 → 灯 ----
+  function render(){
+    var y = state.A && state.B;
+    $('#wireA').setAttribute('stroke', state.A ? HIGH : LOW);
+    $('#wireB').setAttribute('stroke', state.B ? HIGH : LOW);
+    $('#wireY').setAttribute('stroke', y ? HIGH : LOW);
+    $('#portA').setAttribute('fill', state.A ? HIGH : LOW);
+    $('#portB').setAttribute('fill', state.B ? HIGH : LOW);
+    $('#portAin').setAttribute('fill', state.B ? HIGH : LOW);
+    $('#portBin').setAttribute('fill', state.A ? HIGH : LOW);
+    $('#portYout').setAttribute('fill', y ? HIGH : LOW);
+    $('#portYin').setAttribute('fill', y ? HIGH : LOW);
+    $('#swA').classList.toggle('on', state.A);
+    $('#swB').classList.toggle('on', state.B);
+    $('#gate').classList.toggle('on', y);
+    $('#lamp').classList.toggle('on', y);
+
+    var idx = (state.A ? 2 : 0) + (state.B ? 1 : 0);
+    $$('#tt tbody tr').forEach(function(tr, i){ tr.classList.toggle('cur', i === idx); });
+    setStatus('A=' + (state.A?1:0) + ' B=' + (state.B?1:0) + ' → 灯' + (y ? '亮' : '灭'));
+  }
+
+  $('#swA').addEventListener('click', function(){ state.A = !state.A; render(); });
+  $('#swB').addEventListener('click', function(){ state.B = !state.B; render(); });
+
+  // ---- 放置的元件：选中 / 拖动 / 删除 ----
+  function select(g){
+    if (selected === g) return;
+    if (selected) selected.classList.remove('selected');
+    selected = g;
+    if (g) g.classList.add('selected');
+  }
+
+  function makeComp(type, x, y){
+    var def = COMP[type];
+    if (!def) return null;
+    var g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'comp placed');
+    g.setAttribute('transform', 'translate(' + x + ',' + y + ')');
+    g.dataset.type = type;
+    g.dataset.on = '1';
+
+    var sel = document.createElementNS(NS, 'rect');
+    sel.setAttribute('class', 'sel2');
+    sel.setAttribute('x', '-5'); sel.setAttribute('y', '-5');
+    sel.setAttribute('width', '74'); sel.setAttribute('height', '74');
+
+    var body = document.createElementNS(NS, 'rect');
+    body.setAttribute('class', 'body');
+    body.setAttribute('x', '0'); body.setAttribute('y', '0');
+    body.setAttribute('width', '64'); body.setAttribute('height', '64');
+
+    var accent = document.createElementNS(NS, 'rect');
+    accent.setAttribute('class', 'accent');
+    accent.setAttribute('x', '5'); accent.setAttribute('y', '4');
+    accent.setAttribute('width', '54'); accent.setAttribute('height', '10');
+    accent.setAttribute('fill', def.band);
+
+    var label = document.createElementNS(NS, 'text');
+    label.setAttribute('x', '32'); label.setAttribute('y', '38');
+    label.textContent = def.label;
+
+    g.appendChild(sel);
+    g.appendChild(body);
+    g.appendChild(accent);
+    g.appendChild(label);
+    return g;
+  }
+
+  function togglePlacedSwitch(g){
+    var on = g.dataset.on === '1';
+    g.dataset.on = on ? '0' : '1';
+    var accent = g.querySelector('.accent');
+    accent.setAttribute('fill', on ? '#6B7076' : '#E0A800');
+    setStatus('开关 ' + (on ? '关闭' : '打开') + '（沙盒元件，仅演示手感）');
+  }
+
+  function deleteSelected(){
+    if (selected && selected.classList.contains('placed')) {
+      selected.remove();
+      selected = null;
+      setStatus('已删除选中元件');
+    } else {
+      setStatus('先点击一个「放置的元件」再删除');
+    }
+  }
+  $('#delBtn').addEventListener('click', deleteSelected);
+
+  // 从元件库拖到画布
+  $$('.pal-item').forEach(function(item){
+    item.addEventListener('pointerdown', function(e){
+      e.preventDefault();
+      var type = item.dataset.type;
+      var p = svgPoint(e);
+      var g = makeComp(type, snap(p.x), snap(p.y));
+      if (!g) return;
+      g.style.opacity = '0.85';
+      svg.appendChild(g);
+
+      function onMove(ev){
+        var q = svgPoint(ev);
+        g.setAttribute('transform', 'translate(' + snap(q.x) + ',' + snap(q.y) + ')');
+      }
+      function onUp(ev){
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        var r = svg.getBoundingClientRect();
+        var inside = ev.clientX >= r.left && ev.clientX <= r.right &&
+                     ev.clientY >= r.top  && ev.clientY <= r.bottom;
+        if (!inside) {
+          g.remove();
+          setStatus('已取消放置');
+        } else {
+          g.style.opacity = '';
+          select(g);
+          setStatus('已放置 ' + type + '：可拖动；Delete 或「删除选中」移除');
+        }
+      }
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+  });
+
+  // 选中并拖动画布上已放置的元件
+  function beginMove(e, g){
+    var p = svgPoint(e);
+    var m = /translate\(([-\d.]+),\s*([-\d.]+)\)/.exec(g.getAttribute('transform'));
+    drag = {
+      g: g,
+      dx: p.x - parseFloat(m[1]),
+      dy: p.y - parseFloat(m[2]),
+      sx: e.clientX, sy: e.clientY,
+      moved: false
+    };
+    function onMove(ev){
+      var q = svgPoint(ev);
+      var nx = snap(q.x - drag.dx), ny = snap(q.y - drag.dy);
+      drag.g.setAttribute('transform', 'translate(' + nx + ',' + ny + ')');
+      if (Math.abs(ev.clientX - drag.sx) + Math.abs(ev.clientY - drag.sy) > 6) drag.moved = true;
+    }
+    function onUp(){
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (drag && !drag.moved && drag.g.dataset.type === 'SW') {
+        togglePlacedSwitch(drag.g);
+      }
+      drag = null;
+    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  svg.addEventListener('pointerdown', function(e){
+    var g = e.target.closest ? e.target.closest('.comp.placed') : null;
+    if (!g) return;
+    e.preventDefault();
+    select(g);
+    beginMove(e, g);
+  });
+
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      deleteSelected();
+    }
+  });
+
+  // ---- 检查 / 重置 / 菜单 ----
+  var btn = $('#checkBtn');
+  btn.addEventListener('click', function(){
+    var old = btn.textContent;
+    btn.textContent = '✔ 检查通过';
+    btn.style.background = 'var(--and)';
+    setStatus('与门逻辑正确，本关通关！');
+    setTimeout(function(){
+      btn.textContent = old;
+      btn.style.background = '';
+      render();
+    }, 1600);
+  });
+
+  $('#resetBtn').addEventListener('click', function(){
+    state.A = false; state.B = false;
+    $$('.comp.placed').forEach(function(n){ n.remove(); });
+    selected = null;
+    render();
+    setStatus('已重置画布');
+  });
+
+  $$('[data-scroll]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var el = document.getElementById(b.getAttribute('data-scroll'));
+      if (el) el.scrollIntoView({behavior:'smooth', block:'start'});
+    });
+  });
+
+  // ---- 画板缩放 ----
+  function fit(){
+    $$('.stage').forEach(function(st){
+      var board = st.querySelector('.artboard');
+      var s = st.clientWidth / 960;
+      board.style.transform = 'scale(' + s + ')';
+      st.style.height = (540 * s) + 'px';
+    });
+  }
+  window.addEventListener('resize', fit);
+  window.addEventListener('load', fit);
+  fit();
+  render();
+})();
+</script>
+</body>
+</html>

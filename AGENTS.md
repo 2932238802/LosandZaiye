@@ -1,0 +1,54 @@
+# AGENTS.md — LosandZaiye
+
+## 工程任务：按 leverage-protocol 执行
+
+**先分级**：S 小改（单文件/无接口变更）→ 读相关文件 → 改 → 跑最近验证。
+M 功能（跨文件/新接口）→ 先写 1 页方案与验收 → 实现 → 正常+边界验证。
+L 重活（跨模块/数据/权限/发布）→ 先出 2–3 方案与回滚 → 确认 → 分步实现。
+不确定按 M；涉及跨模块、数据迁移、权限/安全、发布，自动升 L。
+
+**交付前必须回答**（答不出就标"未验证草稿"，不许说"应该可以"）：
+1. 验证命令跑了吗？结果是什么？
+2. 结论引用证据了吗？（文件:行 / 日志 / 测试名）
+3. 改动涉及的文件读全了吗？没读的说明原因。
+
+**协议全文**：加载 `leverage-protocol` Skill；项目适配见 `/d/PROJECT/LosSKILL/skills/leverage-protocol/references/projects/build-a-computer.md`。
+
+## 本项目
+
+- 路径：`/d/PROJECT/LosandZaiye`
+- 技术栈：Godot 4.7.2 + GDScript（2D，PC/Android）
+- 文档根目录：/d/PROJECT/LosandZaiye/LosAngelousDocs
+- 文档树契约：`/d/PROJECT/LosandZaiye/LosAngelousDocs/DOCS_CONTRACT.md`（未登记路径禁止创建）
+- 项目 L2：`/d/PROJECT/LosSKILL/skills/leverage-protocol/references/projects/build-a-computer.md`
+- 项目大脑：`PROJECT_BRAIN.md`（开工第 0 步先读；不要通读全仓库）
+- 授权台账：`AUTHORIZATIONS.md`（G1 批准一次范围信封；A1w 记 WORKLOG、A1c/A2 记台账，A3 问用户）
+- 工作日志：`WORKLOG.md`（每次交付后追加 `LOG-*`，链接报告）
+
+## 验证命令
+
+```bash
+"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --quit
+```
+
+命令未在本机执行过时，标「未验证」，不要声称通过。
+
+## 文档纪律
+
+- 文档根目录默认 `LosAngelousDocs/`，不使用 `docs/`（避免与项目自带 docs 重名）。
+- 只写 `DOCS_CONTRACT.md` 登记的路径；不得自建目录、文件或自创报告命名。
+- 首次建文档：`/d/PROJECT/LosSKILL/scripts/init-docs.sh <文档根目录>`。
+- G1 前与 Dev 开工前：`/d/PROJECT/LosSKILL/scripts/check-docs.sh <文档根目录> --gate g1` 必须 0 ERROR。
+- 接手先看状态：`/d/PROJECT/LosSKILL/scripts/workflow-status.sh /d/PROJECT/LosandZaiye/LosAngelousDocs --project-root . --check`。
+- 角色提示词里的 `$LOSSKILL_HOME` 即：`/d/PROJECT/LosSKILL`（也记在 `PROJECT_BRAIN.md` 第 1 节）。
+- 单分支开发：一律在 `main` 提交，不建长期 feature 分支；误建的分支合入后立即删除。
+
+## 雷区
+
+- 待补充：迁移、部署、密钥、权限、外部服务等不可逆或高风险操作。
+
+## 指针
+
+- Skill 索引：`/d/PROJECT/LosSKILL/SKILLS.md`
+- 四角色流程：`dev-workflow` Skill
+- 满力协议：`leverage-protocol` Skill
