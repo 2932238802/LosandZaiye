@@ -1,0 +1,452 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "LosandZaiye GDScript 类与数据流",
+    "subtitle": "节点=脚本/类；箭头=调用、信号或数据读写。重点：电路图 → 求值 → 视图；关卡判定走图副本；存档/作品码经 SaveManager/Codec。",
+    "locale": "zh-CN",
+    "output": "LosAngelousDocs/assets/losandzaiye-gd-dataflow.html",
+    "quality_profile": "showcase",
+    "feedback_links": false
+  },
+  "layout": {
+    "mode": "grid",
+    "cols": 5,
+    "gapX": 30,
+    "gapY": 60,
+    "cellW": 180,
+    "cellH": 90
+  },
+  "components": [
+    {
+      "id": "graph",
+      "type": "backend",
+      "label": "CircuitGraph",
+      "sublabel": "circuit_graph.gd",
+      "tag": "含 Wire/Port",
+      "row": 1,
+      "col": 2
+    },
+    {
+      "id": "evaluator",
+      "type": "backend",
+      "label": "CircuitEvaluator",
+      "sublabel": "circuit_evaluator.gd",
+      "tag": "signal_evaluated",
+      "row": 1,
+      "col": 3
+    },
+    {
+      "id": "registry",
+      "type": "backend",
+      "label": "ComponentRegistry",
+      "sublabel": "component_registry.gd",
+      "row": 1,
+      "col": 4,
+      "tag": "含 ComponentDef"
+    },
+    {
+      "id": "canvas",
+      "type": "frontend",
+      "label": "EditorCanvas",
+      "sublabel": "canvas.gd",
+      "tag": "graph_changed",
+      "row": 0,
+      "col": 2
+    },
+    {
+      "id": "component_view",
+      "type": "frontend",
+      "label": "ComponentView",
+      "sublabel": "component_view.gd",
+      "row": 0,
+      "col": 3
+    },
+    {
+      "id": "wire_view",
+      "type": "frontend",
+      "label": "WireView",
+      "sublabel": "wire_view.gd",
+      "row": 0,
+      "col": 4
+    },
+    {
+      "id": "palette",
+      "type": "frontend",
+      "label": "ComponentPalette",
+      "sublabel": "palette.gd",
+      "row": 1,
+      "col": 0
+    },
+    {
+      "id": "input_router",
+      "type": "backend",
+      "label": "InputRouter",
+      "sublabel": "input_router.gd",
+      "row": 0,
+      "col": 1
+    },
+    {
+      "id": "undo_stack",
+      "type": "backend",
+      "label": "EditorUndoStack",
+      "sublabel": "undo_stack.gd",
+      "row": 1,
+      "col": 1
+    },
+    {
+      "id": "level_play",
+      "type": "frontend",
+      "label": "LevelPlay",
+      "sublabel": "level_play.gd",
+      "row": 2,
+      "col": 0
+    },
+    {
+      "id": "level_runner",
+      "type": "backend",
+      "label": "LevelRunner",
+      "sublabel": "level_runner.gd",
+      "row": 2,
+      "col": 1
+    },
+    {
+      "id": "checker",
+      "type": "backend",
+      "label": "TruthTableChecker",
+      "sublabel": "truth_table_checker.gd",
+      "row": 2,
+      "col": 2
+    },
+    {
+      "id": "level_def",
+      "type": "backend",
+      "label": "LevelDef",
+      "sublabel": "level_def.gd",
+      "row": 2,
+      "col": 3
+    },
+    {
+      "id": "level_catalog",
+      "type": "backend",
+      "label": "LevelCatalog",
+      "sublabel": "level_catalog.gd",
+      "row": 2,
+      "col": 4
+    },
+    {
+      "id": "save_manager",
+      "type": "backend",
+      "label": "SaveManager",
+      "sublabel": "save_manager.gd",
+      "tag": "原子写",
+      "row": 3,
+      "col": 2
+    },
+    {
+      "id": "codec",
+      "type": "backend",
+      "label": "Codec",
+      "sublabel": "codec.gd",
+      "tag": "作品码",
+      "row": 3,
+      "col": 3
+    },
+    {
+      "id": "progress",
+      "type": "backend",
+      "label": "Progress",
+      "sublabel": "progress.gd",
+      "row": 3,
+      "col": 1
+    },
+    {
+      "id": "local_share",
+      "type": "backend",
+      "label": "LocalShareService",
+      "sublabel": "local_share_service.gd",
+      "row": 3,
+      "col": 4
+    },
+    {
+      "id": "app_state",
+      "type": "backend",
+      "label": "AppState",
+      "sublabel": "autoload/app_state.gd",
+      "row": 3,
+      "col": 0
+    },
+    {
+      "id": "router",
+      "type": "frontend",
+      "label": "Router",
+      "sublabel": "router.gd",
+      "row": 4,
+      "col": 1
+    },
+    {
+      "id": "menu_ui",
+      "type": "frontend",
+      "label": "Menu UI",
+      "sublabel": "主菜单/关卡/设置",
+      "row": 4,
+      "col": 0
+    },
+    {
+      "id": "player_input",
+      "type": "external",
+      "label": "Player Input",
+      "sublabel": "mouse / touch",
+      "row": 0,
+      "col": 0
+    },
+    {
+      "id": "level_json",
+      "type": "external",
+      "label": "Level JSON",
+      "sublabel": "resources/levels",
+      "row": 4,
+      "col": 2
+    },
+    {
+      "id": "user_files",
+      "type": "database",
+      "label": "user:// files",
+      "sublabel": "progress / saves / autosave",
+      "row": 4,
+      "col": 3
+    }
+  ],
+  "connections": [
+    {
+      "id": "graph-registry",
+      "from": "graph",
+      "to": "registry",
+      "label": "类型表"
+    },
+    {
+      "id": "evaluator-graph",
+      "from": "evaluator",
+      "to": "graph",
+      "label": "只读遍历",
+      "variant": "dashed"
+    },
+    {
+      "id": "canvas-graph",
+      "from": "canvas",
+      "to": "graph",
+      "label": "增删/连线/移动",
+      "variant": "emphasis"
+    },
+    {
+      "id": "canvas-evaluator",
+      "from": "canvas",
+      "to": "evaluator",
+      "label": "mark_dirty → evaluate",
+      "variant": "emphasis"
+    },
+    {
+      "id": "evaluator-canvas",
+      "from": "evaluator",
+      "to": "canvas",
+      "label": "signal_evaluated",
+      "variant": "dashed"
+    },
+    {
+      "id": "canvas-component-view",
+      "from": "canvas",
+      "to": "component_view",
+      "label": "电平/选中/振荡",
+      "variant": "emphasis"
+    },
+    {
+      "id": "canvas-wire-view",
+      "from": "canvas",
+      "to": "wire_view",
+      "label": "高电平/手柄"
+    },
+    {
+      "id": "canvas-palette",
+      "from": "canvas",
+      "to": "palette",
+      "label": "bind_palette"
+    },
+    {
+      "id": "palette-canvas",
+      "from": "palette",
+      "to": "canvas",
+      "label": "拖入类型",
+      "variant": "dashed"
+    },
+    {
+      "id": "input-canvas",
+      "from": "input_router",
+      "to": "canvas",
+      "label": "指针事件"
+    },
+    {
+      "id": "canvas-undo",
+      "from": "canvas",
+      "to": "undo_stack",
+      "label": "图快照"
+    },
+    {
+      "id": "canvas-save",
+      "from": "canvas",
+      "to": "save_manager",
+      "label": "切后台自动存档"
+    },
+    {
+      "id": "level-play-def",
+      "from": "level_play",
+      "to": "level_def",
+      "label": "加载关卡"
+    },
+    {
+      "id": "level-play-runner",
+      "from": "level_play",
+      "to": "level_runner",
+      "label": "setup/reset/check"
+    },
+    {
+      "id": "level-play-canvas",
+      "from": "level_play",
+      "to": "canvas",
+      "label": "挂载画布"
+    },
+    {
+      "id": "level-play-appstate",
+      "from": "level_play",
+      "to": "app_state",
+      "label": "pending_level"
+    },
+    {
+      "id": "level-json-def",
+      "from": "level_json",
+      "to": "level_def",
+      "label": "JSON"
+    },
+    {
+      "id": "runner-graph",
+      "from": "level_runner",
+      "to": "graph",
+      "label": "构建副本"
+    },
+    {
+      "id": "runner-checker",
+      "from": "level_runner",
+      "to": "checker",
+      "label": "check()"
+    },
+    {
+      "id": "runner-progress",
+      "from": "level_runner",
+      "to": "progress",
+      "label": "mark_completed"
+    },
+    {
+      "id": "runner-catalog",
+      "from": "level_runner",
+      "to": "level_catalog",
+      "label": "解锁判定"
+    },
+    {
+      "id": "checker-evaluator",
+      "from": "checker",
+      "to": "evaluator",
+      "label": "逐行模拟"
+    },
+    {
+      "id": "menu-appstate",
+      "from": "menu_ui",
+      "to": "app_state",
+      "label": "start/free/volume"
+    },
+    {
+      "id": "menu-router",
+      "from": "menu_ui",
+      "to": "router",
+      "label": "navigate/back"
+    },
+    {
+      "id": "appstate-progress",
+      "from": "app_state",
+      "to": "progress",
+      "label": "load/save"
+    },
+    {
+      "id": "appstate-catalog",
+      "from": "app_state",
+      "to": "level_catalog",
+      "label": "解锁查询"
+    },
+    {
+      "id": "save-graph",
+      "from": "save_manager",
+      "to": "graph",
+      "label": "to/from dict"
+    },
+    {
+      "id": "codec-graph",
+      "from": "codec",
+      "to": "graph",
+      "label": "encode/decode"
+    },
+    {
+      "id": "share-codec",
+      "from": "local_share",
+      "to": "codec",
+      "label": "publish/fetch"
+    },
+    {
+      "id": "progress-save",
+      "from": "progress",
+      "to": "save_manager",
+      "label": "write_atomic_text"
+    },
+    {
+      "id": "save-files",
+      "from": "save_manager",
+      "to": "user_files",
+      "label": "JSON 原子写"
+    },
+    {
+      "id": "progress-files",
+      "from": "progress",
+      "to": "user_files",
+      "label": "progress.json"
+    },
+    {
+      "id": "input-router",
+      "from": "player_input",
+      "to": "input_router",
+      "label": "输入事件"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "核心数据流",
+      "items": [
+        "EditorCanvas 改 CircuitGraph；graph_changed → CircuitEvaluator 标脏求值",
+        "Evaluator 只读图，signal_evaluated 回写 ComponentView / WireView"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "关卡判定",
+      "items": [
+        "LevelRunner 用 CircuitGraph 副本 + TruthTableChecker",
+        "逐行模拟不污染玩家画布；通过后写 Progress"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "持久化",
+      "items": [
+        "SaveManager 原子写 user://；Codec 负责作品码",
+        "Progress 复用 SaveManager.write_atomic_text"
+      ]
+    }
+  ]
+}

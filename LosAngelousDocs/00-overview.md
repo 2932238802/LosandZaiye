@@ -27,7 +27,7 @@
 | 双击 `run.bat` | Windows 一键启动游戏（GUI） | 是（`--headless --quit` 转发路径已验证；GUI 窗口待人工） |
 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64.exe" --path .` | 直接运行游戏（GUI） | 是 |
 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --quit` | 无头启动冒烟 | 是 |
-| `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 运行测试基线 | 是（12 文件 / 1570 断言 / 0 失败） |
+| `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 运行测试基线 | 是（12 文件 / 1669 断言 / 0 失败） |
 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --export-debug "Android" build/android/game.apk` | 导出 Android debug APK | 否（T-011 后） |
 
 ## 目录地图
@@ -35,6 +35,7 @@
 | 目录 | 一句话 |
 |---|---|
 | `LosAngelousDocs/` | 工作流文档（本目录），契约见 `DOCS_CONTRACT.md` |
+| `LosAngelousDocs/assets/` | 文档图片、项目思维导图（`losandzaiye-mindmap.html`）与 GDScript 类数据流图（`losandzaiye-gd-dataflow.html`） |
 | `scenes/` | Godot 场景：编辑器、UI、主场景 |
 | `scripts/` | GDScript：core / editor / levels / persistence / services / ui / autoload |
 | `resources/` | 元件定义、关卡 JSON、主题 |
