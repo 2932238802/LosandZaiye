@@ -11,7 +11,7 @@
 - 工作日志：`LosAngelousDocs/WORKLOG.md`（交付后追加 `LOG-*`）
 - 记录根：文档根（`LosAngelousDocs/`）
 - 决策：`LosAngelousDocs/05-decisions.md` 顶部「决策总览」表 + 下方 D-xxx 详情。
-- 项目 L2：`/d/PROJECT/LosSKILL/skills/leverage-protocol/references/projects/build-a-computer.md`
+- 项目 L2：`/d/PROJECT/LosSKILL/skills/leverage-protocol/references/projects/losandzaiye.md`
 - 单分支开发：直接在 `main` 提交，不新建 feature 分支。
 - 交接自检：每次角色返回后先同步 `04-tasks.md` 任务总览表与「当前进行中」；`check-docs` 会校验，未通过不得派发下一任务。
 - 批次内自检：并行任务逐个返回时 g2 可短暂为红；每个任务返回后立即同步该行；派发下一批前 g2 必须 0 ERROR。

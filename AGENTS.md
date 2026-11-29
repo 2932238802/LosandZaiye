@@ -12,7 +12,7 @@ L 重活（跨模块/数据/权限/发布）→ 先出 2–3 方案与回滚 →
 2. 结论引用证据了吗？（文件:行 / 日志 / 测试名）
 3. 改动涉及的文件读全了吗？没读的说明原因。
 
-**协议全文**：加载 `leverage-protocol` Skill；项目适配见 `/d/PROJECT/LosSKILL/skills/leverage-protocol/references/projects/build-a-computer.md`。
+**协议全文**：加载 `leverage-protocol` Skill；项目适配见 `/d/PROJECT/LosSKILL/skills/leverage-protocol/references/projects/losandzaiye.md`。
 
 ## 本项目
 
@@ -20,7 +20,7 @@ L 重活（跨模块/数据/权限/发布）→ 先出 2–3 方案与回滚 →
 - 技术栈：Godot 4.7.2 + GDScript（2D，PC/Android）
 - 文档根目录：/d/PROJECT/LosandZaiye/LosAngelousDocs
 - 文档树契约：`/d/PROJECT/LosandZaiye/LosAngelousDocs/DOCS_CONTRACT.md`（未登记路径禁止创建）
-- 项目 L2：`/d/PROJECT/LosSKILL/skills/leverage-protocol/references/projects/build-a-computer.md`
+- 项目 L2：`/d/PROJECT/LosSKILL/skills/leverage-protocol/references/projects/losandzaiye.md`
 - 项目大脑：`LosAngelousDocs/PROJECT_BRAIN.md`（开工第 0 步先读；不要通读全仓库）
 - 授权台账：`LosAngelousDocs/AUTHORIZATIONS.md`（G1 批准一次范围信封；A1w 记 WORKLOG、A1c/A2 记台账，A3 问用户）
 - 工作日志：`LosAngelousDocs/WORKLOG.md`（每次交付后追加 `LOG-*`，链接报告）
