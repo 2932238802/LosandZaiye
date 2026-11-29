@@ -7,7 +7,7 @@
 
 ```text
 project.godot
-启动游戏.bat          # Windows 双击启动（转发 --headless / 其它参数）
+run.bat          # Windows 双击启动（转发 --headless / 其它参数）
 export_presets.cfg
 scenes/
   main.tscn

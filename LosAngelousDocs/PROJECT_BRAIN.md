@@ -8,7 +8,7 @@
 
 - 一句话：**LosandZaiye**——明亮黑白灰像素风的逻辑电路拼装沙盒：拖动与/或/非/异或等元件、连导线、搭出会跑的电路；5 关递进教学后开放自由创造，作品可用作品码分享。
 - 入口：`scenes/main.tscn`（T-001 创建）；Autoload `AppState`、`Router`。
-- 运行方式：Windows 双击 `启动游戏.bat`；或 `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64.exe" --path .`；无头冒烟见 §5。
+- 运行方式：Windows 双击 `run.bat`；或 `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64.exe" --path .`；无头冒烟见 §5。
 - 文档根目录：`D:/PROJECT/LosandZaiye/LosAngelousDocs`
 - 记录根：文档根（`LosAngelousDocs/`）
 - 文档树契约：`LosAngelousDocs/DOCS_CONTRACT.md`
