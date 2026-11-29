@@ -44,6 +44,7 @@ L 重活（跨模块/数据/权限/发布）→ 先出 2–3 方案与回滚 →
 - 接手先看状态：`/d/PROJECT/LosSKILL/scripts/workflow-status.sh /d/PROJECT/LosandZaiye/LosAngelousDocs --project-root . --check`。
 - 角色提示词里的 `$LOSSKILL_HOME` 即：`/d/PROJECT/LosSKILL`（也记在 `PROJECT_BRAIN.md` 第 1 节）。
 - 单分支开发：一律在 `main` 提交，不建长期 feature 分支；误建的分支合入后立即删除。
+- 交接自检：每次角色返回后先同步 `04-tasks.md` 任务总览表与「当前进行中」；`check-docs` 会校验，未通过不得派发下一任务。
 
 ## 雷区
 

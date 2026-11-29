@@ -450,19 +450,28 @@
   var previewLayer=document.getElementById('wire-preview-layer');
   var statusEl=document.getElementById('status');
 
-  var PORT_OFFSET={
-    swA:{out:{x:64,y:32}}, swB:{out:{x:64,y:32}},
-    gate:{a:{x:0,y:16},b:{x:0,y:48},out:{x:64,y:32}}, lamp:{in:{x:0,y:32}}
+  var TYPE_PORTS={
+    SW:{out:{x:64,y:32}},
+    LAMP:{in:{x:0,y:32}},
+    AND:{a:{x:0,y:16},b:{x:0,y:48},out:{x:64,y:32}},
+    OR:{a:{x:0,y:16},b:{x:0,y:48},out:{x:64,y:32}},
+    NOT:{a:{x:0,y:32},out:{x:64,y:32}},
+    XOR:{a:{x:0,y:16},b:{x:0,y:48},out:{x:64,y:32}}
   };
-  var INIT_COMPS={swA:{x:32,y:64},swB:{x:32,y:224},gate:{x:320,y:128},lamp:{x:496,y:128}};
+  var INIT_COMPS={
+    swA:{type:'SW',x:32,y:64,state:false},
+    swB:{type:'SW',x:32,y:224,state:false},
+    gate:{type:'AND',x:320,y:128},
+    lamp:{type:'LAMP',x:496,y:128}
+  };
   var INIT_WIRES=[
     {id:'w1',from:{c:'swA',p:'out'},to:{c:'gate',p:'b'}},
     {id:'w2',from:{c:'swB',p:'out'},to:{c:'gate',p:'a'}},
     {id:'w3',from:{c:'gate',p:'out'},to:{c:'lamp',p:'in'}}
   ];
 
-  var comps={}, wires=[], state={A:false,B:false}, lastGate=false;
-  var wireSeq=0, selectedWire=null, selectedPlaced=null;
+  var comps={}, wires=[], values={};
+  var wireSeq=0, compSeq=0, selectedWire=null, selectedPlaced=null;
 
   function $(s){return document.querySelector(s);}
   function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s));}
@@ -472,8 +481,8 @@
   function clone(o){return JSON.parse(JSON.stringify(o));}
 
   function initModel(){
-    comps=clone(INIT_COMPS); wires=clone(INIT_WIRES);
-    state={A:false,B:false}; lastGate=false; wireSeq=INIT_WIRES.length;
+    comps=clone(INIT_COMPS); wires=clone(INIT_WIRES); values={};
+    wireSeq=INIT_WIRES.length; compSeq=0;
     selectedWire=null; selectedPlaced=null;
     $$('.comp.placed').forEach(function(n){n.remove();});
     $$('.comp').forEach(function(n){n.classList.remove('selected');});
@@ -490,23 +499,48 @@
     return pt.matrixTransform(svg.getScreenCTM().inverse());
   }
   function portPoint(cid,pid){
-    var c=comps[cid], o=PORT_OFFSET[cid]&&PORT_OFFSET[cid][pid];
+    var c=comps[cid], table=c&&TYPE_PORTS[c.type], o=table&&table[pid];
     if(!c||!o) return {x:0,y:0};
     return {x:c.x+o.x,y:c.y+o.y};
   }
 
-  function inputValue(cid,pid){
-    var w=null;
-    for(var i=0;i<wires.length;i++){ if(wires[i].to.c===cid&&wires[i].to.p===pid){w=wires[i];break;} }
-    return w ? compOutput(w.from.c) : false;
+  function findWireTo(cid,pid){
+    for(var i=0;i<wires.length;i++){
+      if(wires[i].to.c===cid&&wires[i].to.p===pid) return wires[i];
+    }
+    return null;
   }
+  function inputValueAt(cid,pid,vals){
+    var w=findWireTo(cid,pid);
+    if(!w) return false;
+    var src=w.from.c, c=comps[src];
+    if(!c) return false;
+    if(c.type==='SW') return !!c.state;
+    return vals[src]!==undefined ? !!vals[src] : !!values[src];
+  }
+  function inputValue(cid,pid){ return inputValueAt(cid,pid,values); }
   function compOutput(cid){
-    if(cid==='swA') return state.A;
-    if(cid==='swB') return state.B;
-    if(cid==='gate') return lastGate;
-    return false;
+    var c=comps[cid];
+    if(!c) return false;
+    if(c.type==='SW') return !!c.state;
+    return !!values[cid];
   }
-  function updateSignals(){ lastGate=!!(inputValue('gate','a')&&inputValue('gate','b')); }
+  function updateSignals(){
+    var ids=Object.keys(comps), next={};
+    for(var pass=0;pass<4;pass++){
+      for(var i=0;i<ids.length;i++){
+        var id=ids[i], t=comps[id].type;
+        if(t==='SW'){ next[id]=!!comps[id].state; }
+        else if(t==='LAMP'){ next[id]=inputValueAt(id,'in',next); }
+        else if(t==='NOT'){ next[id]=!inputValueAt(id,'a',next); }
+        else if(t==='AND'||t==='OR'||t==='XOR'){
+          var a=inputValueAt(id,'a',next), b=inputValueAt(id,'b',next);
+          next[id]= t==='AND' ? (a&&b) : t==='OR' ? (a||b) : (a!==b);
+        }
+      }
+    }
+    values=next;
+  }
 
   function routeBetween(a,b,index){
     if(Math.abs(a.y-b.y)<0.01) return [a,{x:b.x,y:b.y}];
@@ -533,14 +567,12 @@
       for(var j=0;j<cps.length;j++){
         var cp=cps[j];
         if(Math.abs(a.y-b.y)<0.01){
-          // 水平线：向右走时先从左侧绕出，向左走时先从右侧绕出
           if(b.x>a.x){
             out.push({x:cp.x-8,y:cp.y},{x:cp.x-8,y:cp.y-8},{x:cp.x+8,y:cp.y-8},{x:cp.x+8,y:cp.y});
           }else{
             out.push({x:cp.x+8,y:cp.y},{x:cp.x+8,y:cp.y-8},{x:cp.x-8,y:cp.y-8},{x:cp.x-8,y:cp.y});
           }
         }else{
-          // 垂直线：向下走时先从上侧绕出，向上走时先从下侧绕出，避免回穿被跨线
           if(b.y>a.y){
             out.push({x:cp.x,y:cp.y-8},{x:cp.x-8,y:cp.y-8},{x:cp.x-8,y:cp.y+8},{x:cp.x,y:cp.y+8});
           }else{
@@ -567,10 +599,12 @@
 
   function render(){
     updateSignals(); applyTransforms();
-    $('#swA').classList.toggle('on',state.A);
-    $('#swB').classList.toggle('on',state.B);
-    $('#gate').classList.toggle('on',lastGate);
-    $('#lamp').classList.toggle('on',!!inputValue('lamp','in'));
+    Object.keys(comps).forEach(function(id){
+      var g=document.getElementById(id); if(!g) return;
+      var t=comps[id].type;
+      if(t==='SW') g.classList.toggle('on',!!comps[id].state);
+      else g.classList.toggle('on',!!values[id]);
+    });
 
     wireLayer.innerHTML='';
     var paths=wires.map(function(w,i){
@@ -601,10 +635,11 @@
       p.setAttribute('fill',v?HIGH:LOW);
     });
 
-    var idx=(state.A?2:0)+(state.B?1:0);
+    var A=!!(comps.swA&&comps.swA.state), B=!!(comps.swB&&comps.swB.state);
+    var idx=(A?2:0)+(B?1:0);
     $$('#tt tbody tr').forEach(function(tr,i){tr.classList.toggle('cur',i===idx);});
-    var lampOn=!!inputValue('lamp','in');
-    setStatus('A='+(state.A?1:0)+' B='+(state.B?1:0)+' → 灯'+(lampOn?'亮':'灭'));
+    var lampOn=!!values.lamp;
+    setStatus('A='+(A?1:0)+' B='+(B?1:0)+' → 灯'+(lampOn?'亮':'灭'));
   }
 
   ['swA','swB','gate','lamp'].forEach(function(id){
@@ -625,9 +660,7 @@
       function up(){
         window.removeEventListener('pointermove',move);
         window.removeEventListener('pointerup',up);
-        if(!moved&&(id==='swA'||id==='swB')){
-          if(id==='swA') state.A=!state.A; else state.B=!state.B;
-        }
+        if(!moved&&comps[id].type==='SW') comps[id].state=!comps[id].state;
         render();
       }
       window.addEventListener('pointermove',move);
@@ -635,7 +668,7 @@
     });
   });
 
-  $$('.port').forEach(function(p){
+  function bindPort(p){
     p.addEventListener('pointerdown',function(e){
       e.preventDefault(); e.stopPropagation();
       var from={c:p.dataset.comp,p:p.dataset.port,dir:p.dataset.dir},start=portPoint(from.c,from.p);
@@ -657,7 +690,8 @@
       window.addEventListener('pointermove',move);
       window.addEventListener('pointerup',up);
     });
-  });
+  }
+  $$('.port').forEach(bindPort);
 
   function connectPorts(a,b){
     if(a.dir===b.dir){setStatus('需要「输出端口 → 输入端口」，不能同向连接');return;}
@@ -673,38 +707,73 @@
     SW:{band:'#E0A800',label:'SW'},LAMP:{band:'#E8730C',label:'LAMP'},AND:{band:'#2E9E5B',label:'AND'},
     OR:{band:'#1E88C7',label:'OR'},NOT:{band:'#8B4BC2',label:'NOT'},XOR:{band:'#D64545',label:'XOR'}
   };
+
+  function genericGateMarkup(type,id){
+    var band=COMP[type].band, ports;
+    if(type==='NOT'){
+      ports='<rect class="port" x="-8" y="28" width="8" height="8" fill="'+LOW+'" data-comp="'+id+'" data-port="a" data-dir="in"/>'+
+            '<rect class="port" x="64" y="28" width="8" height="8" fill="'+LOW+'" data-comp="'+id+'" data-port="out" data-dir="out"/>';
+    }else{
+      ports='<rect class="port" x="-8" y="12" width="8" height="8" fill="'+LOW+'" data-comp="'+id+'" data-port="a" data-dir="in"/>'+
+            '<rect class="port" x="-8" y="44" width="8" height="8" fill="'+LOW+'" data-comp="'+id+'" data-port="b" data-dir="in"/>'+
+            '<rect class="port" x="64" y="28" width="8" height="8" fill="'+LOW+'" data-comp="'+id+'" data-port="out" data-dir="out"/>';
+    }
+    return '<rect class="body" x="0" y="0" width="64" height="64"/>'+
+      '<rect class="accent" x="5" y="4" width="54" height="10" fill="'+band+'"/>'+
+      '<text x="32" y="38">'+type+'</text>'+ports;
+  }
+
   function makeComp(type,x,y){
     var def=COMP[type]; if(!def) return null;
+    var id='c'+(++compSeq);
     var g=document.createElementNS(NS,'g');
-    g.setAttribute('class','comp placed'); g.setAttribute('transform','translate('+x+','+y+')');
-    g.dataset.type=type; g.dataset.on='1';
+    g.setAttribute('class','comp placed');
+    g.setAttribute('id',id);
+    g.setAttribute('transform','translate('+x+','+y+')');
+    g.dataset.comp=id; g.dataset.type=type;
+    comps[id]={type:type,x:x,y:y,state:false};
+
+    var srcId = type==='AND'?'gate' : type==='SW'?'swA' : type==='LAMP'?'lamp' : null;
+    if(srcId){
+      var src=document.getElementById(srcId);
+      g.innerHTML=src.innerHTML;
+      Array.prototype.forEach.call(g.querySelectorAll('[id]'),function(n){n.removeAttribute('id');});
+      var txt=g.querySelector('text');
+      if(txt&&type==='SW') txt.textContent='SW';
+      Array.prototype.forEach.call(g.querySelectorAll('.port'),function(p){
+        p.setAttribute('data-comp',id);
+      });
+    }else{
+      g.innerHTML=genericGateMarkup(type,id);
+    }
+
     var sel=document.createElementNS(NS,'rect');
     sel.setAttribute('class','sel2'); sel.setAttribute('x','-5'); sel.setAttribute('y','-5');
     sel.setAttribute('width','74'); sel.setAttribute('height','74');
-    var body=document.createElementNS(NS,'rect');
-    body.setAttribute('class','body'); body.setAttribute('x','0'); body.setAttribute('y','0');
-    body.setAttribute('width','64'); body.setAttribute('height','64');
-    var accent=document.createElementNS(NS,'rect');
-    accent.setAttribute('class','accent'); accent.setAttribute('x','5'); accent.setAttribute('y','4');
-    accent.setAttribute('width','54'); accent.setAttribute('height','10'); accent.setAttribute('fill',def.band);
-    var label=document.createElementNS(NS,'text');
-    label.setAttribute('x','32'); label.setAttribute('y','38'); label.textContent=def.label;
-    g.appendChild(sel); g.appendChild(body); g.appendChild(accent); g.appendChild(label);
+    g.insertBefore(sel,g.firstChild);
+
+    Array.prototype.forEach.call(g.querySelectorAll('.port'),bindPort);
     return g;
   }
+
   function selectPlaced(g){
     if(selectedPlaced) selectedPlaced.classList.remove('selected');
     selectedPlaced=g; selectedWire=null;
     if(g) g.classList.add('selected');
     render();
   }
+
   function deleteSelected(){
     if(selectedWire){
       wires=wires.filter(function(w){return w.id!==selectedWire;});
       selectedWire=null; render(); setStatus('导线已断开'); return;
     }
     if(selectedPlaced){
-      selectedPlaced.remove(); selectedPlaced=null; render(); setStatus('已删除放置的元件'); return;
+      var id=selectedPlaced.dataset.comp;
+      wires=wires.filter(function(w){return w.from.c!==id&&w.to.c!==id;});
+      delete comps[id];
+      selectedPlaced.remove(); selectedPlaced=null;
+      render(); setStatus('已删除元件及其导线'); return;
     }
     setStatus('先点选一根导线，或一个「放置的元件」，再删除');
   }
@@ -718,19 +787,21 @@
       e.preventDefault();
       var type=item.dataset.type,p=svgPoint(e),g=makeComp(type,snap(p.x),snap(p.y));
       if(!g) return;
+      var id=g.dataset.comp;
       g.style.opacity='0.85'; svg.appendChild(g);
       function onMove(ev){
         var q=svgPoint(ev);
-        g.setAttribute('transform','translate('+snap(q.x)+','+snap(q.y)+')');
+        comps[id].x=snap(q.x); comps[id].y=snap(q.y);
+        g.setAttribute('transform','translate('+comps[id].x+','+comps[id].y+')');
       }
       function onUp(ev){
         window.removeEventListener('pointermove',onMove);
         window.removeEventListener('pointerup',onUp);
         var r=svg.getBoundingClientRect();
         var inside=ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom;
-        if(!inside){g.remove();setStatus('已取消放置');return;}
+        if(!inside){ delete comps[id]; g.remove(); setStatus('已取消放置'); return; }
         g.style.opacity=''; selectPlaced(g);
-        setStatus('已放置 '+type+'：可拖动；Delete 或「删除选中」移除');
+        setStatus('已放置 '+type+'：与预置元件同端口，可拖动、连线、删除');
       }
       window.addEventListener('pointermove',onMove);
       window.addEventListener('pointerup',onUp);
@@ -740,37 +811,37 @@
   var placedDrag=null;
   svg.addEventListener('pointerdown',function(e){
     var g=e.target.closest?e.target.closest('.comp.placed'):null;
-    if(!g) return;
+    if(!g||e.target.closest('.port')) return;
     e.preventDefault(); selectPlaced(g);
+    var id=g.dataset.comp;
     var p=svgPoint(e),m=/translate\(([-\d.]+),\s*([-\d.]+)\)/.exec(g.getAttribute('transform'));
-    placedDrag={g:g,dx:p.x-parseFloat(m[1]),dy:p.y-parseFloat(m[2]),sx:e.clientX,sy:e.clientY,moved:false};
+    placedDrag={g:g,id:id,dx:p.x-parseFloat(m[1]),dy:p.y-parseFloat(m[2]),sx:e.clientX,sy:e.clientY,moved:false};
     function move(ev){
       if(!placedDrag) return;
       var q=svgPoint(ev),nx=snap(q.x-placedDrag.dx),ny=snap(q.y-placedDrag.dy);
+      comps[placedDrag.id].x=nx; comps[placedDrag.id].y=ny;
       placedDrag.g.setAttribute('transform','translate('+nx+','+ny+')');
       if(Math.abs(ev.clientX-placedDrag.sx)+Math.abs(ev.clientY-placedDrag.sy)>6) placedDrag.moved=true;
     }
     function up(){
       window.removeEventListener('pointermove',move);
       window.removeEventListener('pointerup',up);
-      if(placedDrag&&!placedDrag.moved&&placedDrag.g.dataset.type==='SW') togglePlacedSwitch(placedDrag.g);
-      placedDrag=null;
+      if(placedDrag&&!placedDrag.moved&&comps[placedDrag.id].type==='SW'){
+        comps[placedDrag.id].state=!comps[placedDrag.id].state;
+      }
+      placedDrag=null; render();
     }
     window.addEventListener('pointermove',move);
     window.addEventListener('pointerup',up);
   });
-  function togglePlacedSwitch(g){
-    var on=g.dataset.on==='1'; g.dataset.on=on?'0':'1';
-    g.querySelector('.accent').setAttribute('fill',on?'#6B7076':'#E0A800');
-    setStatus('沙盒开关 '+(on?'关闭':'打开')+'（仅演示手感）');
-  }
 
   function simulate(A,B){
-    var oldA=state.A,oldB=state.B,oldG=lastGate;
-    state.A=A; state.B=B;
-    for(var i=0;i<2;i++) lastGate=!!(inputValue('gate','a')&&inputValue('gate','b'));
-    var y=!!inputValue('lamp','in');
-    state.A=oldA; state.B=oldB; lastGate=oldG;
+    var oldA=comps.swA.state, oldB=comps.swB.state;
+    comps.swA.state=A; comps.swB.state=B;
+    updateSignals();
+    var y=!!values.lamp;
+    comps.swA.state=oldA; comps.swB.state=oldB;
+    updateSignals();
     return y;
   }
   var btn=$('#checkBtn');
@@ -789,7 +860,7 @@
     setTimeout(function(){btn.textContent=old;btn.style.background='';render();},1600);
   });
   $('#resetBtn').addEventListener('click',function(){
-    initModel(); render(); setStatus('已重置：元件位置、导线与开关恢复初始状态');
+    initModel(); render(); setStatus('已重置：元件位置、导线、拖入元件与开关恢复初始状态');
   });
 
   $$('[data-scroll]').forEach(function(b){

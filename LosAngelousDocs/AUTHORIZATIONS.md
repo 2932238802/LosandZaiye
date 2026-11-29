@@ -73,6 +73,7 @@ escalate_when:
 - 有效期：随 CR 结束
 - 撤销：否
 - 幂等键：CR-001:T-003-T-005-T-010:commit:A1c
+- Commit：f11093c
 
 
 ## AUTH-20261129-004
