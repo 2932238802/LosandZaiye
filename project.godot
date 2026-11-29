@@ -13,8 +13,13 @@ config_version=5
 config/name="LosandZaiye"
 config/description="卡通像素风逻辑电路拼装沙盒"
 config/version="0.1.0"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
+
+[autoload]
+
+AppState="*res://scripts/autoload/app_state.gd"
+Router="*res://scripts/ui/router.gd"
 
 [display]
 

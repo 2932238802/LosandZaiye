@@ -62,7 +62,7 @@
 | 改动 | 命令 | 最后验证 |
 |---|---|---|
 | 默认冒烟 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --quit` | 2026-11-29 通过（EXIT=0） |
-| 单元测试 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 2026-11-29 通过（7 文件 / 792 断言 / 0 失败） |
+| 单元测试 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 2026-11-29 通过（10 文件 / 1097 断言 / 0 失败） |
 | Android 导出 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --export-debug "Android" build/android/game.apk` | 未执行（待 T-011） |
 
 ## 6. 热点与雷区
@@ -115,6 +115,7 @@
 | 2026-11-29 | CR-001 / T-002,T-014,T-015 | 电路数据模型、明亮视觉基线、测试汇总层 | Core/UI/Tests | `reports/dev-2026-11-29-T-002.md` 等 |
 | 2026-11-29 | CR-001 / T-004,T-009,T-016 | 元件视觉、存档/作品码、模型只读访问 | Editor/Persistence/Core | `reports/dev-2026-11-29-T-009-rework1.md` 等 |
 | 2026-11-29 | CR-001 / T-017 | 记录文件迁入文档根；skill 默认记录根改为文档根 | 工作流 | `04-tasks.md` T-017 |
+| 2026-11-29 | CR-001 / T-003,T-005,T-010 | 求值引擎、画布/连线、主菜单/关卡选择/设置 | Core/Editor/UI | `reports/review-2026-11-29-T-003-T-005-T-010.md` |
 
 ## 10. 模块卡（大项目按需）
 

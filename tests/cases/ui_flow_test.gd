@@ -1,0 +1,249 @@
+extends "res://tests/test_case.gd"
+
+## T-010 外壳 UI 用例（CR-001 / R-006 / AC-006-1 ~ AC-006-5 中可自动化的部分）。
+## 覆盖：页面路由与返回、返回键在主菜单不退出、启动入口、自由创造 0/5 关锁定、
+## 设置音量读写与截断、设置页控件（音量滑块 / 语言占位）、主菜单版本号与按钮、
+## 关卡选择 5 关列表。GUI 观感与真机 Android 返回键仍需人工 UAT。
+
+const RouterScript = preload("res://scripts/ui/router.gd")
+const AppStateScript = preload("res://scripts/autoload/app_state.gd")
+const LevelCatalogScript = preload("res://scripts/ui/level_catalog.gd")
+const LevelSelectScript = preload("res://scripts/ui/level_select.gd")
+const ProgressScript = preload("res://scripts/persistence/progress.gd")
+
+const MAIN_MENU_SCENE: String = "res://scenes/ui/main_menu.tscn"
+const LEVEL_SELECT_SCENE: String = "res://scenes/ui/level_select.tscn"
+const SETTINGS_SCENE: String = "res://scenes/ui/settings.tscn"
+
+var _temp_dirs: Array[String] = []
+
+
+# ---------------------------------------------------------------------------
+# AC-006-4 路由与返回
+# ---------------------------------------------------------------------------
+
+func test_router_navigation_and_back() -> void:
+	var router = RouterScript.new()
+	assert_eq(router.current_page(), "main_menu", "初始页面为主菜单")
+	assert_false(router.can_go_back(), "根页面不能继续返回")
+
+	assert_true(router.navigate("level_select"), "跳转关卡选择")
+	assert_eq(router.current_page(), "level_select", "当前页为关卡选择")
+	assert_true(router.can_go_back(), "关卡选择可返回")
+	assert_eq(router.back(), "main_menu", "返回上一级回到主菜单")
+	assert_false(router.can_go_back(), "回到根页面后不能再返回")
+
+	assert_true(router.navigate("settings"), "跳转设置")
+	assert_eq(router.current_page(), "settings", "当前页为设置")
+	assert_eq(router.back(), "main_menu", "设置返回主菜单")
+
+	assert_false(router.navigate("not_a_page"), "未知页面被拒绝")
+	assert_eq(router.current_page(), "main_menu", "未知页面不改变当前页")
+	router.free()
+	done()
+
+
+func test_back_request_never_quits_at_main_menu() -> void:
+	var router = RouterScript.new()
+	assert_false(router.handle_back_request(), "主菜单返回键不返回、由宿主保持前台（不退出）")
+	assert_eq(router.current_page(), "main_menu", "主菜单保持当前页")
+
+	assert_true(router.navigate("level_select"), "进入关卡选择")
+	assert_true(router.handle_back_request(), "关卡选择返回键回上一级")
+	assert_eq(router.current_page(), "main_menu", "返回主菜单")
+	assert_false(router.handle_back_request(), "再次按返回仍不退出")
+
+	assert_true(router.navigate("settings"), "进入设置")
+	assert_true(router.handle_back_request(), "设置页返回键回上一级")
+	assert_eq(router.current_page(), "main_menu", "设置返回主菜单")
+	router.free()
+	done()
+
+
+func test_launch_scene_and_page_paths() -> void:
+	var router = RouterScript.new()
+	assert_eq(router.page_scene_path("main_menu"), MAIN_MENU_SCENE, "主菜单场景路径")
+	assert_eq(router.page_scene_path("level_select"), LEVEL_SELECT_SCENE, "关卡选择场景路径")
+	assert_eq(router.page_scene_path("settings"), SETTINGS_SCENE, "设置场景路径")
+	assert_eq(router.page_scene_path("play"), "res://scenes/levels/level_play.tscn", "玩法场景路径约定")
+	assert_true(ResourceLoader.exists(MAIN_MENU_SCENE), "主菜单场景存在")
+	assert_true(ResourceLoader.exists(LEVEL_SELECT_SCENE), "关卡选择场景存在")
+	assert_true(ResourceLoader.exists(SETTINGS_SCENE), "设置场景存在")
+	assert_eq(
+		String(ProjectSettings.get_setting("application/run/main_scene")),
+		MAIN_MENU_SCENE,
+		"启动进入主菜单（AC-006-1）"
+	)
+	router.free()
+	done()
+
+
+# ---------------------------------------------------------------------------
+# AC-006-1 自由创造锁定 / 解锁
+# ---------------------------------------------------------------------------
+
+func test_free_play_locked_with_zero_levels() -> void:
+	var completed: Array = []
+	assert_false(LevelCatalogScript.is_free_play_unlocked(completed), "0 关通关时自由创造锁定")
+	assert_eq(LevelCatalogScript.count(), 5, "共 5 关")
+	var entries: Array[Dictionary] = LevelCatalogScript.entries(completed)
+	assert_eq(entries.size(), 5, "列表返回 5 关")
+	assert_true(bool(entries[0]["unlocked"]), "第 1 关默认解锁")
+	for index in range(1, entries.size()):
+		assert_false(bool(entries[index]["unlocked"]), "第 %d 关未解锁" % (index + 1))
+		assert_false(bool(entries[index]["completed"]), "第 %d 关未通关" % (index + 1))
+	assert_eq(LevelCatalogScript.first_unfinished_level_id(completed), "L01", "从第 1 关开始")
+	done()
+
+
+func test_free_play_unlocked_after_five_levels() -> void:
+	var partial: Array = ["L01"]
+	assert_false(LevelCatalogScript.is_free_play_unlocked(partial), "仅第 1 关通关仍锁定")
+	var partial_entries: Array[Dictionary] = LevelCatalogScript.entries(partial)
+	assert_true(bool(partial_entries[1]["unlocked"]), "通关 L01 后 L02 解锁")
+	assert_false(bool(partial_entries[2]["unlocked"]), "L03 仍需 L02")
+	assert_eq(LevelCatalogScript.first_unfinished_level_id(partial), "L02", "下一关为 L02")
+
+	var all: Array = ["L01", "L02", "L03", "L04", "L05"]
+	assert_true(LevelCatalogScript.is_free_play_unlocked(all), "5 关全通后自由创造解锁")
+	var entries: Array[Dictionary] = LevelCatalogScript.entries(all)
+	for entry in entries:
+		assert_true(bool(entry["completed"]), "%s 已通关" % entry["id"])
+		assert_true(bool(entry["unlocked"]), "%s 已解锁" % entry["id"])
+	assert_eq(LevelCatalogScript.first_unfinished_level_id(all), "", "全部通关无下一关")
+	done()
+
+
+# ---------------------------------------------------------------------------
+# AC-006-3 音量读写、截断与持久化
+# ---------------------------------------------------------------------------
+
+func test_volume_setting_persists_and_clamps() -> void:
+	var dir: String = _make_temp_dir("ui_volume")
+	var path: String = dir.path_join("progress.json")
+	var original_db: float = AudioServer.get_bus_volume_db(0)
+
+	var app = AppStateScript.new()
+	app.progress = ProgressScript.new(path)
+
+	assert_true(app.set_volume(0.35), "设置音量 0.35 成功")
+	assert_true(is_equal_approx(app.get_volume(), 0.35), "内存中音量为 0.35")
+	assert_true(FileAccess.file_exists(path), "音量已写入进度文件")
+
+	assert_true(app.set_volume(1.4), "超限音量截断为 1.0")
+	assert_true(is_equal_approx(app.get_volume(), 1.0), "上限截断")
+	assert_true(app.set_volume(-0.5), "负数音量截断为 0.0")
+	assert_true(is_equal_approx(app.get_volume(), 0.0), "下限截断")
+	assert_false(app.set_volume(INF), "非有限音量被拒绝")
+	assert_true(is_equal_approx(app.get_volume(), 0.0), "拒绝后保持原值")
+
+	var reopened = ProgressScript.new(path)
+	assert_eq(reopened.load(), "", "重启后读取进度无错误")
+	assert_true(is_equal_approx(reopened.get_volume(), 0.0), "音量持久化（截断后的值）")
+
+	AudioServer.set_bus_volume_db(0, original_db)
+	app.free()
+	_cleanup_temp_dirs()
+	done()
+
+
+# ---------------------------------------------------------------------------
+# AC-006-2 / AC-006-3 / AC-006-5 场景结构
+# ---------------------------------------------------------------------------
+
+func test_settings_scene_controls() -> void:
+	var packed: PackedScene = load(SETTINGS_SCENE) as PackedScene
+	assert_true(packed != null, "设置场景可加载")
+	if packed == null:
+		done()
+		return
+	var scene: Node = packed.instantiate()
+	var slider := scene.get_node_or_null("Panel/VolumeSlider") as HSlider
+	assert_true(slider != null, "存在音量滑块")
+	if slider != null:
+		assert_eq(slider.min_value, 0.0, "音量下限 0")
+		assert_eq(slider.max_value, 1.0, "音量上限 1")
+		assert_true(is_equal_approx(slider.step, 0.01), "音量步进 0.01")
+	var language := scene.get_node_or_null("Panel/LanguageOption") as OptionButton
+	assert_true(language != null, "存在语言占位")
+	if language != null:
+		assert_eq(language.item_count, 1, "语言占位仅 1 项")
+		assert_eq(language.get_item_text(0), "中文（v0.1）", "v0.1 中文占位")
+		assert_true(language.disabled, "语言占位禁用")
+	assert_true(scene.get_node_or_null("Panel/Instructions") is Label, "存在玩法说明")
+	scene.free()
+	done()
+
+
+func test_main_menu_scene_version_and_buttons() -> void:
+	var packed: PackedScene = load(MAIN_MENU_SCENE) as PackedScene
+	assert_true(packed != null, "主菜单场景可加载")
+	if packed == null:
+		done()
+		return
+	var scene: Node = packed.instantiate()
+	var expected_version: String = "v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0"))
+	var version_label := scene.get_node_or_null("VersionLabel") as Label
+	assert_true(version_label != null, "主菜单存在版本号标签")
+	if version_label != null:
+		assert_eq(version_label.text, expected_version, "主菜单显示版本号（AC-006-5）")
+	assert_eq("v%s" % scene.call("_version"), expected_version, "版本号读取 ProjectSettings")
+	for path in ["Buttons/StartButton", "Buttons/LevelSelectButton", "Buttons/FreePlayButton", "Buttons/SettingsButton"]:
+		assert_true(scene.get_node_or_null(path) is Button, "主菜单存在按钮：%s" % path)
+	assert_true(scene.get_node_or_null("StatusLabel") is Label, "主菜单存在状态/锁定提示行")
+	scene.free()
+	done()
+
+
+func test_level_select_lists_five_levels() -> void:
+	var packed: PackedScene = load(LEVEL_SELECT_SCENE) as PackedScene
+	assert_true(packed != null, "关卡选择场景可加载")
+	if packed == null:
+		done()
+		return
+	var scene: Node = packed.instantiate()
+	assert_true(scene.get_node_or_null("List") is VBoxContainer, "存在关卡列表")
+	assert_true(scene.get_node_or_null("BackButton") is Button, "关卡选择存在返回按钮")
+	scene.free()
+
+	var buttons: Array[Button] = []
+	for entry in LevelCatalogScript.entries([]):
+		buttons.append(LevelSelectScript.build_level_button(entry))
+	assert_eq(buttons.size(), 5, "关卡按钮构建 5 个")
+	assert_true(buttons[0].text.contains("点亮灯泡"), "第 1 关标题正确")
+	assert_true(buttons[0].text.contains("可游玩"), "第 1 关可直接游玩")
+	assert_false(buttons[0].disabled, "第 1 关可点击")
+	for index in range(1, buttons.size()):
+		assert_true(buttons[index].disabled, "第 %d 关置灰（未解锁）" % (index + 1))
+	for button in buttons:
+		button.free()
+	done()
+
+
+# ---------------------------------------------------------------------------
+# 测试辅助
+# ---------------------------------------------------------------------------
+
+func _make_temp_dir(label: String) -> String:
+	var dir_path: String = OS.get_temp_dir().path_join(
+		"losandzaiye_%s_%d_%d" % [label, Time.get_ticks_usec(), randi()]
+	)
+	DirAccess.make_dir_recursive_absolute(dir_path)
+	_temp_dirs.append(dir_path)
+	return dir_path
+
+
+func _cleanup_temp_dirs() -> void:
+	for dir_path in _temp_dirs:
+		_remove_dir_recursive(dir_path)
+	_temp_dirs.clear()
+
+
+func _remove_dir_recursive(dir_path: String) -> void:
+	var dir: DirAccess = DirAccess.open(dir_path)
+	if dir != null:
+		for file_name in dir.get_files():
+			dir.remove(file_name)
+		for sub_name in dir.get_directories():
+			_remove_dir_recursive(dir_path.path_join(sub_name))
+	DirAccess.remove_absolute(dir_path)

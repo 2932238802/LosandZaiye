@@ -134,6 +134,34 @@ func remove_component(component_id: String) -> String:
 	return ""
 
 
+## 移动元件到新的网格坐标（T-005 画布拖动）。成功返回 ""，失败返回原因。
+## 只改位置，不动端口/导线拓扑；导线由视图按端口位置实时重算。
+func move_component(component_id: String, pos: Variant) -> String:
+	if not _components.has(component_id):
+		return "元件不存在：%s" % component_id
+	var grid_pos: Variant = _coerce_grid_pos(pos)
+	if grid_pos == null:
+		return "pos 必须是网格整数坐标"
+	var component: Dictionary = _components[component_id]
+	component["pos"] = grid_pos
+	return ""
+
+
+## 设置可保存状态的元件（目前为 input_switch）的开/关状态。
+## 成功返回 true；元件不存在、类型不可保存状态或参数非法返回 false（不做部分修改）。
+func set_component_state(component_id: String, state: Variant) -> bool:
+	if typeof(state) != TYPE_BOOL:
+		return false
+	if not _components.has(component_id):
+		return false
+	var component: Dictionary = _components[component_id]
+	var definition: Variant = ComponentRegistryScript.get_def(component["type"])
+	if definition == null or not definition.stateful:
+		return false
+	component["state"] = bool(state)
+	return true
+
+
 func has_component(component_id: String) -> bool:
 	return _components.has(component_id)
 

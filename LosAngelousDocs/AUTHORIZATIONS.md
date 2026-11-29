@@ -60,6 +60,21 @@ escalate_when:
 
 <!-- auth:rows -->
 
+## AUTH-20261129-005
+
+- 时间：2026-11-29 15:55:24 +0800
+- CR/T：CR-001 / T-003/T-005/T-010
+- 动作：commit
+- 级别：A1c
+- 策略条款：CR-001 / 06-authorization §1.1 A1c（Review 在 G3 后批准，单分支 main）
+- 证据：D:/PROJECT/LosandZaiye/LosAngelousDocs/reports/review-2026-11-29-T-003-T-005-T-010.md
+- 批准：review-agent
+- 范围：scripts/core/circuit_evaluator.gd、scripts/core/circuit_graph.gd、scripts/editor/canvas.gd、wire_view.gd、selection.gd、undo_stack.gd、scripts/ui/main_menu.gd、level_select.gd、settings.gd、router.gd、level_catalog.gd、scripts/autoload/app_state.gd、scenes/editor/canvas.tscn、scenes/ui/main_menu.tscn、level_select.tscn、settings.tscn、project.godot、tests/cases/evaluator_test.gd、canvas_test.gd、ui_flow_test.gd、core_model_test.gd、LosAngelousDocs/01-requirements.md、03-design.md、04-tasks.md、CHANGELOG.md、STATUS.md、WORKLOG.md、AUTHORIZATIONS.md、reports/dev-2026-11-29-T-003.md、dev-2026-11-29-T-005.md、dev-2026-11-29-T-010.md、reports/review-2026-11-29-T-003-T-005-T-010.md、reports/review-index.md；不含 assets/mockups/*
+- 有效期：随 CR 结束
+- 撤销：否
+- 幂等键：CR-001:T-003-T-005-T-010:commit:A1c
+
+
 ## AUTH-20261129-004
 
 - 时间：2026-11-29 15:16:15 +0800
@@ -73,6 +88,7 @@ escalate_when:
 - 有效期：随 CR 结束
 - 撤销：否
 - 幂等键：CR-001:T-004-T-009-T-016:commit:A1c
+- Commit：4b854ed
 
 
 ## AUTH-20261129-002

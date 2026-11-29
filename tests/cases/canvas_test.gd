@@ -1,0 +1,273 @@
+extends "res://tests/test_case.gd"
+
+## 画布与连线交互用例（T-005 / CR-001 / R-002）。
+## 覆盖 headless 可测部分：
+## - 撤销/重做基于图快照、上限 20 步、新操作清空重做栈（AC-002-5）。
+## - 删除导线后图结构变化（AC-002-3 / AC-001-4 的模型侧）。
+## - 删除元件连带删除其导线（AC-002-3）。
+## - 拖动已连接元件后端口坐标与导线端点一致、连线不断开（导线跟随）。
+## - 单输入端口重复连线时替换旧线（AC-002-2 / AC-001-5 的编辑侧）。
+## - 端口热区随缩放、屏幕热区不小于 24px（AC-002-7 的可测部分）。
+## - 跨桥方向函数（水平/垂直各方向）与交叉插入、拓扑不变（AC-002-8）。
+## 屏幕观感（颜色、光晕、拖动手感）与真机触屏仍需人工 UAT。
+
+const CanvasScene: PackedScene = preload("res://scenes/editor/canvas.tscn")
+const WireViewScript = preload("res://scripts/editor/wire_view.gd")
+const UndoStackScript = preload("res://scripts/editor/undo_stack.gd")
+const ComponentRegistryScript = preload("res://scripts/core/component_registry.gd")
+const CircuitEvaluatorScript = preload("res://scripts/core/circuit_evaluator.gd")
+
+
+func _new_canvas():
+	var canvas = CanvasScene.instantiate()
+	canvas.ensure_ready()
+	return canvas
+
+
+func _wire_id_by_from(canvas, component_id: String) -> String:
+	for wire in canvas.get_graph().get_wires():
+		if wire.from_component == component_id:
+			return wire.id
+	return ""
+
+
+func test_undo_stack_caps_at_20_and_clears_redo() -> void:
+	var stack = UndoStackScript.new(20)
+	stack.reset({"n": 0})
+	for index in range(1, 26):
+		stack.commit({"n": index})
+	assert_eq(stack.get_undo_count(), 20, "撤销栈封顶 20 步")
+	assert_true(stack.can_undo(), "有可撤销项")
+	for index in range(20):
+		stack.undo()
+	assert_eq(stack.get_current()["n"], 5, "撤销 20 步回到保留的最早快照")
+	assert_eq(stack.get_undo_count(), 0, "撤销到底后撤销栈为空")
+	assert_true(stack.can_redo(), "撤销后存在重做项")
+	for index in range(20):
+		stack.redo()
+	assert_eq(stack.get_current()["n"], 25, "重做 20 步回到最新快照")
+	stack.undo()
+	assert_true(stack.can_redo(), "撤销后可重做")
+	stack.commit({"n": 99})
+	assert_false(stack.can_redo(), "新操作清空重做栈")
+	done()
+
+
+func test_canvas_undo_redo_uses_graph_snapshot() -> void:
+	var canvas = _new_canvas()
+	var component_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	assert_true(component_id != "", "元件放置成功")
+	assert_eq(canvas.get_graph().get_component_count(), 1, "模型中有 1 个元件")
+	assert_true(canvas.can_undo(), "放置后存在撤销步")
+	assert_true(canvas.undo(), "撤销成功")
+	assert_eq(canvas.get_graph().get_component_count(), 0, "撤销后模型为空")
+	assert_true(canvas.redo(), "重做成功")
+	assert_eq(canvas.get_graph().get_component_count(), 1, "重做后模型恢复")
+	assert_true(canvas.get_graph().has_component(component_id), "重做后元件 id 一致")
+	canvas.free()
+	done()
+
+
+func test_delete_wire_updates_graph() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 3))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 3))
+	var result: Dictionary = canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	assert_true(bool(result["ok"]), "连线成功")
+	assert_eq(canvas.get_wire_count(), 1, "存在 1 条导线")
+
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	assert_true(wire_id != "", "可定位导线")
+	canvas.select_wire(wire_id)
+	assert_true(canvas.delete_selected(), "删除选中导线成功")
+	assert_eq(canvas.get_wire_count(), 0, "导线已从模型移除")
+	assert_true(canvas.get_graph().has_component(switch_id), "删线不删元件")
+	assert_true(canvas.get_graph().has_component(lamp_id), "删线不删对端元件")
+	canvas.free()
+	done()
+
+
+func test_delete_component_removes_attached_wires() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 3))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 3))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	assert_eq(canvas.get_wire_count(), 1, "先连 1 条线")
+
+	canvas.select_component(switch_id)
+	assert_true(canvas.delete_selected(), "删除选中元件成功")
+	assert_false(canvas.get_graph().has_component(switch_id), "元件已删除")
+	assert_eq(canvas.get_wire_count(), 0, "关联导线被连带删除")
+	assert_true(canvas.get_graph().has_component(lamp_id), "其它元件保留")
+	canvas.free()
+	done()
+
+
+func test_replace_existing_input_wire_and_reject_reverse() -> void:
+	var canvas = _new_canvas()
+	var switch_a: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var switch_b: String = canvas.add_component("input_switch", Vector2i(2, 6))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 4))
+
+	var first: Dictionary = canvas.connect_ports(switch_a, "out", lamp_id, "in")
+	assert_true(bool(first["ok"]), "第一条连线成功")
+	var second: Dictionary = canvas.connect_ports(switch_b, "out", lamp_id, "in")
+	assert_true(bool(second["ok"]), "第二条连线成功")
+	assert_eq(canvas.get_wire_count(), 1, "同一输入端口只保留一条入线")
+	var wires: Array = canvas.get_graph().get_wires()
+	assert_eq(wires[0].from_component, switch_b, "旧线被替换为新线")
+
+	var reverse: Dictionary = canvas.connect_ports(lamp_id, "in", switch_a, "out")
+	assert_false(bool(reverse["ok"]), "输入→输出反向连线被拒绝")
+	assert_eq(canvas.get_wire_count(), 1, "失败操作不破坏现有导线")
+	canvas.free()
+	done()
+
+
+func test_move_connected_component_keeps_wire_endpoints() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 3))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 3))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+
+	var from_before: Vector2 = canvas.get_port_world_position(switch_id, "out")
+	var to_before: Vector2 = canvas.get_port_world_position(lamp_id, "in")
+	var points_before: PackedVector2Array = canvas.get_wire_points(wire_id)
+	assert_eq(points_before[0], from_before, "拖动前导线起点等于输出端口坐标")
+	assert_eq(points_before[points_before.size() - 1], to_before, "拖动前导线终点等于输入端口坐标")
+
+	assert_true(canvas.move_component(switch_id, Vector2i(2, 6)), "拖动移动元件成功")
+	var from_after: Vector2 = canvas.get_port_world_position(switch_id, "out")
+	assert_eq(from_after, from_before + Vector2(0, 3 * 32), "端口随元件移动 3 格")
+	var points_after: PackedVector2Array = canvas.get_wire_points(wire_id)
+	assert_eq(points_after[0], from_after, "拖动后导线起点跟随端口")
+	assert_eq(points_after[points_after.size() - 1], to_before, "拖动后对端仍连接且坐标不变")
+	assert_eq(canvas.get_wire_count(), 1, "拖动已连接元件不会自动断开导线")
+	canvas.free()
+	done()
+
+
+func test_port_hotzone_scales_with_zoom() -> void:
+	var canvas = _new_canvas()
+	canvas.set_zoom(0.5)
+	assert_eq(canvas.get_zoom(), 0.5, "可缩到 0.5x")
+	assert_true(canvas.get_port_hotzone_screen_size() >= 23.999, "0.5x 下屏幕热区仍不小于 24px")
+	canvas.set_zoom(2.0)
+	assert_eq(canvas.get_zoom(), 2.0, "可放大到 2.0x")
+	assert_true(canvas.get_port_hotzone_screen_size() >= 23.999, "2.0x 下屏幕热区不小于 24px")
+	canvas.set_zoom(10.0)
+	assert_eq(canvas.get_zoom(), 2.0, "缩放上限钳制 2.0")
+	canvas.set_zoom(0.1)
+	assert_eq(canvas.get_zoom(), 0.5, "缩放下限钳制 0.5")
+	canvas.free()
+	done()
+
+
+func test_hop_direction_horizontal_and_vertical() -> void:
+	var right: PackedVector2Array = WireViewScript.hop_detour(Vector2(100, 50), Vector2(200, 50), Vector2(150, 50))
+	assert_eq(right.size(), 4, "水平向右跨桥有 4 个绕行点")
+	assert_eq(right[0], Vector2(142, 50), "水平向右先从左入线侧绕出")
+	assert_eq(right[1], Vector2(142, 42), "水平向右先上跨")
+	assert_eq(right[2], Vector2(158, 42), "水平向右再回到右侧")
+	assert_eq(right[3], Vector2(158, 50), "水平向右回到原线")
+
+	var left: PackedVector2Array = WireViewScript.hop_detour(Vector2(200, 50), Vector2(100, 50), Vector2(150, 50))
+	assert_eq(left[0], Vector2(158, 50), "水平向左先从右入线侧绕出")
+	assert_eq(left[1], Vector2(158, 42), "水平向左先上跨")
+	assert_eq(left[2], Vector2(142, 42), "水平向左再回到左侧")
+	assert_eq(left[3], Vector2(142, 50), "水平向左回到原线")
+
+	var down: PackedVector2Array = WireViewScript.hop_detour(Vector2(60, 50), Vector2(60, 150), Vector2(60, 100))
+	assert_eq(down.size(), 4, "垂直向下跨桥有 4 个绕行点")
+	assert_eq(down[0], Vector2(60, 92), "垂直向下先从上入线侧绕出")
+	assert_eq(down[1], Vector2(52, 92), "垂直向下先向左跨")
+	assert_eq(down[2], Vector2(52, 108), "垂直向下再回到下侧")
+	assert_eq(down[3], Vector2(60, 108), "垂直向下回到原线")
+
+	var up: PackedVector2Array = WireViewScript.hop_detour(Vector2(60, 150), Vector2(60, 50), Vector2(60, 100))
+	assert_eq(up[0], Vector2(60, 108), "垂直向上先从下入线侧绕出")
+	assert_eq(up[1], Vector2(52, 108), "垂直向上先向左跨")
+	assert_eq(up[2], Vector2(52, 92), "垂直向上再回到上侧")
+	assert_eq(up[3], Vector2(60, 92), "垂直向上回到原线")
+	done()
+
+
+func test_toggle_switch_state_and_undo() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 2))
+	assert_false(canvas.get_component_state(switch_id), "开关默认关闭")
+	assert_true(canvas.toggle_component_state(switch_id), "单击开关切换成功")
+	assert_true(canvas.get_component_state(switch_id), "模型记录开关为开")
+	assert_true(canvas.get_component_view(switch_id).is_high(), "视图电平同步为高")
+	assert_false(canvas.toggle_component_state(lamp_id), "非开关元件不切换状态")
+	assert_true(canvas.undo(), "撤销开关切换")
+	assert_false(canvas.get_component_state(switch_id), "撤销后开关恢复关闭")
+	canvas.free()
+	done()
+
+
+func test_dropped_components_full_ports_and_evaluate() -> void:
+	var canvas = _new_canvas()
+	# 走与 _drop_data 相同的放置入口，验证拖入元件与预置/重建同构。
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var gate_id: String = canvas.add_component("and_gate", Vector2i(6, 2))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(10, 2))
+
+	var gate_definition: Variant = ComponentRegistryScript.get_def("and_gate")
+	var gate_view: Variant = canvas.get_component_view(gate_id)
+	assert_true(gate_view != null, "拖入元件有视图")
+	assert_eq(
+		gate_view.get_port_positions().size(),
+		gate_definition.input_ports.size() + gate_definition.output_ports.size(),
+		"拖入 AND 具备完整端口"
+	)
+	assert_eq(gate_view.get_body_size(), Vector2(64, 64), "拖入元件与预置同样为 64x64")
+
+	assert_true(bool(canvas.connect_ports(switch_id, "out", gate_id, "a")["ok"]), "拖入元件可与他人连线")
+	assert_true(bool(canvas.connect_ports(gate_id, "out", lamp_id, "in")["ok"]), "拖入元件可输出到灯")
+
+	var evaluator = CircuitEvaluatorScript.new(canvas.get_graph())
+	canvas.set_component_state(switch_id, true)
+	evaluator.evaluate_all()
+	assert_eq(evaluator.get_value(gate_id, "out"), false, "与门 b 悬空为低，输出低")
+	assert_eq(evaluator.get_value(lamp_id, "in"), false, "灯为灭")
+
+	canvas.connect_ports(switch_id, "out", gate_id, "b")
+	evaluator.mark_dirty()
+	evaluator.evaluate_all()
+	assert_eq(evaluator.get_value(gate_id, "out"), true, "两输入为高时与门输出高")
+	assert_eq(evaluator.get_value(lamp_id, "in"), true, "灯点亮（拖入元件参与求值）")
+	canvas.free()
+	done()
+
+
+func test_cross_bridge_inserted_without_topology_change() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_right: String = canvas.add_component("output_lamp", Vector2i(10, 2))
+	var gate_id: String = canvas.add_component("and_gate", Vector2i(6, 6))
+	var lamp_bottom: String = canvas.add_component("output_lamp", Vector2i(8, 0))
+
+	canvas.connect_ports(switch_id, "out", lamp_right, "in")
+	canvas.connect_ports(gate_id, "out", lamp_bottom, "in")
+	assert_eq(canvas.get_wire_count(), 2, "两条导线都不改变拓扑")
+
+	var horizontal_id: String = _wire_id_by_from(canvas, switch_id)
+	var vertical_id: String = _wire_id_by_from(canvas, gate_id)
+	var horizontal: PackedVector2Array = canvas.get_wire_points(horizontal_id)
+	var vertical: PackedVector2Array = canvas.get_wire_points(vertical_id)
+	assert_eq(horizontal.size(), 2, "同高度的水平导线为直线")
+	assert_eq(horizontal[0].y, horizontal[1].y, "水平导线 y 相同")
+	assert_eq(vertical.size(), 2, "同 x 的垂直导线为直线")
+	assert_eq(vertical[0].x, vertical[1].x, "垂直导线 x 相同")
+
+	var hopped: PackedVector2Array = WireViewScript.compute_hops(vertical, [horizontal])
+	assert_true(hopped.size() > vertical.size(), "后绘制导线在交叉处插入跨桥点")
+	assert_true(hopped.has(Vector2(248, 104)), "向上跨桥先向下再向左绕出")
+	assert_true(hopped.has(Vector2(248, 88)), "向上跨桥后回到上侧")
+	assert_eq(canvas.get_wire_count(), 2, "画桥不新增导线")
+	assert_eq(canvas.get_graph().get_wire_count(), 2, "画桥不改变模型拓扑")
+	canvas.free()
+	done()

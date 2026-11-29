@@ -300,6 +300,30 @@ func test_wire_topology_only_mutable_through_graph_api() -> void:
 	done()
 
 
+func test_move_and_switch_state_api() -> void:
+	var graph = CircuitGraphScript.new("c-move", "移动与开关", "tester")
+	assert_eq(graph.add_component("sw1", "input_switch", Vector2i(2, 3), 0, false), "", "添加开关")
+	assert_eq(graph.add_component("lamp1", "output_lamp", Vector2i(8, 3)), "", "添加灯")
+	assert_eq(graph.connect_ports("sw1", "out", "lamp1", "in")["ok"], true, "连接开关到灯")
+
+	# 移动元件：只改位置，导线拓扑不变。
+	assert_eq(graph.move_component("sw1", Vector2i(4, 6)), "", "移动开关成功")
+	assert_eq(graph.get_component("sw1")["pos"], Vector2i(4, 6), "位置已更新")
+	assert_eq(graph.get_wire_count(), 1, "移动不影响导线")
+	assert_eq(graph.move_component("missing", Vector2i(1, 1)), "元件不存在：missing", "移动不存在的元件失败")
+	assert_true(graph.move_component("sw1", Vector2(1.5, 2.0)) != "", "非整数网格坐标被拒绝")
+
+	# 开关状态：只有 stateful 元件可设置；非法参数与不存在元件返回 false。
+	assert_true(graph.set_component_state("sw1", true), "设置开关为开")
+	assert_eq(graph.get_component("sw1")["state"], true, "状态写入模型")
+	assert_true(graph.set_component_state("sw1", false), "设置开关为关")
+	assert_eq(graph.get_component("sw1")["state"], false, "状态再次写入")
+	assert_false(graph.set_component_state("lamp1", true), "非 stateful 元件拒绝设置状态")
+	assert_false(graph.set_component_state("missing", true), "不存在的元件返回 false")
+	assert_false(graph.set_component_state("sw1", 1), "非布尔状态值被拒绝")
+	done()
+
+
 func _base_document(components: Array = [], wires: Array = []) -> Dictionary:
 	return {
 		"schema_version": 1,
