@@ -14,4 +14,7 @@
 - 项目 L2：`/d/PROJECT/LosSKILL/skills/leverage-protocol/references/projects/build-a-computer.md`
 - 单分支开发：直接在 `main` 提交，不新建 feature 分支。
 - 交接自检：每次角色返回后先同步 `04-tasks.md` 任务总览表与「当前进行中」；`check-docs` 会校验，未通过不得派发下一任务。
+- 批次内自检：并行任务逐个返回时 g2 可短暂为红；每个任务返回后立即同步该行；派发下一批前 g2 必须 0 ERROR。
+- G3 评审期间冻结工作区：Doc/Dev 不得并发修改被评审文件；设计/文档改动等评审结束或单独提交。
+- 玩法/关卡/数值/体验设计：先加载 `game-design` 路由 Skill，再按任务加载对应能力卡。
 - 未经用户确认，不执行迁移、部署、清库等不可逆命令。

@@ -5,9 +5,9 @@
 
 ## 任务总览
 
-> **当前进行中**：无（PG-4 已提交，待派发 PG-5）
+> **当前进行中**：无（PG-5 完成，待 G2 合流 / G3 评审）
 > **阻塞**：T-011（Android 导出环境缺失，见 STATUS）
-> **当前门禁**：PG-4 已提交 → PG-5 待派发
+> **当前门禁**：PG-5 完成 → G2 合流 → G3 评审
 > 当前门禁、并行组与阻塞以 `STATUS.md` 为准；改任务状态时，本表与下方任务卡必须同步。
 > 派单时把对应行改为 `DOING` 并在这里写明负责人；完成后改 `DONE` 并更新备注。
 > 备注里的 7 位十六进制是**交付该任务的 git commit 短哈希**（`git show <hash>` 可查看）；未提交任务不写。
@@ -22,7 +22,7 @@
 | T-005 | 实现画布与连线交互 | DONE | R-002 | L | Dev | [dev](reports/dev-2026-11-29-T-005.md) | G3 有条件通过；求值接入转 T-019；场景装配转 T-020 |
 | T-006 | 实现触屏手势与移动端适配 | DONE | R-002/R-005 | M | Dev | [dev](reports/dev-2026-11-29-T-006.md) | 单指/双指、安全区、切后台；真机待 UAT |
 | T-007 | 实现关卡系统与真值表判定 | DONE | R-003 | M | Dev | [dev](reports/dev-2026-11-29-T-007.md) | 关卡加载/判定/解锁/玩法场景 |
-| T-008 | 编写 5 个递进教学关内容 | TODO | R-003 | M | Dev | — | 依赖 T-007 |
+| T-008 | 编写 5 个递进教学关内容 | DONE | R-003 | M | Dev | [dev](reports/dev-2026-11-29-T-008.md) | 5 关 JSON + 提示 + 真值表 |
 | T-009 | 实现本地存档与作品码 | DONE | R-004 | M | Dev | [dev](reports/dev-2026-11-29-T-009-rework1.md) / [review](reports/review-2026-11-29-T-009-rework1.md) | G3 有条件通过（`AUTH-20261129-004`） |
 | T-010 | 实现主菜单、关卡选择与设置 | DONE | R-006 | M | Dev | [dev](reports/dev-2026-11-29-T-010.md) | G3 有条件通过；AC-006-2 待 T-007 |
 | T-011 | Android 导出与真机验证 | **BLOCKED** | R-005 | M | Dev | — | 缺 JDK / Android SDK / Godot 导出模板；预设已细化 |
@@ -34,10 +34,11 @@
 | T-017 | 将记录文件迁入文档根 | DONE | 工作流目录 | S | Doc/Steward | — | check-docs 0/0；记录根已切换 |
 | T-018 | 存档写入成功后再回写 doc.id | TODO | R-004 | S | Dev | — | 评审 P3-3 |
 | T-019 | 画布接入求值器与视图绑定 | TODO | R-001/R-002 | M | Dev | — | T-005 遗留：开关→电平/导线颜色 |
-| T-020 | 编辑器场景装配与元件不重叠 | TODO | R-002 | M | Dev | — | PG-3 P2-1/2：Palette+Canvas 同场景、禁止同格叠加 |
-| T-021 | 元件视觉统一矩形（Godot） | TODO | R-007 | S | Dev | — | 替换 T-004 的 D 形/三角/盾形；HTML 已改 |
+| T-020 | 编辑器场景装配与元件不重叠 | DONE | R-002 | M | Dev | [dev](reports/dev-2026-11-29-T-020.md) | 场景装配 + 2×2 占位校验；GUI UAT 待人工 |
+| T-021 | 元件视觉统一矩形（Godot） | DONE | R-007 | S | Dev | [dev](reports/dev-2026-11-29-T-021.md) | 六类统一矩形；GUI 观感待 UAT |
 | T-022 | 移动端接入与触摸 release 修复 | TODO | R-005/R-002 | M | Dev | — | PG-4 P2-1/2/3：SafeArea、自动恢复、触摸清理 |
 | T-023 | 关卡交互收口：自动判定与白名单提示 | TODO | R-003 | S | Dev | — | PG-4 P2-4/5 |
+| T-024 | 教学节奏与自由模式引导 | TODO | R-003/R-006 | M | Dev | — | 毕业时刻、半加器顶点关、沙盒种子挑战 |
 
 ### T-001 建立 Godot 工程骨架与导出基线（状态：DONE）
 
@@ -147,7 +148,7 @@
 - 完成证据（2026-11-29）：新增 `scripts/levels/{level_def,level_runner,truth_table_checker,level_play}.gd`、`scenes/levels/level_play.tscn`、`tests/cases/levels_test.gd` 与 `tests/fixtures/levels/` 两份测试关卡；`canvas.gd` 增加整图载入与关卡规则（固定元件不可删、`allowed_components` 白名单）。`levels_test` 7 用例覆盖 JSON 加载/拒绝、全组合通过、失败行号-期望-实际定位、通关持久化、重置保留记录、4/5 与 5/5 解锁、玩法场景加载与规则限制（T-007 自身 103 断言）；同批全量 headless `用例文件 12 / 断言 1276 / 失败 0`（退出码 0，含并行 T-006 新增用例）；冒烟与 `level_play` 场景启动退出码 0。判定在电路副本上进行，不改变玩家画布开关；正式 5 关内容与文案仍归 T-008。GUI 观感、真实拖拽与真机 UAT 未验证。
 - 规模：M
 
-### T-008 编写 5 个递进教学关内容（状态：TODO）
+### T-008 编写 5 个递进教学关内容（状态：DONE）
 
 - 来源：CR-001 / R-003（v1）
 - 关联需求：R-003 / AC-003-3、AC-003-2
@@ -156,6 +157,7 @@
 - 前置依赖：T-007
 - DoR：每关目标真值表与允许元件已定 / 判定器可用 —— 满足
 - 验证方式：人工按提示通关；判定器 100% 通过。
+- 完成证据（2026-11-29）：新增 `resources/levels/01_wire.json` ~ `05_xor.json`（L01 只连线、L02 AND、L03 OR、L04 NOT、L05 XOR；中文标题/提示，goal 真值表覆盖 2^n 全组合）；`level_catalog.gd` 已固定 5 关标题/顺序且与关卡文件一致，未改 UI 结构。`levels_test` 新增 3 用例（结构/目录一致 56 断言、正确电路全组合 30 断言、未搭/错误电路失败 35 断言），同批全量 headless `用例文件 12 / 断言 1520 / 失败 0`（退出码 0，含并行 T-020/T-021 新增断言），冒烟退出码 0。真实玩家拖拽通关 UAT 未做。
 - 回归范围：无
 - 发布/回滚：数据文件可替换
 - 风险：难度跳跃；每关只引入一个新概念。
@@ -318,11 +320,12 @@
 - 风险：每帧求值导致性能问题；只在图变更/开关切换时求值。
 - 规模：M
 
-### T-020 编辑器场景装配与元件不重叠（状态：TODO）
+### T-020 编辑器场景装配与元件不重叠（状态：DONE）
 
 - 来源：CR-001 / Review PG-3 P2-1/P2-2（`reports/review-2026-11-29-T-003-T-005-T-010.md`）
 - 关联需求：R-002 / AC-002-1、AC-002-9、AC-002-10
 - 目标：新增编辑器场景同时挂载 Palette 与 Canvas 并调用 `bind_palette`；拖入/移动时禁止同一网格叠加（或自动推开），补测试。
+- 实现：`scenes/editor/editor.tscn` + `scripts/editor/editor.gd` 装配 Palette/Canvas/StatusLabel 并绑定；`CircuitGraph` 提供 `get_component_cells` / `is_cell_occupied` / `can_place_at`（2×2 占位）；Canvas 在放置/移动/拖动前拒绝重叠并发出 `placement_rejected`，编辑器状态栏显示提示；`load_graph` 预置元件不受占位校验拦截但计入占用。采用「拒绝 + 可见提示」，未做自动推开（任务允许二选一）。
 - 涉及文件/模块：`scenes/editor/editor.tscn`、`scripts/editor/canvas.gd`、`palette.gd`、`scripts/core/circuit_graph.gd`、`tests/cases/canvas_test.gd`。
 - 前置依赖：T-004、T-005
 - DoR：P2-1/P2-2 已记录 / 现有画布与元件栏可用 —— 满足
@@ -332,7 +335,7 @@
 - 风险：不重叠规则可能影响关卡预置布局，需允许预置元件固定占位。
 - 规模：M
 
-### T-021 元件视觉统一矩形（Godot）（状态：TODO）
+### T-021 元件视觉统一矩形（Godot）（状态：DONE）
 
 - 来源：用户反馈 / D-015（`05-decisions.md` §D-015）
 - 关联需求：R-007 / AC-007-7
@@ -341,6 +344,8 @@
 - 前置依赖：T-004
 - DoR：D-015 已记录 / 现有元件视图测试可用 —— 满足
 - 验证方式：六类 body 均为矩形；端口数量与 `ComponentDef` 一致；选中/错误/电平平色不退化；全量测试 0 失败。
+- 交付记录：六类元件仅保留 64×64 白底 + 2px 黑描边 + 顶部 10px 类型色带，标签 SW/LAMP/AND/OR/NOT/XOR，端口输入/输出编号 "1".."n"；开关拨片与灯亮指示改为内部小方块，异形 `draw_polyline`/`draw_arc` 轮廓全部移除。
+- 验证结果：冒烟 EXIT=0；全量 12 文件 / 1520 断言 / 0 失败；`component_view_test::test_uniform_rectangular_body` 86 断言通过。报告 `reports/dev-2026-11-29-T-021.md`。
 - 回归范围：Editor 元件视图、T-005 画布
 - 发布/回滚：视图层替换
 - 风险：低
@@ -374,6 +379,20 @@
 - 风险：自动判定可能频繁触发；需去抖。
 - 规模：S
 
+### T-024 教学节奏与自由模式引导（状态：TODO）
+
+- 来源：CR-001 / `03-design.md` §9（game-design-experience）
+- 关联需求：R-003 / AC-003-3；R-006 / AC-006-1
+- 目标：L01 压到 60 秒；L05 后加可选「半加器」顶点关；通关给「装机完成」毕业反馈；自由模式预放半成品电路 + 首个可选目标。
+- 涉及文件/模块：`resources/levels/`、`scripts/levels/level_runner.gd`、`scripts/ui/main_menu.gd`、`scenes/ui/main_menu.tscn`、`scripts/editor/canvas.gd`。
+- 前置依赖：T-008、T-010
+- DoR：§9 体验陈述与改造清单已记录 —— 满足
+- 验证方式：L01 新玩家 ≤60 秒点亮；5 关总时长 10–15 分钟；通关后进入自由模式能看到种子电路与目标；不引入失败态。
+- 回归范围：关卡内容、主菜单、自由模式
+- 发布/回滚：内容与引导层，可回退
+- 风险：毕业反馈过长打断节奏；控制为一次性短提示。
+- 规模：M
+
 ## 并行组
 
 | 组 | 任务 | 前提 |
@@ -385,7 +404,7 @@
 | PG-2c | T-003 | T-016 完成（模型 API 冻结后） |
 | PG-3 | T-003、T-005、T-010 | T-002/T-004/T-014 完成 |
 | PG-4 | T-006、T-007、T-011 | T-005、T-003、T-010 完成 |
-| PG-5 | T-008、T-018、T-019、T-020、T-021、T-022、T-023 | T-007、T-009、T-005/T-003、T-004、T-006 完成 |
+| PG-5 | T-008、T-018、T-019、T-020、T-021、T-022、T-023、T-024 | T-007、T-009、T-005/T-003、T-004、T-006 完成 |
 
 > 默认最多 3 个写代理并行；同一文件不得被两个任务同时修改。
 
@@ -400,7 +419,7 @@
 | AC-001-5 | 自动化/手工：同输入端口重复连接 | T-002、T-005 | 数据层拒绝重复入线（`core_model_test`）；编辑器按 §2.3 第 6 条替换旧线并给出失败原因（`canvas_test` 自动断言），提示文案待 UAT |
 | AC-001-6 | 自动化：反馈环 50 轮内终止 | T-003、T-012 | `evaluator_test` 单 NOT 与 NOT+AND 环有限轮次终止、振荡标记通过 |
 | AC-001-7 | 自动化：悬空输入默认低 | T-003、T-012 | `evaluator_test` 悬空输入默认低通过 |
-| AC-002-1 | 手工：元件栏拖放 | T-004、T-005 | T-004 拖拽来源自动断言通过；画布引擎 drop 放置 + 32px 吸附实现（`canvas.gd`）；真实拖放手感待 UAT |
+| AC-002-1 | 手工：元件栏拖放 | T-004、T-005、T-020 | T-004 拖拽来源自动断言通过；画布引擎 drop 放置 + 32px 吸附实现（`canvas.gd`）；编辑器场景装配并绑定元件栏，拖入 AND 创建完整视图、端口完整、可连线（`canvas_test::test_editor_scene_binds_palette_and_drop_creates_full_component`）；2×2 同格/部分重叠放置与移动被拒绝并给出提示，不同格可放，固定元件预置占位生效（`test_same_cell_placement_rejected_and_different_cell_allowed`、`test_move_into_occupied_cell_rejected`、`test_preset_fixed_components_reserve_cells`）；真实拖放手感与 GUI 观感待 UAT |
 | AC-002-2 | 手工：端口连线/空白取消 | T-005 | 连线/替换/反向拒绝自动断言通过（`canvas_test`）；空白取消与拖拽预览待手工 UAT |
 | AC-002-3 | 手工：选择与删除 | T-005 | 删线、删元件连带删线自动断言通过（`canvas_test`）；点击选中高亮待 UAT |
 | AC-002-4 | 手工：缩放平移边界 | T-005 | 缩放 0.5×–2.0× 钳制与平移钳制实现并自动断言缩放边界；实际平移手感待 UAT |
@@ -408,11 +427,11 @@
 | AC-002-6 | 真机：单指/双指手势 | T-006 | 自动断言手势分类（单指点击/拖元件/端口拖线、双指画布手势）、双指开始取消单指动作、端口优先与双指取消回位（`touch_input_test`）；真机触屏手感待 T-011/UAT |
 | AC-002-7 | 手工：缩放后端口热区 | T-005、T-006 | 自动断言 0.5×/2.0× 下屏幕热区均 ≥24px（`test_port_hotzone_scales_with_zoom`、`test_port_hotzone_stays_24px_after_zoom`）；0.5× 下端口可完成连线（`test_canvas_zoom_scaled_port_hotzone_drives_wire`）；真机点击手感待 T-011/UAT |
 | AC-002-8 | 手工：两条导线交叉处跨桥、未误连 | T-005 | 跨桥方向纯函数（水平左右/垂直上下）与交叉插入、拓扑不变自动断言通过（`canvas_test`）；截图观感待 UAT |
-| AC-002-9 | 手工：拖入 AND 与预置 AND 外观/端口一致 | T-004、T-005 | 拖入/预置/重建均走同一 `ComponentRegistry` + `ComponentView.setup`；自动断言拖入 AND 端口完整、64x64（`canvas_test`）；屏幕外观一致待 UAT；元件栏→画布端到端待 T-020 |
-| AC-002-10 | 手工/自动化：拖入元件可连线并参与求值，删除连带删线 | T-003、T-005 | 自动断言拖入元件完整端口、可连线、经 `CircuitEvaluator` 得真值（`canvas_test::test_dropped_components_full_ports_and_evaluate`）、删元件连带删线；手工 UAT 与端到端可达性待 T-020 |
+| AC-002-9 | 手工：拖入 AND 与预置 AND 外观/端口一致 | T-004、T-005、T-020 | 拖入/预置/重建均走同一 `ComponentRegistry` + `ComponentView.setup`；自动断言拖入 AND 端口完整、64x64（`canvas_test`）；编辑器场景从元件栏拖入 AND 创建完整 `ComponentView` 并可连线（`test_editor_scene_binds_palette_and_drop_creates_full_component`）；屏幕外观一致与真实拖拽观感待 UAT |
+| AC-002-10 | 手工/自动化：拖入元件可连线并参与求值，删除连带删线 | T-003、T-005、T-020 | 自动断言拖入元件完整端口、可连线、经 `CircuitEvaluator` 得真值（`canvas_test::test_dropped_components_full_ports_and_evaluate`）、删元件连带删线；编辑器场景从元件栏拖入开关与门并完成连线（`test_editor_scene_binds_palette_and_drop_creates_full_component`）；手工 UAT 待人工 |
 | AC-003-1 | 代码检查 + 新增一关不改核心 | T-007 | 自动化通过（`levels_test::test_level_def_loads_two_levels_from_json`：同一 LevelDef 解析 L01/L02 两份 JSON；`test_level_def_rejects_invalid_data` 覆盖未知元件/端口/表结构拒绝） |
-| AC-003-2 | 手工：第 1 关自动判定 | T-008 | 判定链路自动化通过（`levels_test::test_truth_table_checker_passes_all_combinations` + L01 场景连线后检查）；正式第 1 关内容与手工 UAT 待 T-008 |
-| AC-003-3 | 手工：5 关递进与提示 | T-008 | 待验证 |
+| AC-003-2 | 手工：第 1 关自动判定 | T-008 | 正式 L01（`resources/levels/01_wire.json`，开关 A→灯 Y）结构加载与全组合判定自动化通过（`levels_test::test_real_levels_pass_truth_table_with_correct_circuit`、`test_real_levels_reject_wrong_circuit`）；GUI 真实拖拽与自动判定手感待 UAT 与 T-023 |
+| AC-003-3 | 手工：5 关递进与提示 | T-008 | 5 关数据/递进自动化通过（`levels_test::test_real_teaching_levels_load_and_match_catalog`：L01→L05 顺序、allowed 递进 AND/OR/NOT/XOR、中文标题与提示、目录标题一致；`test_real_levels_pass_truth_table_with_correct_circuit` 逐关全组合通关）；真实玩家按提示手工通关 UAT 待人工 |
 | AC-003-4 | 自动化：真值表全组合 + 错误定位 | T-007、T-012 | 自动化通过（`levels_test::test_truth_table_checker_passes_all_combinations` 遍历 4 组合；`test_truth_table_checker_reports_row_expected_actual` 定位第 4 行、期望 1、实际 0 并含输入组合） |
 | AC-003-5 | 手工：重启保留 / 全通解锁 | T-007、T-010 | 持久化与解锁边界自动化通过（`test_runner_completion_persists_and_reset_keeps_record` 重读进度文件；`test_free_play_unlock_boundary` 4/5 锁定、5/5 解锁）；主菜单置灰与真实重启 UAT 待人工 |
 | AC-003-6 | 手工：关卡重置 | T-007 | 自动化通过（`test_runner_completion_persists_and_reset_keeps_record`：重置后图归零且进度仍在；`test_level_play_scene_loads_level_and_enforces_rules` 场景重置） |
@@ -438,4 +457,4 @@
 | AC-007-4 | 手工：网格对齐与 1× 直线锐利 | T-005、T-014 | 网格 32 常量与 2D 像素对齐配置自动断言通过；1× 直线视觉待 T-005 与 UAT |
 | AC-007-5 | 手工：缩放保持最近邻 | T-005、T-014 | 最近邻过滤 + `msaa_2d=0` 自动断言通过；缩放视觉待 T-005 与 UAT |
 | AC-007-6 | 手工：中文文本整数字号可读 | T-010、T-014 | 主题 Label 16px / 标题 32px 整数字号自动断言通过；中文可读性待 UAT |
-| AC-007-7 | 手工：六类元件统一矩形体，仅色带/标签/端口数不同 | T-021 | 待验证 |
+| AC-007-7 | 手工：六类元件统一矩形体，仅色带/标签/端口数不同 | T-021 | `component_view_test::test_uniform_rectangular_body` 86 断言通过（六类 64×64 / 4 角点矩形轮廓 / 标签 / 端口数·编号 / 色带 / 描边 / 端口尺寸）；屏幕观感待 UAT |
