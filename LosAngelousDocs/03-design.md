@@ -140,6 +140,8 @@ assets/          icons/  (Android 图标等)
 ```
 
 - 固定元件由关卡预置、不可删除；玩家只能添加 `allowed_components` 中的元件并连线。
+- `goal.inputs[]/outputs[]` 的 `port` 可选；缺省时按元件的唯一输入/输出端口解析，多端口元件必须显式写 `port`。
+- `goal.table` 必须覆盖全部输入组合（2^n 行），缺行、重复组合、未知键一律拒绝加载。
 - 判定器按 `table` 逐行设置输入开关 → 求值 → 读取输出灯 → 比对；失败返回行号、期望、实际。
 - 关卡 1 允许元件为空（只连线）；关卡 2–5 分别允许 and / or / not / xor。
 
@@ -159,6 +161,7 @@ assets/          icons/  (Android 图标等)
 
 - 进度：`user://progress.json` → `{ "schema_version": 1, "completed_levels": ["L01"], "settings": { "volume": 0.8 } }`
 - 作品：`user://saves/index.json` + `user://saves/<save_id>.json`（内容为 2.2 的电路文档）。
+- 自动存档：`user://autosave/`（应用切后台时由 Canvas 写当前图；启动恢复入口由 T-022 接入）。
 - 写入策略：先写 `<file>.tmp` 再原子替换；Android `NOTIFICATION_APPLICATION_PAUSED` 时立即落盘。
 
 ### 4.2 作品码格式
@@ -263,6 +266,7 @@ func list(query: Dictionary = {}) -> Array
 ### 6.2 尺寸与像素对齐
 
 - 网格 32px；元件 64×64（占 2×2 格）；端口直径 8px，热区 24px。
+- **所有元件统一 64×64 矩形体**（SW/LAMP/AND/OR/NOT/XOR）；类型仅由顶部 10px 色带、标签与端口数量/编号区分，不使用 D 形、三角、盾形等异形轮廓。
 - 所有绘制坐标取整；1× 缩放下直线不出现半像素模糊。
 - 描边 2px；选中描边 4px；不使用圆角抗锯齿阴影。
 - 值变化用 80ms 颜色切换（阶梯，不用平滑插值），保持像素感。
