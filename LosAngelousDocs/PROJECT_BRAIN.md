@@ -10,6 +10,7 @@
 - 入口：`scenes/main.tscn`（T-001 创建）；Autoload `AppState`、`Router`。
 - 运行方式：Windows 双击 `启动游戏.bat`；或 `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64.exe" --path .`；无头冒烟见 §5。
 - 文档根目录：`D:/PROJECT/LosandZaiye/LosAngelousDocs`
+- 记录根：文档根（`LosAngelousDocs/`）
 - 文档树契约：`LosAngelousDocs/DOCS_CONTRACT.md`
 - LosSKILL 路径（`$LOSSKILL_HOME`）：`D:/PROJECT/LosSKILL`（所有脚本用 `$LOSSKILL_HOME/scripts/...`）
 - 技术栈：Godot 4.7.2 stable + GDScript（2D，PC/Android）；不引入第三方插件。
@@ -60,8 +61,8 @@
 
 | 改动 | 命令 | 最后验证 |
 |---|---|---|
-| 默认冒烟 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --quit` | 2026-11-29（未执行，待 T-001） |
-| 单元测试 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 未执行（待 T-012） |
+| 默认冒烟 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --quit` | 2026-11-29 通过（EXIT=0） |
+| 单元测试 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 2026-11-29 通过（7 文件 / 792 断言 / 0 失败） |
 | Android 导出 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --export-debug "Android" build/android/game.apk` | 未执行（待 T-011） |
 
 ## 6. 热点与雷区
@@ -79,10 +80,13 @@
 
 | 模块 | 测试位置 | 必跑命令 |
 |---|---|---|
-| Core 求值/模型 | `tests/cases/core_*.gd` | 单元测试命令（§5） |
-| Levels 判定 | `tests/cases/levels_*.gd` | 单元测试命令（§5） |
-| Persistence | `tests/cases/persistence_*.gd` | 单元测试命令（§5） |
-| Editor 交互 | 手工 + 撤销栈单测 | PC 运行 + 单元测试 |
+| Core 模型 | `tests/cases/core_model_test.gd` | 单元测试命令（§5） |
+| Core 求值 | `tests/cases/evaluator_test.gd`（T-003 新增） | 单元测试命令（§5） |
+| Editor 视觉 | `tests/cases/component_view_test.gd` | 单元测试命令（§5） |
+| Persistence | `tests/cases/persistence_test.gd` | 单元测试命令（§5） |
+| 主题/渲染 | `tests/cases/theme_test.gd` | 单元测试命令（§5） |
+| 测试运行器 | `tests/cases/runner_self_test.gd`、`runner_aggregation_test.gd` | 单元测试命令（§5） |
+| 冒烟 | `tests/cases/smoke_test.gd` | 单元测试命令（§5） |
 | Android | 真机 | 手工完成第 1 关 |
 
 ## 8. 决策索引
@@ -98,12 +102,19 @@
 | D-007 | 无外部美术，程序化绘制 | T-004 | 05-decisions §D-007 |
 | D-008 | 文档根 `LosAngelousDocs/` | 文档 | 05-decisions §D-008 |
 | D-009 | 视觉风格：沙盒 + 卡通 + 像素（程序化绘制） | R-007/T-014 | 05-decisions §D-009 |
+| D-010 | 作品名 40 / 作者名 24，过滤非法字符 | T-002/T-009/T-010 | 05-decisions §D-010 |
+| D-011 | 持久化 Dictionary 信封、CRC 覆盖、进度容错 | T-009 | 05-decisions §D-011 |
+| D-012 | save_id 字符与长度约束 | T-009 | 05-decisions §D-012 |
+| D-013 | 记录文件放文档根 `LosAngelousDocs/` | T-017 | 05-decisions §D-013 |
 
 ## 9. 最近变更（最多 10 条，Steward 维护）
 
 | 日期 | CR/T | 改了什么 | 影响模块 | 报告 |
 |---|---|---|---|---|
-| 2026-11-29 | CR-001 | 初始化工作流文档与工程约束（G0/G1 文档） | 全部 | 待 G1 |
+| 2026-11-29 | CR-001 / T-001,T-012 | 工程骨架、测试基线与首个提交 | 全部 | `reports/dev-2026-11-29-T-001-T-012.md` |
+| 2026-11-29 | CR-001 / T-002,T-014,T-015 | 电路数据模型、明亮视觉基线、测试汇总层 | Core/UI/Tests | `reports/dev-2026-11-29-T-002.md` 等 |
+| 2026-11-29 | CR-001 / T-004,T-009,T-016 | 元件视觉、存档/作品码、模型只读访问 | Editor/Persistence/Core | `reports/dev-2026-11-29-T-009-rework1.md` 等 |
+| 2026-11-29 | CR-001 / T-017 | 记录文件迁入文档根；skill 默认记录根改为文档根 | 工作流 | `04-tasks.md` T-017 |
 
 ## 10. 模块卡（大项目按需）
 

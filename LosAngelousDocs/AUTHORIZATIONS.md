@@ -23,6 +23,9 @@ allowed_paths:
   - assets/
   - build/                 # 导出产物，不入库
   - LosAngelousDocs/       # 文档与报告（DOCS_CONTRACT 登记范围内）
+  - D:/PROJECT/LosSKILL/scripts/            # 用户 2026-11-29 授权：skill 默认记录根改造
+  - D:/PROJECT/LosSKILL/templates/project/  # 同上
+  - D:/PROJECT/LosSKILL/skills/dev-workflow/ # 同上
 allowed_commands:
   - "\"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe\" --headless --path . --quit"
   - "\"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe\" --headless --path . --script tests/run_tests.gd"
@@ -37,7 +40,7 @@ forbidden:
   - deploy/
   - .env
   - "任何密钥、keystore、账号密码"
-  - "修改 D:/PROJECT/LosSKILL 仓库"
+  - "修改 D:/PROJECT/LosSKILL 中未列入 allowed_paths 的路径"
   - "删除用户数据或未授权路径"
 escalate_when:
   - 新增依赖 / 插件 / 网络库
@@ -51,11 +54,26 @@ escalate_when:
 
 | 时间 | 变更 | 批准人 |
 |---|---|---|
-| | | |
+| 2026-11-29 | 允许修改 LosSKILL 的 dev-workflow 脚本/模板/文档，把默认记录根改为文档根；04-tasks 模板增加任务总览表 | user |
 
 ## 授权记录
 
 <!-- auth:rows -->
+
+## AUTH-20261129-004
+
+- 时间：2026-11-29 15:16:15 +0800
+- CR/T：CR-001 / T-009
+- 动作：批准单分支批次 commit（T-004/T-009/T-016 代码 + 文档；工作区当前未提交）
+- 级别：A1c
+- 策略条款：06-authorization §1.1 A1c（Review 在 G3 后批准）
+- 证据：D:/PROJECT/LosandZaiye/LosAngelousDocs/reports/review-2026-11-29-T-009-rework1.md
+- 批准：review-agent
+- 范围：scripts/persistence/codec.gd、save_manager.gd、progress.gd；scripts/services/share_service.gd、local_share_service.gd；scripts/core/circuit_graph.gd、wire.gd；scripts/editor/component_view.gd、palette.gd；scenes/editor/component_view.tscn、palette.tscn；tests/cases/persistence_test.gd、core_model_test.gd、component_view_test.gd；LosAngelousDocs/03-design.md、04-tasks.md、05-decisions.md、CHANGELOG.md、reports/dev-*.md、reports/review-*.md
+- 有效期：随 CR 结束
+- 撤销：否
+- 幂等键：CR-001:T-004-T-009-T-016:commit:A1c
+
 
 ## AUTH-20261129-002
 
@@ -70,6 +88,7 @@ escalate_when:
 - 有效期：随 CR 结束
 - 撤销：否
 - 幂等键：CR-001:T-002-T-014-T-015:commit:A1c
+- Commit：4a96c35
 
 
 ## AUTH-20261129-001
@@ -86,6 +105,20 @@ escalate_when:
 - 撤销：否
 - 幂等键：CR-001:T-012:commit-rework1:A1c
 - Commit：096eb34
+
+## AUTH-20261129-003
+
+- 时间：2026-11-29
+- CR/T：CR-001 / T-017
+- 动作：修改 LosSKILL 的 bootstrap/templates/check-docs/finish-report/workflow-status/worklog/init-docs/selftest 与 dev-workflow 文档，把默认记录根改为文档根；04-tasks 模板增加任务总览表
+- 级别：A2（用户明确授权的跨仓库配置变更）
+- 策略条款：CR-001（扩展）
+- 证据：用户 2026-11-29「我确认 是改 skill 本身的默认行为」；selftest 51/51；临时项目 bootstrap 验证 check-docs 0 ERROR / 0 WARN
+- 批准：user
+- 范围：D:/PROJECT/LosSKILL/scripts/{bootstrap-project,check-docs,finish-report,workflow-status,worklog,init-docs,selftest}.sh、templates/project/**、skills/dev-workflow/**
+- 有效期：本次变更
+- 撤销：否
+- 幂等键：CR-001:T-017:skill-record-root:A2
 
 <!-- 每次 A1c/A2 追加一条，格式见协议第 4 节；优先用 finish-report.sh 自动写入 -->
 <!-- A1w 不写这里，记 WORKLOG；G3 接受也记 WORKLOG -->

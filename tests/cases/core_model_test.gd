@@ -2,6 +2,7 @@ extends "res://tests/test_case.gd"
 
 ## T-002 核心数据模型测试：六类元件建图、序列化 round-trip、非法输入拒绝。
 ## 覆盖 AC-001-5（单输入端口）、AC-004-4（schema_version）、AC-004-6（名称限制）的数据层部分。
+## T-016：导线访问返回副本，外部修改不影响内部图，拓扑只能经 CircuitGraph API 改变。
 
 const CircuitGraphScript = preload("res://scripts/core/circuit_graph.gd")
 const ComponentRegistryScript = preload("res://scripts/core/component_registry.gd")
@@ -246,6 +247,56 @@ func test_connect_disconnect_and_cascade_remove() -> void:
 	graph.connect_ports("sw1", "out", "lamp1", "in")
 	assert_eq(graph.remove_component("lamp1"), "", "删除元件成功")
 	assert_eq(graph.get_wire_count(), 0, "删除元件级联删除关联导线")
+	done()
+
+
+func test_wire_access_returns_defensive_copies() -> void:
+	var graph = CircuitGraphScript.new()
+	graph.add_component("sw1", "input_switch", Vector2i(0, 0))
+	graph.add_component("lamp1", "output_lamp", Vector2i(2, 0))
+	assert_eq(graph.connect_ports("sw1", "out", "lamp1", "in")["ok"], true, "先建立一条导线")
+
+	var wire = graph.get_wire("w1")
+	assert_true(wire != null, "导线可查询")
+	assert_eq(wire.from_component, "sw1", "副本保留原起点")
+	wire.from_component = "hacked"
+	wire.from_port = "hacked"
+	wire.to_component = "hacked"
+	wire.to_port = "hacked"
+	assert_eq(graph.get_wire("w1").from_component, "sw1", "修改副本不影响内部图起点")
+	assert_eq(graph.get_wire("w1").from_port, "out", "修改副本不影响内部图起点端口")
+	assert_eq(graph.get_wire("w1").to_component, "lamp1", "修改副本不影响内部图终点")
+	assert_eq(graph.get_wire("w1").to_port, "in", "修改副本不影响内部图终点端口")
+
+	var wires: Array = graph.get_wires()
+	assert_eq(wires.size(), 1, "导线列表包含一条")
+	wires[0].to_component = "hacked"
+	assert_eq(graph.get_wire("w1").to_component, "lamp1", "修改 get_wires 返回值不影响内部图")
+	assert_true(graph.get_wire("w1") != graph.get_wire("w1"), "每次查询返回新的副本对象")
+	assert_true(graph.get_wire("missing") == null, "未知导线返回 null")
+	done()
+
+
+func test_wire_topology_only_mutable_through_graph_api() -> void:
+	var graph = CircuitGraphScript.new()
+	graph.add_component("sw1", "input_switch", Vector2i(0, 0))
+	graph.add_component("sw2", "input_switch", Vector2i(0, 1))
+	graph.add_component("lamp1", "output_lamp", Vector2i(2, 0))
+	assert_eq(graph.connect_ports("sw1", "out", "lamp1", "in")["ok"], true, "第一条入线成功")
+
+	# 用返回副本伪造拓扑：既不能替换内部导线，也不能绕过单输入端口校验。
+	var forged = graph.get_wire("w1")
+	forged.to_component = "hacked"
+	forged.to_port = "hacked"
+	var second: Dictionary = graph.connect_ports("sw2", "out", "lamp1", "in")
+	assert_eq(second["ok"], false, "副本伪造后单输入端口校验仍然生效")
+	assert_eq(graph.get_wire_count(), 1, "内部导线数不变")
+	assert_true(graph.has_wire("w1"), "原导线仍在")
+
+	# 公开 API 不提供「整根 Wire 直接写入」入口，绕过 connect_ports 的写路径不存在。
+	assert_false(graph.has_method("add_wire"), "不存在 add_wire(Wire) 写入入口")
+	assert_false(graph.has_method("set_wire"), "不存在 set_wire(Wire) 写入入口")
+	assert_false(graph.has_method("set_wires"), "不存在 set_wires(Array) 写入入口")
 	done()
 
 

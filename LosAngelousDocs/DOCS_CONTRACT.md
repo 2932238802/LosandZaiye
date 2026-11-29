@@ -2,6 +2,7 @@
 
 > 维护者：Doc Agent ｜ 生成：`scripts/init-docs.sh` ｜ 校验：`scripts/check-docs.sh`
 > 本文件所在目录是**文档根目录**，默认命名为 `LosAngelousDocs/`，不使用 `docs/`（避免与项目自带 docs 重名）。
+> 记录根：文档根（默认）；项目根为存量兼容（legacy）。
 > 规则：文档根目录下只允许本文件登记的文件/目录。新增路径必须由 Doc 提案、用户批准，并在本文件登记后创建；Agent 不得自建。
 > 本文件由 LosSKILL 的 `scripts/check-docs.sh` 校验；核心条目缺失会直接报 ERROR。
 
@@ -17,10 +18,10 @@
 | 任务 T / DoR / 追溯矩阵 | `04-tasks.md` | `STATUS.md` 只列进行中 |
 | 决策 D 全文 | `05-decisions.md` | 大脑 §8 一行索引 |
 | 当前门禁 / 进行中 / 阻塞 | `STATUS.md` | 其它文件不复制当前状态 |
-| 历史活动 | `WORKLOG.md`（项目根） | 报告只写证据 |
+| 历史活动 | `WORKLOG.md`（文档根） | 报告只写证据 |
 | 用户可见变更 | `CHANGELOG.md` | — |
-| 授权台账 | `AUTHORIZATIONS.md`（项目根） | 报告只引用 `AUTH-*` |
-| 大脑 / 模块卡 | `PROJECT_BRAIN.md` + `brain/modules/`（项目根） | 文档只引用 |
+| 授权台账 | `AUTHORIZATIONS.md`（文档根） | 报告只引用 `AUTH-*` |
+| 大脑 / 模块卡 | `PROJECT_BRAIN.md` + `brain/modules/`（文档根） | 文档只引用 |
 | 角色报告 | `reports/<角色>-<YYYY-MM-DD>-<范围>.md` | — |
 | 评审记忆 | `reports/review-index.md` | — |
 | CI 产物 | `ci/`、`reports/ci/`（MCP 写） | Agent 只读，不手写 |
@@ -40,6 +41,10 @@ file | 03-design.md | Doc | 接口契约/数据模型/流程/配置
 file | 04-tasks.md | Doc | 任务 T/DoR/追溯矩阵
 file | 05-decisions.md | Doc/Dev | 决策 D（只追加）
 file | CHANGELOG.md | Dev | 用户可见变更
+file | PROJECT_BRAIN.md | Doc/Steward | 项目大脑（记录根）
+file | AUTHORIZATIONS.md | Review/Steward | 授权台账（只追加）
+file | WORKLOG.md | 各角色 | 工作日志（只追加）
+dir? | brain | Doc/Steward | 模块卡
 dir | reports | 各角色 | 角色报告与评审记忆
 dir? | reports/archive | Steward | 已完结 CR 的报告归档
 dir? | reports/ci | ci-artifacts MCP | CI 同步产物（只读）

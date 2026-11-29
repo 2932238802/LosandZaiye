@@ -25,6 +25,12 @@ func _init(
 	to_port = to_port_name
 
 
+## 返回独立副本。CircuitGraph 对外的导线访问一律返回副本，
+## 外部修改副本不会影响内部图（写操作只能经 CircuitGraph 的公开方法）。
+func duplicate() -> Wire:
+	return get_script().new(id, from_component, from_port, to_component, to_port)
+
+
 func to_dict() -> Dictionary:
 	return {
 		"id": id,

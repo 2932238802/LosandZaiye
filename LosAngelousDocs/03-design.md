@@ -24,7 +24,7 @@ scripts/
   ui/            router.gd  main_menu.gd  level_select.gd  settings.gd  safe_area.gd
   autoload/      app_state.gd
 resources/
-  components/    switch.tres  lamp.tres  and.tres  or.tres  not.tres  xor.tres
+  components/    （不建 .tres：六类元件由 ComponentRegistry 程序化注册，见 D-007）
   levels/        01_wire.json  02_and.json  03_or.json  04_not.json  05_xor.json
   theme/         theme.tres
 tests/
@@ -90,11 +90,13 @@ assets/          icons/  (Android 图标等)
 4. 环判定：超过轮次上限仍未收敛 → 标记该子图为 `oscillating`，保持最后一次值，UI 以闪烁边框提示，不崩溃、不无限循环。
 5. 结果信号：`signal_evaluated(component_id: String, outputs: Dictionary)`；视图只读取结果，不参与计算。
 6. 单输入端口被重复连接：`CircuitGraph.connect_ports()` 返回失败并给出原因；编辑器负责提示与替换策略（默认替换旧线）。
-7. API 命名：`connect_ports(from_component, from_port, to_component, to_port)` / `disconnect_ports(from_component, from_port, to_component, to_port)`——避免与 Godot `Object.connect/disconnect` 原生方法重名；断线按端点匹配。
+7. API 命名：`connect_ports(from_component, from_port, to_component, to_port)` / `disconnect_ports(from_component, from_port, to_component, to_port)` / `remove_wire(wire_id)`——避免与 Godot `Object.connect/disconnect` 原生方法重名；断线按端点匹配。
+8. 模型只读访问（T-016）：`get_component()` / `get_components()` 返回字典副本；`get_wire()` / `get_wires()` 返回 `Wire` 副本（`Wire.duplicate()`，字段值相同、对象独立）。修改返回值不影响内部图；导线拓扑只能经 `connect_ports()` / `disconnect_ports()` / `remove_wire()` 改变，整图替换只经 `from_dict()`。求值器与编辑器读取导线一律使用副本，不得依赖对象同一性。**限制说明**：GDScript 下划线字段无强制可见性，`_wires` / `_components` 仅是命名约定；在外部直接访问或改写内部字段属违约用法，Code Review 一律拒绝。
 
 ### 2.4 导线交叉绘制（跨桥 / hop）
 
-- 两条导线在非端口处相交时，后绘制的一条在交点处向上跨 8px、横向 16px、再回到原高度，形成方桥。
+- 两条导线在非端口处相交时，后绘制的一条在交点处做 8px 跨桥：水平线上下跨，垂直线左右跨。
+- **方向规则**：必须从入线侧绕出——向右走时先左后右，向左走时先右后左；向上走时先下后上，向下走时先上后下。绕行段不得回穿被跨线，否则视觉上等于没跨。
 - 桥线带 6px 背景色光晕（casing），遮住下方导线，视觉上明确「跨过」而非连接；光晕颜色 = 画布背景色 `#F4F5F2`。
 - 跨桥不改变拓扑：两条线在交点处电气上不相连。
 - 同一条线连续跨桥时，桥间距 ≥ 32px，避免识别困难。
@@ -175,11 +177,21 @@ ZW1-<base64url(utf8(compact_json))>-<crc32_hex>
 class_name ShareService
 extends RefCounted
 
-func publish(doc: CircuitDoc) -> ShareResult
-func fetch(code: String) -> CircuitDoc
-func list(query: Dictionary) -> Array[ShareMeta]
+# publish(doc) -> { ok: bool, code: String, error: String }
+# fetch(code)  -> { ok: bool, doc: CircuitGraph, error: String }
+# list(query)  -> Array[Dictionary]  # { save_id, name, author, updated_at }
+func publish(doc: Variant) -> Dictionary
+func fetch(code: String) -> Dictionary
+func list(query: Dictionary = {}) -> Array
 ```
 
+- `publish` 只接收电路文档（`CircuitGraph` 或任何提供 `to_dict()` 的文档对象），作品码内的元数据直接取自文档本身；无独立 `meta` 参数（与 `scripts/services/share_service.gd`、`local_share_service.gd` 一致）。
+- `list` 元素键为 `save_id`（不是 `id`），与 `SaveManager.list()` 返回一致。
+
+- 返回值为 `Dictionary` 信封（D-011）：UI 只读字段，不依赖新增 Resource 类型。
+- `publish` 生成的 `code` 即 4.2 的作品码；CRC32 覆盖 `compact_json` 的 UTF-8 字节，长度上限按作品码字符串 64KB 计。
+- 进度文件损坏 / 高版本 / 字段类型错误时回落默认值并返回提示，保留原文件不静默覆盖；音量默认 0.8 且截断到 0~1。
+- `save_id` 仅允许 `[A-Za-z0-9_-]`、长度 1~64，禁止 `index` 与路径分隔符（D-012）。
 - v0.1：`LocalShareService` 实现（publish/fetch 走本地码或剪贴板；list 返回本地作品）。
 - 后续：`HttpShareService` 实现同一接口，UI 不感知差异。
 - 默认由 `AppState.share_service` 注入，便于测试替换。

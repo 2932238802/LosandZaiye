@@ -7,6 +7,8 @@ extends RefCounted
 ## 对外约定：
 ## - 修改类方法返回空字符串表示成功，非空字符串为可展示的失败原因（不抛异常）。
 ## - connect_ports() 返回 {ok, wire_id, error}。
+## - 查询类 get_component()/get_components()/get_wire()/get_wires() 返回副本；
+##   外部修改返回值不会改变内部图，写操作只能经本类公开方法。
 ## - from_dict() 先在临时结构上完整校验，全部通过才替换当前图；失败不污染原状态。
 ## - 反序列化只接受白名单字段与类型，未知字段忽略；高版本 / 未知类型 / 重复 id /
 ##   非法方向 / 同一输入端口多入线一律拒绝并给出原因。
@@ -226,17 +228,22 @@ func has_wire(wire_id: String) -> bool:
 	return _wires.has(wire_id)
 
 
+## 返回 Wire 副本；不存在返回 null。修改返回值不会影响内部图，
+## 导线拓扑只能经 connect_ports() / disconnect_ports() / remove_wire() / from_dict() 改变。
 func get_wire(wire_id: String) -> Variant:
-	return _wires.get(wire_id, null)
+	var wire: Variant = _wires.get(wire_id, null)
+	if wire == null:
+		return null
+	return wire.duplicate()
 
 
-## 按 id 排序返回，保证序列化确定性。
+## 按 id 排序返回 Wire 副本，保证序列化确定性；修改返回值不影响内部图。
 func get_wires() -> Array:
 	var result: Array = []
 	var wire_ids: Array = _wires.keys()
 	wire_ids.sort()
 	for wire_id in wire_ids:
-		result.append(_wires[wire_id])
+		result.append(_wires[wire_id].duplicate())
 	return result
 
 

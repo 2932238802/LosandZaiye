@@ -1,0 +1,292 @@
+class_name ComponentView
+extends Node2D
+
+## 元件视图（T-004 / R-001、R-002、R-007）。
+## 单一事实来源：LosAngelousDocs/03-design.md §2.1（端口）与 §6（视觉规范）。
+## 只负责把模型数据画出来；不参与求值、拖放、连线或存档（分别归 T-003/T-005/T-009）。
+## 元件体占位 64x64，原点在左上角；端口位置一律从 ComponentDef 读取，不硬编码端口数。
+
+const PixelStyle = preload("res://scripts/ui/pixel_style.gd")
+const ComponentRegistry = preload("res://scripts/core/component_registry.gd")
+
+## 闸门符号内部绘制区域（相对元件体原点），留出端口与色带空间。
+const SYMBOL_MIN: Vector2 = Vector2(14, 18)
+const SYMBOL_MAX: Vector2 = Vector2(50, 48)
+
+var component_type: String = ""
+var _def: Variant = null
+var _port_positions: Dictionary = {}
+var _high: bool = false
+var _selected: bool = false
+var _error: bool = false
+
+
+## 按类型初始化视图；未知类型返回 false 并清空端口。
+func setup(type: String) -> bool:
+	var definition: Variant = ComponentRegistry.get_def(type)
+	if definition == null:
+		component_type = ""
+		_def = null
+		_port_positions.clear()
+		queue_redraw()
+		return false
+	component_type = type
+	_def = definition
+	_high = false
+	_selected = false
+	_error = false
+	_rebuild_port_positions()
+	queue_redraw()
+	return true
+
+
+func get_body_size() -> Vector2:
+	return Vector2(PixelStyle.COMPONENT_SIZE, PixelStyle.COMPONENT_SIZE)
+
+
+func get_body_color() -> Color:
+	return PixelStyle.COMPONENT_BODY
+
+
+func get_outline_color() -> Color:
+	return PixelStyle.OUTLINE
+
+
+func get_outline_width() -> int:
+	return PixelStyle.OUTLINE_WIDTH
+
+
+func get_type_strip_height() -> int:
+	return PixelStyle.TYPE_STRIP_HEIGHT
+
+
+func get_port_diameter() -> int:
+	return PixelStyle.PORT_SIZE
+
+
+func get_port_hotzone_size() -> int:
+	return PixelStyle.PORT_HOTZONE
+
+
+## 六类元件的类型色（03-design §6.1）。未知类型回退为次要文本灰。
+static func get_type_color_for(type: String) -> Color:
+	match type:
+		"input_switch":
+			return PixelStyle.TYPE_SWITCH
+		"output_lamp":
+			return PixelStyle.TYPE_LIGHT
+		"and_gate":
+			return PixelStyle.TYPE_AND
+		"or_gate":
+			return PixelStyle.TYPE_OR
+		"not_gate":
+			return PixelStyle.TYPE_NOT
+		"xor_gate":
+			return PixelStyle.TYPE_XOR
+		_:
+			return PixelStyle.TEXT_SECONDARY
+
+
+func get_type_color() -> Color:
+	return get_type_color_for(component_type)
+
+
+## 端口名 → 元件局部坐标（左上角为原点）；无端口时为空字典。
+func get_port_positions() -> Dictionary:
+	return _port_positions.duplicate()
+
+
+func has_port(port_name: String) -> bool:
+	return _port_positions.has(port_name)
+
+
+func get_port_position(port_name: String) -> Vector2:
+	return _port_positions.get(port_name, Vector2.ZERO)
+
+
+## 端口热区（>= 24x24，03-design §6.2）；未知端口返回空 Rect2。
+func get_port_hotzone(port_name: String) -> Rect2:
+	if not _port_positions.has(port_name):
+		return Rect2()
+	var half: float = float(PixelStyle.PORT_HOTZONE) * 0.5
+	var position: Vector2 = _port_positions[port_name]
+	return Rect2(position - Vector2(half, half), Vector2.ONE * float(PixelStyle.PORT_HOTZONE))
+
+
+## 高/低电平（03-design §6.1）：高 #16A34A / 低 #A8ADB3。
+func set_level(is_high: bool) -> void:
+	if _high == is_high:
+		return
+	_high = is_high
+	queue_redraw()
+
+
+func is_high() -> bool:
+	return _high
+
+
+func get_level_color() -> Color:
+	return PixelStyle.LEVEL_HIGH if _high else PixelStyle.LEVEL_LOW
+
+
+## 灯只在自身为 output_lamp 且输入为高电平时点亮（光晕 + 亮色）。
+func is_lamp_lit() -> bool:
+	return component_type == ComponentRegistry.OUTPUT_LAMP and _high
+
+
+func set_selected(value: bool) -> void:
+	if _selected == value:
+		return
+	_selected = value
+	queue_redraw()
+
+
+func is_selected() -> bool:
+	return _selected
+
+
+## 错误态视觉钩子；T-003 的振荡标记也复用该接口。
+func set_error(value: bool) -> void:
+	if _error == value:
+		return
+	_error = value
+	queue_redraw()
+
+
+func set_oscillating(value: bool) -> void:
+	set_error(value)
+
+
+func is_error() -> bool:
+	return _error
+
+
+func _rebuild_port_positions() -> void:
+	_port_positions.clear()
+	if _def == null:
+		return
+	var body_size: Vector2 = get_body_size()
+	var inputs: Array = _def.input_ports
+	for index in range(inputs.size()):
+		var port_name: String = String(inputs[index])
+		_port_positions[port_name] = Vector2(0.0, _port_offset(body_size.y, index, inputs.size()))
+	var outputs: Array = _def.output_ports
+	for index in range(outputs.size()):
+		var port_name: String = String(outputs[index])
+		_port_positions[port_name] = Vector2(body_size.x, _port_offset(body_size.y, index, outputs.size()))
+
+
+## 在边上均匀分布端口并取整，保证 1x 下落在整数像素。
+static func _port_offset(length: float, index: int, count: int) -> float:
+	return round(length * float(index + 1) / float(count + 1))
+
+
+func _draw() -> void:
+	if component_type == "" or _def == null:
+		return
+	var body: Rect2 = Rect2(Vector2.ZERO, get_body_size())
+
+	# 灯点亮光晕：画在元件体外的 2px 环，不遮挡主体。
+	if is_lamp_lit():
+		draw_rect(body.grow(4.0), PixelStyle.TYPE_LIGHT, false, 2.0)
+
+	draw_rect(body, PixelStyle.COMPONENT_BODY, true)
+	# 顶部类型色带（10px），只作类型提示的小面积彩色。
+	draw_rect(Rect2(Vector2.ZERO, Vector2(body.size.x, float(PixelStyle.TYPE_STRIP_HEIGHT))), get_type_color(), true)
+
+	_draw_type_symbol()
+
+	# 统一 2px 黑色描边，最后画以盖住内部图形溢出的部分。
+	draw_rect(body, PixelStyle.OUTLINE, false, float(PixelStyle.OUTLINE_WIDTH))
+
+	_draw_ports()
+
+	if _selected:
+		_draw_dashed_rect(body.grow(4.0), PixelStyle.SELECTION, float(PixelStyle.SELECTION_WIDTH))
+	if _error:
+		draw_rect(body.grow(6.0), PixelStyle.ERROR, false, 3.0)
+
+
+func _draw_ports() -> void:
+	var radius: float = float(PixelStyle.PORT_SIZE) * 0.5
+	for port_name in _port_positions:
+		var position: Vector2 = _port_positions[port_name]
+		draw_circle(position, radius + 1.0, PixelStyle.OUTLINE)
+		draw_circle(position, radius, get_level_color())
+
+
+func _draw_type_symbol() -> void:
+	match component_type:
+		"input_switch":
+			_draw_switch_symbol()
+		"output_lamp":
+			_draw_lamp_symbol()
+		"and_gate":
+			_draw_and_symbol()
+		"or_gate":
+			_draw_or_symbol()
+		"not_gate":
+			_draw_not_symbol()
+		"xor_gate":
+			_draw_xor_symbol()
+
+
+func _draw_switch_symbol() -> void:
+	var track: Rect2 = Rect2(Vector2(18, 28), Vector2(28, 16))
+	draw_rect(track, PixelStyle.COMPONENT_BODY, true)
+	draw_rect(track, PixelStyle.OUTLINE, false, 2.0)
+	var knob_x: float = 32.0 if _high else 20.0
+	draw_rect(Rect2(Vector2(knob_x, 30), Vector2(12, 12)), get_level_color(), true)
+
+
+func _draw_lamp_symbol() -> void:
+	var center: Vector2 = Vector2(32, 36)
+	draw_circle(center, 12.0, PixelStyle.OUTLINE)
+	draw_circle(center, 10.0, PixelStyle.TYPE_LIGHT if is_lamp_lit() else PixelStyle.FILL_SECONDARY)
+	if not is_lamp_lit():
+		return
+	# 点亮时补四条短光线，强化与低电平的明度差。
+	draw_line(Vector2(32, 18), Vector2(32, 14), PixelStyle.TYPE_LIGHT, 2.0)
+	draw_line(Vector2(32, 54), Vector2(32, 58), PixelStyle.TYPE_LIGHT, 2.0)
+	draw_line(Vector2(14, 36), Vector2(10, 36), PixelStyle.TYPE_LIGHT, 2.0)
+	draw_line(Vector2(50, 36), Vector2(54, 36), PixelStyle.TYPE_LIGHT, 2.0)
+
+
+func _draw_and_symbol() -> void:
+	var left: float = SYMBOL_MIN.x + 2.0
+	draw_line(Vector2(left, SYMBOL_MIN.y), Vector2(left, SYMBOL_MAX.y), PixelStyle.OUTLINE, 2.0)
+	draw_line(Vector2(left, SYMBOL_MIN.y), Vector2(34, SYMBOL_MIN.y), PixelStyle.OUTLINE, 2.0)
+	draw_line(Vector2(left, SYMBOL_MAX.y), Vector2(34, SYMBOL_MAX.y), PixelStyle.OUTLINE, 2.0)
+	draw_arc(Vector2(34, 32), 14.0, -PI * 0.5, PI * 0.5, 16, PixelStyle.OUTLINE, 2.0, false)
+
+
+func _draw_or_symbol() -> void:
+	var points: PackedVector2Array = PackedVector2Array([
+		Vector2(16, 20), Vector2(30, 20), Vector2(46, 32), Vector2(30, 44),
+		Vector2(16, 44), Vector2(23, 32), Vector2(16, 20),
+	])
+	draw_polyline(points, PixelStyle.OUTLINE, 2.0, false)
+
+
+func _draw_not_symbol() -> void:
+	var points: PackedVector2Array = PackedVector2Array([
+		Vector2(16, 18), Vector2(16, 46), Vector2(42, 32), Vector2(16, 18),
+	])
+	draw_polyline(points, PixelStyle.OUTLINE, 2.0, false)
+	draw_circle(Vector2(46, 32), 3.0, PixelStyle.OUTLINE)
+
+
+func _draw_xor_symbol() -> void:
+	_draw_or_symbol()
+	var extra: PackedVector2Array = PackedVector2Array([
+		Vector2(11, 20), Vector2(17, 26), Vector2(17, 38), Vector2(11, 44),
+	])
+	draw_polyline(extra, PixelStyle.OUTLINE, 2.0, false)
+
+
+func _draw_dashed_rect(rect: Rect2, color: Color, width: float) -> void:
+	var dash: float = 6.0
+	draw_dashed_line(rect.position, Vector2(rect.end.x, rect.position.y), color, width, dash)
+	draw_dashed_line(Vector2(rect.end.x, rect.position.y), rect.end, color, width, dash)
+	draw_dashed_line(rect.end, Vector2(rect.position.x, rect.end.y), color, width, dash)
+	draw_dashed_line(Vector2(rect.position.x, rect.end.y), rect.position, color, width, dash)

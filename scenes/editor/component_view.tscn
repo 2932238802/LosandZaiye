@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/editor/component_view.gd" id="1_component_view"]
+
+[node name="ComponentView" type="Node2D"]
+script = ExtResource("1_component_view")

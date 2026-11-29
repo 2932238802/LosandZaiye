@@ -21,9 +21,11 @@ L 重活（跨模块/数据/权限/发布）→ 先出 2–3 方案与回滚 →
 - 文档根目录：/d/PROJECT/LosandZaiye/LosAngelousDocs
 - 文档树契约：`/d/PROJECT/LosandZaiye/LosAngelousDocs/DOCS_CONTRACT.md`（未登记路径禁止创建）
 - 项目 L2：`/d/PROJECT/LosSKILL/skills/leverage-protocol/references/projects/build-a-computer.md`
-- 项目大脑：`PROJECT_BRAIN.md`（开工第 0 步先读；不要通读全仓库）
-- 授权台账：`AUTHORIZATIONS.md`（G1 批准一次范围信封；A1w 记 WORKLOG、A1c/A2 记台账，A3 问用户）
-- 工作日志：`WORKLOG.md`（每次交付后追加 `LOG-*`，链接报告）
+- 项目大脑：`LosAngelousDocs/PROJECT_BRAIN.md`（开工第 0 步先读；不要通读全仓库）
+- 授权台账：`LosAngelousDocs/AUTHORIZATIONS.md`（G1 批准一次范围信封；A1w 记 WORKLOG、A1c/A2 记台账，A3 问用户）
+- 工作日志：`LosAngelousDocs/WORKLOG.md`（每次交付后追加 `LOG-*`，链接报告）
+- 记录根：文档根（`LosAngelousDocs/`）
+- 决策：`LosAngelousDocs/05-decisions.md` 顶部「决策总览」表 + 下方 D-xxx 详情；Doc 维护，只追加。
 
 ## 验证命令
 

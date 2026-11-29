@@ -183,6 +183,12 @@
   #lamp .glow{opacity:0;}
   #gate .lamp-ind{fill:var(--low);}
   #gate.on .lamp-ind{fill:var(--and);}
+  .comp{cursor:grab;}
+  .comp:active{cursor:grabbing;}
+  .port{cursor:crosshair;}
+  .wire-hit{fill:none;stroke:#000000;stroke-opacity:0;stroke-width:18;pointer-events:stroke;cursor:pointer;}
+  .wire-sel{fill:none;stroke:#111315;stroke-width:6;stroke-dasharray:6 4;pointer-events:none;}
+  .wire-preview{fill:none;stroke:#111315;stroke-width:4;stroke-dasharray:6 4;pointer-events:none;}
   .comp.placed{cursor:grab;}
   .comp.placed .sel2{display:none;fill:none;stroke:#111315;stroke-width:3;stroke-dasharray:6 4;}
   .comp.placed.selected .sel2{display:block;}
@@ -312,46 +318,42 @@
             </defs>
             <rect width="608" height="452" fill="url(#grid32)"/>
 
-            <!-- 导线：A 走下输入，B 走上输入；B 在 x=208 处跨过 A，用背景色光晕 + 抬高做跨桥 -->
-            <polyline id="wireA" class="wire" points="96,96 208,96 208,176 320,176" stroke="#A8ADB3"/>
-            <polyline id="wireB-halo" class="wire-halo" points="96,256 160,256 160,144 196,144 196,136 220,136 220,144 320,144" stroke="#F4F5F2"/>
-            <polyline id="wireB" class="wire" points="96,256 160,256 160,144 196,144 196,136 220,136 220,144 320,144" stroke="#A8ADB3"/>
-            <polyline id="wireY" class="wire" points="384,160 496,160" stroke="#A8ADB3"/>
+            <!-- 导线层：由 JS 按「元件端口 → 端口」动态生成，拖动元件时跟随 -->
+            <g id="wire-layer"></g>
 
             <!-- 开关 A -->
-            <g id="swA" class="comp" transform="translate(32,64)">
+            <g id="swA" class="comp" data-comp="swA" data-type="SW" transform="translate(32,64)">
               <rect class="body" x="0" y="0" width="64" height="64"/>
               <rect class="accent" x="5" y="4" width="54" height="10" fill="#E0A800"/>
               <text x="32" y="34">A</text>
               <rect class="track" x="14" y="44" width="36" height="12" fill="#A8ADB3" stroke="#000000" stroke-width="2"/>
               <rect class="knob" x="16" y="46" width="12" height="8" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
-              <rect class="port" id="portA" x="60" y="28" width="8" height="8" fill="#A8ADB3"/>
+              <rect class="port" id="portA" x="60" y="28" width="8" height="8" fill="#A8ADB3" data-comp="swA" data-port="out" data-dir="out"/>
             </g>
 
             <!-- 开关 B -->
-            <g id="swB" class="comp" transform="translate(32,224)">
+            <g id="swB" class="comp" data-comp="swB" data-type="SW" transform="translate(32,224)">
               <rect class="body" x="0" y="0" width="64" height="64"/>
               <rect class="accent" x="5" y="4" width="54" height="10" fill="#E0A800"/>
               <text x="32" y="34">B</text>
               <rect class="track" x="14" y="44" width="36" height="12" fill="#A8ADB3" stroke="#000000" stroke-width="2"/>
               <rect class="knob" x="16" y="46" width="12" height="8" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
-              <rect class="port" id="portB" x="60" y="28" width="8" height="8" fill="#A8ADB3"/>
+              <rect class="port" id="portB" x="60" y="28" width="8" height="8" fill="#A8ADB3" data-comp="swB" data-port="out" data-dir="out"/>
             </g>
 
-            <!-- AND 门（选中态） -->
-            <g id="gate" class="comp" transform="translate(320,128)">
-              <rect class="sel" x="-5" y="-5" width="74" height="74"/>
+            <!-- AND 门 -->
+            <g id="gate" class="comp" data-comp="gate" data-type="AND" transform="translate(320,128)">
               <path class="body" d="M0 0 H32 V8 H40 V16 H48 V24 H56 V40 H48 V48 H40 V56 H32 V64 H0 Z"/>
               <rect class="accent" x="5" y="4" width="22" height="8" fill="#2E9E5B"/>
               <text x="24" y="36">AND</text>
               <rect class="lamp-ind" x="40" y="50" width="8" height="8" stroke="#000000" stroke-width="2"/>
-              <rect class="port" id="portAin" x="-8" y="12" width="8" height="8" fill="#A8ADB3"/>
-              <rect class="port" id="portBin" x="-8" y="44" width="8" height="8" fill="#A8ADB3"/>
-              <rect class="port" id="portYout" x="64" y="28" width="8" height="8" fill="#A8ADB3"/>
+              <rect class="port" id="portAin" x="-8" y="12" width="8" height="8" fill="#A8ADB3" data-comp="gate" data-port="a" data-dir="in"/>
+              <rect class="port" id="portBin" x="-8" y="44" width="8" height="8" fill="#A8ADB3" data-comp="gate" data-port="b" data-dir="in"/>
+              <rect class="port" id="portYout" x="64" y="28" width="8" height="8" fill="#A8ADB3" data-comp="gate" data-port="out" data-dir="out"/>
             </g>
 
             <!-- 灯 -->
-            <g id="lamp" class="comp" transform="translate(496,128)">
+            <g id="lamp" class="comp" data-comp="lamp" data-type="LAMP" transform="translate(496,128)">
               <rect class="body" x="0" y="0" width="64" height="64"/>
               <rect class="accent" x="5" y="4" width="54" height="10" fill="#E8730C"/>
               <rect class="bulb" x="20" y="22" width="24" height="22" fill="#A8ADB3" stroke="#000000" stroke-width="3"/>
@@ -363,9 +365,12 @@
                 <rect x="52" y="30" width="6" height="6" fill="#E0A800"/>
                 <rect x="28" y="10" width="8" height="6" fill="#FFC93C"/>
               </g>
-              <rect class="port" id="portYin" x="-8" y="28" width="8" height="8" fill="#A8ADB3"/>
+              <rect class="port" id="portYin" x="-8" y="28" width="8" height="8" fill="#A8ADB3" data-comp="lamp" data-port="in" data-dir="in"/>
               <text x="32" y="58">Y</text>
             </g>
+
+            <!-- 连线预览层（最上层） -->
+            <g id="wire-preview-layer"></g>
           </svg>
         </div>
 
@@ -393,7 +398,7 @@
         <!-- 底部提示 -->
         <div class="hintbar">
           <div class="ico">!</div>
-          点击 A、B 开关看灯；从左侧拖元件到画布；导线交叉处用跨桥（hop）绘制，不表示连接。
+          拖元件移动，导线会跟随；点导线选中后按 Delete 断开；从端口拖到端口可重新连线。
         </div>
       </div>
     </div>
@@ -439,240 +444,370 @@
 
 <script>
 (function(){
-  var NS = 'http://www.w3.org/2000/svg';
-  var HIGH = '#16A34A', LOW = '#A8ADB3';
-  var COMP = {
-    SW:   { band:'#E0A800', label:'SW' },
-    LAMP: { band:'#E8730C', label:'LAMP' },
-    AND:  { band:'#2E9E5B', label:'AND' },
-    OR:   { band:'#1E88C7', label:'OR' },
-    NOT:  { band:'#8B4BC2', label:'NOT' },
-    XOR:  { band:'#D64545', label:'XOR' }
+  var NS='http://www.w3.org/2000/svg', HIGH='#16A34A', LOW='#A8ADB3', BG='#F4F5F2', INK='#111315';
+  var svg=document.querySelector('.canvas svg');
+  var wireLayer=document.getElementById('wire-layer');
+  var previewLayer=document.getElementById('wire-preview-layer');
+  var statusEl=document.getElementById('status');
+
+  var PORT_OFFSET={
+    swA:{out:{x:64,y:32}}, swB:{out:{x:64,y:32}},
+    gate:{a:{x:0,y:16},b:{x:0,y:48},out:{x:64,y:32}}, lamp:{in:{x:0,y:32}}
   };
-  function $(s){ return document.querySelector(s); }
-  function $$(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  var INIT_COMPS={swA:{x:32,y:64},swB:{x:32,y:224},gate:{x:320,y:128},lamp:{x:496,y:128}};
+  var INIT_WIRES=[
+    {id:'w1',from:{c:'swA',p:'out'},to:{c:'gate',p:'b'}},
+    {id:'w2',from:{c:'swB',p:'out'},to:{c:'gate',p:'a'}},
+    {id:'w3',from:{c:'gate',p:'out'},to:{c:'lamp',p:'in'}}
+  ];
 
-  var svg = $('.canvas svg');
-  var state = { A:false, B:false };
-  var selected = null;
-  var drag = null;
+  var comps={}, wires=[], state={A:false,B:false}, lastGate=false;
+  var wireSeq=0, selectedWire=null, selectedPlaced=null;
 
-  function setStatus(t){ $('#status').textContent = t; }
-  function snap(v){ return Math.round(v / 32) * 32; }
+  function $(s){return document.querySelector(s);}
+  function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s));}
+  function setStatus(t){statusEl.textContent=t;}
+  function snap(v){return Math.round(v/32)*32;}
+  function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+  function clone(o){return JSON.parse(JSON.stringify(o));}
+
+  function initModel(){
+    comps=clone(INIT_COMPS); wires=clone(INIT_WIRES);
+    state={A:false,B:false}; lastGate=false; wireSeq=INIT_WIRES.length;
+    selectedWire=null; selectedPlaced=null;
+    $$('.comp.placed').forEach(function(n){n.remove();});
+    $$('.comp').forEach(function(n){n.classList.remove('selected');});
+    applyTransforms();
+  }
+  function applyTransforms(){
+    Object.keys(comps).forEach(function(id){
+      var g=document.getElementById(id);
+      if(g) g.setAttribute('transform','translate('+comps[id].x+','+comps[id].y+')');
+    });
+  }
   function svgPoint(evt){
-    var pt = svg.createSVGPoint();
-    pt.x = evt.clientX; pt.y = evt.clientY;
+    var pt=svg.createSVGPoint(); pt.x=evt.clientX; pt.y=evt.clientY;
     return pt.matrixTransform(svg.getScreenCTM().inverse());
   }
-
-  // ---- 固定电路：开关 → 与门 → 灯 ----
-  function render(){
-    var y = state.A && state.B;
-    $('#wireA').setAttribute('stroke', state.A ? HIGH : LOW);
-    $('#wireB').setAttribute('stroke', state.B ? HIGH : LOW);
-    $('#wireY').setAttribute('stroke', y ? HIGH : LOW);
-    $('#portA').setAttribute('fill', state.A ? HIGH : LOW);
-    $('#portB').setAttribute('fill', state.B ? HIGH : LOW);
-    $('#portAin').setAttribute('fill', state.B ? HIGH : LOW);
-    $('#portBin').setAttribute('fill', state.A ? HIGH : LOW);
-    $('#portYout').setAttribute('fill', y ? HIGH : LOW);
-    $('#portYin').setAttribute('fill', y ? HIGH : LOW);
-    $('#swA').classList.toggle('on', state.A);
-    $('#swB').classList.toggle('on', state.B);
-    $('#gate').classList.toggle('on', y);
-    $('#lamp').classList.toggle('on', y);
-
-    var idx = (state.A ? 2 : 0) + (state.B ? 1 : 0);
-    $$('#tt tbody tr').forEach(function(tr, i){ tr.classList.toggle('cur', i === idx); });
-    setStatus('A=' + (state.A?1:0) + ' B=' + (state.B?1:0) + ' → 灯' + (y ? '亮' : '灭'));
+  function portPoint(cid,pid){
+    var c=comps[cid], o=PORT_OFFSET[cid]&&PORT_OFFSET[cid][pid];
+    if(!c||!o) return {x:0,y:0};
+    return {x:c.x+o.x,y:c.y+o.y};
   }
 
-  $('#swA').addEventListener('click', function(){ state.A = !state.A; render(); });
-  $('#swB').addEventListener('click', function(){ state.B = !state.B; render(); });
-
-  // ---- 放置的元件：选中 / 拖动 / 删除 ----
-  function select(g){
-    if (selected === g) return;
-    if (selected) selected.classList.remove('selected');
-    selected = g;
-    if (g) g.classList.add('selected');
+  function inputValue(cid,pid){
+    var w=null;
+    for(var i=0;i<wires.length;i++){ if(wires[i].to.c===cid&&wires[i].to.p===pid){w=wires[i];break;} }
+    return w ? compOutput(w.from.c) : false;
   }
-
-  function makeComp(type, x, y){
-    var def = COMP[type];
-    if (!def) return null;
-    var g = document.createElementNS(NS, 'g');
-    g.setAttribute('class', 'comp placed');
-    g.setAttribute('transform', 'translate(' + x + ',' + y + ')');
-    g.dataset.type = type;
-    g.dataset.on = '1';
-
-    var sel = document.createElementNS(NS, 'rect');
-    sel.setAttribute('class', 'sel2');
-    sel.setAttribute('x', '-5'); sel.setAttribute('y', '-5');
-    sel.setAttribute('width', '74'); sel.setAttribute('height', '74');
-
-    var body = document.createElementNS(NS, 'rect');
-    body.setAttribute('class', 'body');
-    body.setAttribute('x', '0'); body.setAttribute('y', '0');
-    body.setAttribute('width', '64'); body.setAttribute('height', '64');
-
-    var accent = document.createElementNS(NS, 'rect');
-    accent.setAttribute('class', 'accent');
-    accent.setAttribute('x', '5'); accent.setAttribute('y', '4');
-    accent.setAttribute('width', '54'); accent.setAttribute('height', '10');
-    accent.setAttribute('fill', def.band);
-
-    var label = document.createElementNS(NS, 'text');
-    label.setAttribute('x', '32'); label.setAttribute('y', '38');
-    label.textContent = def.label;
-
-    g.appendChild(sel);
-    g.appendChild(body);
-    g.appendChild(accent);
-    g.appendChild(label);
-    return g;
+  function compOutput(cid){
+    if(cid==='swA') return state.A;
+    if(cid==='swB') return state.B;
+    if(cid==='gate') return lastGate;
+    return false;
   }
+  function updateSignals(){ lastGate=!!(inputValue('gate','a')&&inputValue('gate','b')); }
 
-  function togglePlacedSwitch(g){
-    var on = g.dataset.on === '1';
-    g.dataset.on = on ? '0' : '1';
-    var accent = g.querySelector('.accent');
-    accent.setAttribute('fill', on ? '#6B7076' : '#E0A800');
-    setStatus('开关 ' + (on ? '关闭' : '打开') + '（沙盒元件，仅演示手感）');
+  function routeBetween(a,b,index){
+    if(Math.abs(a.y-b.y)<0.01) return [a,{x:b.x,y:b.y}];
+    var midX=snap((a.x+b.x)/2)+((index||0)%2===0?-16:16);
+    return [a,{x:midX,y:a.y},{x:midX,y:b.y},b];
   }
-
-  function deleteSelected(){
-    if (selected && selected.classList.contains('placed')) {
-      selected.remove();
-      selected = null;
-      setStatus('已删除选中元件');
-    } else {
-      setStatus('先点击一个「放置的元件」再删除');
+  function crossingsOnSegment(a,b,otherPts){
+    var res=[], hor=Math.abs(a.y-b.y)<0.01;
+    for(var i=1;i<otherPts.length;i++){
+      var c=otherPts[i-1],d=otherPts[i],otherHor=Math.abs(c.y-d.y)<0.01;
+      if(hor===otherHor) continue;
+      var h=hor?{a:a,b:b}:{a:c,b:d}, v=hor?{a:c,b:d}:{a:a,b:b};
+      var x=v.a.x,y=h.a.y;
+      if(x>Math.min(h.a.x,h.b.x)+8&&x<Math.max(h.a.x,h.b.x)-8&&
+         y>Math.min(v.a.y,v.b.y)+8&&y<Math.max(v.a.y,v.b.y)-8) res.push({x:x,y:y});
     }
+    res.sort(function(p,q){ return hor?Math.abs(p.x-a.x)-Math.abs(q.x-a.x):Math.abs(p.y-a.y)-Math.abs(q.y-a.y); });
+    return res;
   }
-  $('#delBtn').addEventListener('click', deleteSelected);
-
-  // 从元件库拖到画布
-  $$('.pal-item').forEach(function(item){
-    item.addEventListener('pointerdown', function(e){
-      e.preventDefault();
-      var type = item.dataset.type;
-      var p = svgPoint(e);
-      var g = makeComp(type, snap(p.x), snap(p.y));
-      if (!g) return;
-      g.style.opacity = '0.85';
-      svg.appendChild(g);
-
-      function onMove(ev){
-        var q = svgPoint(ev);
-        g.setAttribute('transform', 'translate(' + snap(q.x) + ',' + snap(q.y) + ')');
-      }
-      function onUp(ev){
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        var r = svg.getBoundingClientRect();
-        var inside = ev.clientX >= r.left && ev.clientX <= r.right &&
-                     ev.clientY >= r.top  && ev.clientY <= r.bottom;
-        if (!inside) {
-          g.remove();
-          setStatus('已取消放置');
-        } else {
-          g.style.opacity = '';
-          select(g);
-          setStatus('已放置 ' + type + '：可拖动；Delete 或「删除选中」移除');
+  function addHops(pts,otherPts){
+    var out=[pts[0]];
+    for(var i=1;i<pts.length;i++){
+      var a=pts[i-1],b=pts[i],cps=crossingsOnSegment(a,b,otherPts);
+      for(var j=0;j<cps.length;j++){
+        var cp=cps[j];
+        if(Math.abs(a.y-b.y)<0.01){
+          // 水平线：向右走时先从左侧绕出，向左走时先从右侧绕出
+          if(b.x>a.x){
+            out.push({x:cp.x-8,y:cp.y},{x:cp.x-8,y:cp.y-8},{x:cp.x+8,y:cp.y-8},{x:cp.x+8,y:cp.y});
+          }else{
+            out.push({x:cp.x+8,y:cp.y},{x:cp.x+8,y:cp.y-8},{x:cp.x-8,y:cp.y-8},{x:cp.x-8,y:cp.y});
+          }
+        }else{
+          // 垂直线：向下走时先从上侧绕出，向上走时先从下侧绕出，避免回穿被跨线
+          if(b.y>a.y){
+            out.push({x:cp.x,y:cp.y-8},{x:cp.x-8,y:cp.y-8},{x:cp.x-8,y:cp.y+8},{x:cp.x,y:cp.y+8});
+          }else{
+            out.push({x:cp.x,y:cp.y+8},{x:cp.x-8,y:cp.y+8},{x:cp.x-8,y:cp.y-8},{x:cp.x,y:cp.y-8});
+          }
         }
       }
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
+      out.push(b);
+    }
+    var clean=[];
+    for(var k=0;k<out.length;k++){
+      var p=out[k];
+      if(k===0||Math.abs(p.x-clean[clean.length-1].x)>0.01||Math.abs(p.y-clean[clean.length-1].y)>0.01) clean.push(p);
+    }
+    return clean;
+  }
+
+  function polyline(pts,attrs){
+    var el=document.createElementNS(NS,'polyline');
+    el.setAttribute('points',pts.map(function(p){return Math.round(p.x)+','+Math.round(p.y);}).join(' '));
+    for(var k in attrs) el.setAttribute(k,attrs[k]);
+    return el;
+  }
+
+  function render(){
+    updateSignals(); applyTransforms();
+    $('#swA').classList.toggle('on',state.A);
+    $('#swB').classList.toggle('on',state.B);
+    $('#gate').classList.toggle('on',lastGate);
+    $('#lamp').classList.toggle('on',!!inputValue('lamp','in'));
+
+    wireLayer.innerHTML='';
+    var paths=wires.map(function(w,i){
+      return {w:w,pts:routeBetween(portPoint(w.from.c,w.from.p),portPoint(w.to.c,w.to.p),i)};
+    });
+    for(var i=0;i<paths.length;i++) for(var k=0;k<i;k++) paths[i].pts=addHops(paths[i].pts,paths[k].pts);
+    paths.forEach(function(item){
+      var w=item.w,pts=item.pts,color=compOutput(w.from.c)?HIGH:LOW;
+      wireLayer.appendChild(polyline(pts,{'class':'wire-halo',stroke:BG,'stroke-width':12,fill:'none','stroke-linejoin':'miter','stroke-linecap':'square'}));
+      wireLayer.appendChild(polyline(pts,{'class':'wire',stroke:color,'stroke-width':4,fill:'none','stroke-linejoin':'miter','stroke-linecap':'square'}));
+      if(selectedWire===w.id){
+        wireLayer.appendChild(polyline(pts,{'class':'wire-sel',stroke:INK,'stroke-width':6,'stroke-dasharray':'6 4',fill:'none'}));
+      }
+      var hit=polyline(pts,{'class':'wire-hit',stroke:'#000000','stroke-opacity':0,'stroke-width':18,fill:'none'});
+      hit.dataset.wire=w.id;
+      hit.addEventListener('pointerdown',function(e){
+        e.stopPropagation(); e.preventDefault();
+        selectedWire=w.id; selectedPlaced=null;
+        $$('.comp').forEach(function(n){n.classList.remove('selected');});
+        render();
+        setStatus('已选中导线：按 Delete 或「删除选中」断开');
+      });
+      wireLayer.appendChild(hit);
+    });
+
+    $$('.port').forEach(function(p){
+      var v=(p.dataset.dir==='out')?compOutput(p.dataset.comp):inputValue(p.dataset.comp,p.dataset.port);
+      p.setAttribute('fill',v?HIGH:LOW);
+    });
+
+    var idx=(state.A?2:0)+(state.B?1:0);
+    $$('#tt tbody tr').forEach(function(tr,i){tr.classList.toggle('cur',i===idx);});
+    var lampOn=!!inputValue('lamp','in');
+    setStatus('A='+(state.A?1:0)+' B='+(state.B?1:0)+' → 灯'+(lampOn?'亮':'灭'));
+  }
+
+  ['swA','swB','gate','lamp'].forEach(function(id){
+    var g=document.getElementById(id);
+    g.addEventListener('pointerdown',function(e){
+      if(e.target.closest&&e.target.closest('.port')) return;
+      e.preventDefault();
+      selectedWire=null; selectedPlaced=null;
+      $$('.comp').forEach(function(n){n.classList.remove('selected');});
+      var p0=svgPoint(e),startX=comps[id].x,startY=comps[id].y,sx=e.clientX,sy=e.clientY,moved=false;
+      function move(ev){
+        var q=svgPoint(ev);
+        comps[id].x=clamp(snap(startX+(q.x-p0.x)),0,544);
+        comps[id].y=clamp(snap(startY+(q.y-p0.y)),0,388);
+        if(Math.abs(ev.clientX-sx)+Math.abs(ev.clientY-sy)>6) moved=true;
+        render();
+      }
+      function up(){
+        window.removeEventListener('pointermove',move);
+        window.removeEventListener('pointerup',up);
+        if(!moved&&(id==='swA'||id==='swB')){
+          if(id==='swA') state.A=!state.A; else state.B=!state.B;
+        }
+        render();
+      }
+      window.addEventListener('pointermove',move);
+      window.addEventListener('pointerup',up);
     });
   });
 
-  // 选中并拖动画布上已放置的元件
-  function beginMove(e, g){
-    var p = svgPoint(e);
-    var m = /translate\(([-\d.]+),\s*([-\d.]+)\)/.exec(g.getAttribute('transform'));
-    drag = {
-      g: g,
-      dx: p.x - parseFloat(m[1]),
-      dy: p.y - parseFloat(m[2]),
-      sx: e.clientX, sy: e.clientY,
-      moved: false
-    };
-    function onMove(ev){
-      var q = svgPoint(ev);
-      var nx = snap(q.x - drag.dx), ny = snap(q.y - drag.dy);
-      drag.g.setAttribute('transform', 'translate(' + nx + ',' + ny + ')');
-      if (Math.abs(ev.clientX - drag.sx) + Math.abs(ev.clientY - drag.sy) > 6) drag.moved = true;
-    }
-    function onUp(){
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      if (drag && !drag.moved && drag.g.dataset.type === 'SW') {
-        togglePlacedSwitch(drag.g);
+  $$('.port').forEach(function(p){
+    p.addEventListener('pointerdown',function(e){
+      e.preventDefault(); e.stopPropagation();
+      var from={c:p.dataset.comp,p:p.dataset.port,dir:p.dataset.dir},start=portPoint(from.c,from.p);
+      var prev=polyline([start,start],{'class':'wire-preview',stroke:INK,'stroke-width':4,'stroke-dasharray':'6 4',fill:'none'});
+      previewLayer.appendChild(prev);
+      function move(ev){
+        var q=svgPoint(ev),pts=routeBetween(start,q,0);
+        prev.setAttribute('points',pts.map(function(pt){return Math.round(pt.x)+','+Math.round(pt.y);}).join(' '));
       }
-      drag = null;
-    }
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+      function up(ev){
+        window.removeEventListener('pointermove',move);
+        window.removeEventListener('pointerup',up);
+        prev.remove();
+        var el=document.elementFromPoint(ev.clientX,ev.clientY);
+        var target=el&&el.closest?el.closest('.port'):null;
+        if(!target||target===p){setStatus('已取消连线');return;}
+        connectPorts(from,{c:target.dataset.comp,p:target.dataset.port,dir:target.dataset.dir});
+      }
+      window.addEventListener('pointermove',move);
+      window.addEventListener('pointerup',up);
+    });
+  });
+
+  function connectPorts(a,b){
+    if(a.dir===b.dir){setStatus('需要「输出端口 → 输入端口」，不能同向连接');return;}
+    var out=a.dir==='out'?a:b, inp=a.dir==='out'?b:a;
+    if(out.c===inp.c){setStatus('不能把元件连到它自己');return;}
+    wires=wires.filter(function(w){return !(w.to.c===inp.c&&w.to.p===inp.p);});
+    wires.push({id:'w'+(++wireSeq),from:{c:out.c,p:out.p},to:{c:inp.c,p:inp.p}});
+    render();
+    setStatus('已连接 '+out.c+'.'+out.p+' → '+inp.c+'.'+inp.p+'（输入端口原有导线已替换）');
   }
 
-  svg.addEventListener('pointerdown', function(e){
-    var g = e.target.closest ? e.target.closest('.comp.placed') : null;
-    if (!g) return;
-    e.preventDefault();
-    select(g);
-    beginMove(e, g);
-  });
-
-  document.addEventListener('keydown', function(e){
-    if (e.key === 'Delete' || e.key === 'Backspace') {
-      deleteSelected();
-    }
-  });
-
-  // ---- 检查 / 重置 / 菜单 ----
-  var btn = $('#checkBtn');
-  btn.addEventListener('click', function(){
-    var old = btn.textContent;
-    btn.textContent = '✔ 检查通过';
-    btn.style.background = 'var(--and)';
-    setStatus('与门逻辑正确，本关通关！');
-    setTimeout(function(){
-      btn.textContent = old;
-      btn.style.background = '';
-      render();
-    }, 1600);
-  });
-
-  $('#resetBtn').addEventListener('click', function(){
-    state.A = false; state.B = false;
-    $$('.comp.placed').forEach(function(n){ n.remove(); });
-    selected = null;
+  var COMP={
+    SW:{band:'#E0A800',label:'SW'},LAMP:{band:'#E8730C',label:'LAMP'},AND:{band:'#2E9E5B',label:'AND'},
+    OR:{band:'#1E88C7',label:'OR'},NOT:{band:'#8B4BC2',label:'NOT'},XOR:{band:'#D64545',label:'XOR'}
+  };
+  function makeComp(type,x,y){
+    var def=COMP[type]; if(!def) return null;
+    var g=document.createElementNS(NS,'g');
+    g.setAttribute('class','comp placed'); g.setAttribute('transform','translate('+x+','+y+')');
+    g.dataset.type=type; g.dataset.on='1';
+    var sel=document.createElementNS(NS,'rect');
+    sel.setAttribute('class','sel2'); sel.setAttribute('x','-5'); sel.setAttribute('y','-5');
+    sel.setAttribute('width','74'); sel.setAttribute('height','74');
+    var body=document.createElementNS(NS,'rect');
+    body.setAttribute('class','body'); body.setAttribute('x','0'); body.setAttribute('y','0');
+    body.setAttribute('width','64'); body.setAttribute('height','64');
+    var accent=document.createElementNS(NS,'rect');
+    accent.setAttribute('class','accent'); accent.setAttribute('x','5'); accent.setAttribute('y','4');
+    accent.setAttribute('width','54'); accent.setAttribute('height','10'); accent.setAttribute('fill',def.band);
+    var label=document.createElementNS(NS,'text');
+    label.setAttribute('x','32'); label.setAttribute('y','38'); label.textContent=def.label;
+    g.appendChild(sel); g.appendChild(body); g.appendChild(accent); g.appendChild(label);
+    return g;
+  }
+  function selectPlaced(g){
+    if(selectedPlaced) selectedPlaced.classList.remove('selected');
+    selectedPlaced=g; selectedWire=null;
+    if(g) g.classList.add('selected');
     render();
-    setStatus('已重置画布');
+  }
+  function deleteSelected(){
+    if(selectedWire){
+      wires=wires.filter(function(w){return w.id!==selectedWire;});
+      selectedWire=null; render(); setStatus('导线已断开'); return;
+    }
+    if(selectedPlaced){
+      selectedPlaced.remove(); selectedPlaced=null; render(); setStatus('已删除放置的元件'); return;
+    }
+    setStatus('先点选一根导线，或一个「放置的元件」，再删除');
+  }
+  $('#delBtn').addEventListener('click',deleteSelected);
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Delete'||e.key==='Backspace') deleteSelected();
+  });
+
+  $$('.pal-item').forEach(function(item){
+    item.addEventListener('pointerdown',function(e){
+      e.preventDefault();
+      var type=item.dataset.type,p=svgPoint(e),g=makeComp(type,snap(p.x),snap(p.y));
+      if(!g) return;
+      g.style.opacity='0.85'; svg.appendChild(g);
+      function onMove(ev){
+        var q=svgPoint(ev);
+        g.setAttribute('transform','translate('+snap(q.x)+','+snap(q.y)+')');
+      }
+      function onUp(ev){
+        window.removeEventListener('pointermove',onMove);
+        window.removeEventListener('pointerup',onUp);
+        var r=svg.getBoundingClientRect();
+        var inside=ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom;
+        if(!inside){g.remove();setStatus('已取消放置');return;}
+        g.style.opacity=''; selectPlaced(g);
+        setStatus('已放置 '+type+'：可拖动；Delete 或「删除选中」移除');
+      }
+      window.addEventListener('pointermove',onMove);
+      window.addEventListener('pointerup',onUp);
+    });
+  });
+
+  var placedDrag=null;
+  svg.addEventListener('pointerdown',function(e){
+    var g=e.target.closest?e.target.closest('.comp.placed'):null;
+    if(!g) return;
+    e.preventDefault(); selectPlaced(g);
+    var p=svgPoint(e),m=/translate\(([-\d.]+),\s*([-\d.]+)\)/.exec(g.getAttribute('transform'));
+    placedDrag={g:g,dx:p.x-parseFloat(m[1]),dy:p.y-parseFloat(m[2]),sx:e.clientX,sy:e.clientY,moved:false};
+    function move(ev){
+      if(!placedDrag) return;
+      var q=svgPoint(ev),nx=snap(q.x-placedDrag.dx),ny=snap(q.y-placedDrag.dy);
+      placedDrag.g.setAttribute('transform','translate('+nx+','+ny+')');
+      if(Math.abs(ev.clientX-placedDrag.sx)+Math.abs(ev.clientY-placedDrag.sy)>6) placedDrag.moved=true;
+    }
+    function up(){
+      window.removeEventListener('pointermove',move);
+      window.removeEventListener('pointerup',up);
+      if(placedDrag&&!placedDrag.moved&&placedDrag.g.dataset.type==='SW') togglePlacedSwitch(placedDrag.g);
+      placedDrag=null;
+    }
+    window.addEventListener('pointermove',move);
+    window.addEventListener('pointerup',up);
+  });
+  function togglePlacedSwitch(g){
+    var on=g.dataset.on==='1'; g.dataset.on=on?'0':'1';
+    g.querySelector('.accent').setAttribute('fill',on?'#6B7076':'#E0A800');
+    setStatus('沙盒开关 '+(on?'关闭':'打开')+'（仅演示手感）');
+  }
+
+  function simulate(A,B){
+    var oldA=state.A,oldB=state.B,oldG=lastGate;
+    state.A=A; state.B=B;
+    for(var i=0;i<2;i++) lastGate=!!(inputValue('gate','a')&&inputValue('gate','b'));
+    var y=!!inputValue('lamp','in');
+    state.A=oldA; state.B=oldB; lastGate=oldG;
+    return y;
+  }
+  var btn=$('#checkBtn');
+  btn.addEventListener('click',function(){
+    var cases=[[false,false,false],[false,true,false],[true,false,false],[true,true,true]],fail=null;
+    for(var i=0;i<cases.length;i++){
+      if(simulate(cases[i][0],cases[i][1])!==cases[i][2]){fail=cases[i];break;}
+    }
+    if(fail){
+      setStatus('检查未通过：A='+(fail[0]?1:0)+' B='+(fail[1]?1:0)+' 期望灯'+(fail[2]?'亮':'灭'));
+      return;
+    }
+    var old=btn.textContent;
+    btn.textContent='✔ 检查通过'; btn.style.background='var(--and)';
+    setStatus('与门逻辑正确，本关通关！');
+    setTimeout(function(){btn.textContent=old;btn.style.background='';render();},1600);
+  });
+  $('#resetBtn').addEventListener('click',function(){
+    initModel(); render(); setStatus('已重置：元件位置、导线与开关恢复初始状态');
   });
 
   $$('[data-scroll]').forEach(function(b){
-    b.addEventListener('click', function(){
-      var el = document.getElementById(b.getAttribute('data-scroll'));
-      if (el) el.scrollIntoView({behavior:'smooth', block:'start'});
+    b.addEventListener('click',function(){
+      var el=document.getElementById(b.getAttribute('data-scroll'));
+      if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
     });
   });
-
-  // ---- 画板缩放 ----
   function fit(){
     $$('.stage').forEach(function(st){
-      var board = st.querySelector('.artboard');
-      var s = st.clientWidth / 960;
-      board.style.transform = 'scale(' + s + ')';
-      st.style.height = (540 * s) + 'px';
+      var board=st.querySelector('.artboard'),s=st.clientWidth/960;
+      board.style.transform='scale('+s+')'; st.style.height=(540*s)+'px';
     });
   }
-  window.addEventListener('resize', fit);
-  window.addEventListener('load', fit);
-  fit();
-  render();
+  window.addEventListener('resize',fit);
+  window.addEventListener('load',fit);
+
+  initModel(); render(); fit();
 })();
 </script>
 </body>
