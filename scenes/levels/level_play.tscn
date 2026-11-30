@@ -74,32 +74,10 @@ offset_left = 8.0
 offset_top = 8.0
 offset_right = 320.0
 offset_bottom = 52.0
+mouse_filter = 0
 theme_override_font_sizes/font_size = 26
 text = "关卡"
 vertical_alignment = 1
-
-[node name="GoalIcons" type="Node2D" parent="."]
-position = Vector2(396, 8)
-
-[node name="GoalPhrase" type="Label" parent="."]
-visible = false
-layout_mode = 1
-offset_left = 280.0
-offset_top = 8.0
-offset_right = 680.0
-offset_bottom = 52.0
-theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
-theme_override_font_sizes/font_size = 16
-text = ""
-vertical_alignment = 1
-
-[node name="GoalTooltip" type="Control" parent="."]
-layout_mode = 1
-offset_left = 392.0
-offset_top = 8.0
-offset_right = 568.0
-offset_bottom = 52.0
-tooltip_text = "目标"
 
 [node name="Palette" parent="." instance=ExtResource("3_palette")]
 layout_mode = 0
@@ -171,12 +149,6 @@ horizontal_scroll_mode = 0
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
-
-[node name="HelpGoalIcons" type="Control" parent="HelpPanel/HelpScroll/HelpContent"]
-visible = false
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-size_flags_horizontal = 3
 
 [node name="Hint" type="Label" parent="HelpPanel/HelpScroll/HelpContent"]
 visible = false

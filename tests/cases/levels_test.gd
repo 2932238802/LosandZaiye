@@ -257,18 +257,23 @@ func test_level_play_scene_loads_level_and_enforces_rules() -> void:
 	assert_true(title != null and title.text == "点亮灯泡", "默认标题为冒号前短名称")
 	if title != null:
 		assert_true(title.text.length() <= 8, "短标题不超过 8 字")
-	var phrase := scene.get_node_or_null("GoalPhrase") as Label
-	assert_true(phrase != null, "存在目标短语数据节点")
-	if phrase != null:
-		assert_false(phrase.visible, "AC-003-7 默认态不显示目标短语")
-		assert_eq(phrase.text, "把开关接到灯", "无冒号标题时从 hint 提炼 ≤16 字目标短语")
-		assert_true(phrase.text.length() <= 16, "目标短语不超过 16 字")
-	if title != null and phrase != null:
-		assert_eq(title.tooltip_text, phrase.text, "目标短语作为标题悬停提示")
-	var goal_tooltip := scene.get_node_or_null("GoalTooltip") as Control
-	assert_true(goal_tooltip != null, "目标图形区域可悬停")
-	if goal_tooltip != null:
-		assert_true(goal_tooltip.tooltip_text.contains("把开关接到灯"), "悬停提示含目标短语")
+	var wire_level = _make_level_from_file(WIRE_LEVEL_PATH)
+	assert_true(wire_level != null, "L01 可解析用于目标短语")
+	var phrase_text: String = ""
+	if wire_level != null:
+		phrase_text = LevelPlayScript.goal_phrase(wire_level)
+		assert_eq(phrase_text, "把开关接到灯", "无冒号标题时从 hint 提炼 ≤16 字目标短语")
+		assert_true(phrase_text.length() <= 16, "目标短语不超过 16 字")
+	if title != null:
+		assert_true(
+			title.mouse_filter != Control.MOUSE_FILTER_IGNORE and title.tooltip_text != "",
+			"标题可接收悬停且目标提示非空（避免 tooltip 永不显示）"
+		)
+		assert_eq(title.tooltip_text, phrase_text, "目标短语作为标题悬停提示")
+	var goal_button := scene.get_node_or_null("GoalButton") as Button
+	assert_true(goal_button != null and goal_button.text == "?", "顶栏按钮显示为 ?")
+	if goal_button != null:
+		assert_true(goal_button.tooltip_text.contains("把开关接到灯"), "帮助按钮悬停提示含目标短语")
 
 	var hint := scene.get_node_or_null("HelpPanel/HelpScroll/HelpContent/Hint") as Label
 	assert_true(hint != null and hint.text.contains("开关"), "保留完整提示文本供帮助面板")
@@ -284,10 +289,13 @@ func test_level_play_scene_loads_level_and_enforces_rules() -> void:
 	var help_panel := scene.get_node_or_null("HelpPanel") as Control
 	assert_true(help_panel != null and help_panel is Panel, "帮助面板有背景")
 	assert_true(help_panel != null and not help_panel.visible, "帮助面板默认隐藏")
-	var help_icons := scene.get_node_or_null("HelpPanel/HelpScroll/HelpContent/HelpGoalIcons") as Control
-	assert_true(help_icons != null and not help_icons.visible, "帮助面板图标默认隐藏")
-	var default_icons := scene.get_node_or_null("GoalIcons") as Node2D
-	assert_true(default_icons != null and default_icons.get_child_count() > 0, "默认态有目标图形")
+	# AC-006-10 / D-035：默认不显示目标图形行，帮助面板也不再有顶部图标组。
+	assert_true(scene.get_node_or_null("GoalIcons") == null, "AC-006-10 默认无 GoalIcons 目标图形行")
+	assert_true(
+		scene.get_node_or_null("HelpPanel/HelpScroll/HelpContent/HelpGoalIcons") == null,
+		"AC-006-10 帮助面板无目标图标组"
+	)
+	assert_true(title != null and title.visible, "默认仍显示短标题")
 
 	var status := scene.get_node_or_null("StatusLabel") as Label
 	assert_true(status != null and status.text == "", "AC-003-7 初始状态栏为空")
@@ -296,8 +304,7 @@ func test_level_play_scene_loads_level_and_enforces_rules() -> void:
 	var next_button := scene.get_node_or_null("NextButton") as Button
 	assert_true(next_button != null and not next_button.visible, "未通关时不显示下一关按钮")
 
-	# T-031：顶栏「?」展开目标图标 + 完整提示 + 真值表，再点关闭；面板不压元件栏/底部按钮。
-	var goal_button := scene.get_node_or_null("GoalButton") as Button
+	# T-031：顶栏「?」展开完整提示 + 真值表，再点关闭；面板不压元件栏/底部按钮。
 	assert_true(goal_button != null and goal_button.text == "?", "顶栏按钮显示为 ?")
 	var close_button := scene.get_node_or_null("HelpPanel/HelpCloseButton") as Button
 	assert_true(close_button != null, "帮助面板有关闭按钮")
@@ -306,8 +313,7 @@ func test_level_play_scene_loads_level_and_enforces_rules() -> void:
 		assert_true(help_panel.visible, "点击 ? 展开帮助面板")
 		assert_true(hint != null and hint.visible, "帮助面板显示完整提示")
 		assert_true(goal != null and goal.visible, "帮助面板显示真值表")
-		assert_true(help_icons != null and help_icons.visible, "帮助面板顶部显示目标图标")
-		assert_eq(help_icons.get_child_count() > 0, true, "帮助面板有图标内容")
+		assert_true(scene.get_node_or_null("GoalIcons") == null, "展开帮助仍无目标图形行")
 
 		var palette_node = scene.get_node_or_null("Palette")
 		assert_true(palette_node != null, "挂载元件栏")
@@ -341,7 +347,7 @@ func test_level_play_scene_loads_level_and_enforces_rules() -> void:
 		var help_scroll := scene.get_node_or_null("HelpPanel/HelpScroll") as ScrollContainer
 		assert_true(help_scroll != null, "帮助面板内部可滚动")
 		var help_content := scene.get_node_or_null("HelpPanel/HelpScroll/HelpContent") as VBoxContainer
-		assert_true(help_content != null, "帮助内容按 图标→Hint→真值表 纵向排列")
+		assert_true(help_content != null, "帮助内容按 Hint→真值表 纵向排列")
 
 		goal_button.pressed.emit()
 		assert_false(help_panel.visible, "再次点击 ? 收起帮助面板")
@@ -434,7 +440,7 @@ func test_level_play_scene_loads_level_and_enforces_rules() -> void:
 	var and_data: Dictionary = _load_json(AND_LEVEL_PATH)
 	assert_eq(scene.load_level_data(and_data), "", "玩法场景加载 L02")
 	assert_eq(title.text, "与门", "L02 短标题只显示冒号前名称")
-	assert_eq(phrase.text, "两个都按下才亮", "L02 冒号后短句作为目标短语")
+	assert_eq(title.tooltip_text, "两个都按下才亮", "L02 冒号后短句作为标题目标提示")
 	assert_false(scene.is_level_success(), "切换关卡重置成功态")
 	assert_false(next_button.visible, "切换关卡隐藏下一关按钮")
 	var gate_id: String = canvas.add_component("and_gate", Vector2i(5, 2))
@@ -767,7 +773,7 @@ func test_free_play_seed_graph_is_half_built_and_clearable() -> void:
 
 ## T-037 / AC-006-8：960×540 全屏工作台布局。
 ## 画布铺满安全区；左方 48×48 图标、右详情、右上系统按钮、底部操作均为浮层；
-## 预置元件经初始 pan 偏移后不被顶栏/工具栏遮挡；目标图标顶部居中且不压预置元件。
+## 预置元件经初始 pan 偏移后不被顶栏/工具栏遮挡；默认不显示目标图形行（AC-006-10）。
 func test_fullscreen_workbench_layout_does_not_cover_presets() -> void:
 	var packed: PackedScene = load(LEVEL_PLAY_SCENE) as PackedScene
 	assert_true(packed != null, "玩法场景可加载")
@@ -817,16 +823,12 @@ func test_fullscreen_workbench_layout_does_not_cover_presets() -> void:
 		assert_true(gear_rect.end.x <= back_rect.position.x, "齿轮在返回左侧")
 		assert_true(goal_rect.end.x <= gear_rect.position.x, "帮助在齿轮左侧")
 
-	# 目标图标顶部居中（y≈8..52），不压 y≈80 的预置元件。
-	var icons := scene.get_node_or_null("GoalIcons") as Node2D
-	assert_true(icons != null, "目标图标行存在")
-	if icons != null:
-		assert_eq(icons.position.y, 8.0, "目标图标顶部 y=8")
-		assert_true(icons.position.x > 320.0 and icons.position.x + 168.0 < 800.0, "目标图标居中且避开左上标题/右上按钮")
-		for child in icons.get_children():
-			var icon := child as Node2D
-			if icon != null:
-				assert_true(icon.position.y >= 0.0 and icon.position.y + 32.0 <= 44.0, "目标图标落在 y=8..52")
+	# AC-006-10 / D-035：顶部不再显示目标图形行。
+	assert_true(scene.get_node_or_null("GoalIcons") == null, "默认无 GoalIcons 目标图形行")
+	assert_true(
+		scene.get_node_or_null("HelpPanel/HelpScroll/HelpContent/HelpGoalIcons") == null,
+		"帮助面板无目标图标组"
+	)
 
 	# 预置元件经初始 pan 偏移后避开顶栏（y<56）与工具栏（x<56）。
 	var zoom: float = canvas.get_zoom()

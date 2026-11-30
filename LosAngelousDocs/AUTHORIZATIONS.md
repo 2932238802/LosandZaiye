@@ -232,3 +232,17 @@ escalate_when:
 - 有效期：随 CR-001 结束
 - 撤销：否
 - 幂等键：CR-001:batch-20261130:commit:A1c
+
+## AUTH-20261130-012
+
+- 时间：2026-11-30 18:00:00 +0800
+- CR/T：CR-001 / T-037、T-044、README
+- 动作：commit/push（main）
+- 级别：A1c
+- 策略条款：06-authorization §1.1 A1c（Review 在 G3 后批准）
+- 证据：`review-2026-11-30-T-037.md`（通过）、`review-2026-11-30-T-044.md`（通过）；全量 2749 断言/0 失败；冒烟 EXIT=0；check-docs g3 0 ERROR
+- 批准：review-agent；用户 2026-11-30 确认提交并 push
+- 范围：T-037 全屏布局、T-044 删除目标图标行、README、相关文档/截图；不含 `.vscode/`
+- 有效期：随 CR-001 结束
+- 撤销：否
+- 幂等键：CR-001:T-037/T-044:commit:A1c

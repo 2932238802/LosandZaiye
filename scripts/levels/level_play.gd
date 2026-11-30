@@ -3,14 +3,14 @@ extends Control
 ## 关卡玩法场景（T-007 / R-003；T-031 去 PPT 化 / AC-003-7/8）。
 ## 单一事实来源：03-design §3「关卡定义」与 §5「编辑器交互规格」。
 ## - 挂载现有 EditorCanvas（与自由创造共用绘制/连线/撤销）；左侧元件栏由 Canvas 过滤。
-## - 默认态只显示短标题与一句目标短语；完整提示与真值表收进「?」帮助面板。
+## - 默认态只显示短标题；目标短语仅作为标题/「?」悬停提示，不显示目标图形行（AC-006-10 / D-035）。
 ## - 图变化后自动跑 TruthTableChecker：满足即写入通关、显示一次成功反馈与「下一关」；
 ##   未满足时不持续报错、不阻塞编辑；自由创造不判定。
 ## - 「重置」回到关卡初始图且不改变通关记录。
 ## - 关卡内容来自 resources/levels/*.json（正式 5 关由 T-008 编写）；本场景不硬编码关卡文案。
 ## - 关卡选择页通过 AppState.pending_level_id 把目标关卡传入，加载后清空。
 ## - 自由创造（T-024）：AppState.pending_free_play 为 true 时进入沙盒模式，预放半成品
-##   种子电路、显示首个可选目标，不判定失败；「清空」一键清空画布。
+##   种子电路，帮助面板给出可选目标说明，不判定失败；「清空」一键清空画布。
 
 const LevelDefScript = preload("res://scripts/levels/level_def.gd")
 const LevelRunnerScript = preload("res://scripts/levels/level_runner.gd")
@@ -26,11 +26,8 @@ const LEVEL_PLAY_SCENE_PATH: String = "res://scenes/levels/level_play.tscn"
 const SHORT_TITLE_MAX_CHARS: int = 8
 const GOAL_PHRASE_MAX_CHARS: int = 16
 const SUCCESS_MESSAGE: String = "灯亮了！"
-## 目标图标复用 ComponentView（64px）缩放到 32px，保持黑白灰 + 类型色带。
-const GOAL_ICON_SCALE: Vector2 = Vector2(0.5, 0.5)
-const GOAL_ICON_SIZE: float = 32.0
-const GOAL_ICON_GAP: float = 4.0
-const GOAL_ARROW_WIDTH: float = 20.0
+## 成功反馈灯复用 ComponentView（64px）缩放到 32px，保持黑白灰 + 类型色带。
+const SUCCESS_ICON_SCALE: Vector2 = Vector2(0.5, 0.5)
 ## T-023：拒绝提示在状态栏停留时长（毫秒），到点自动清除，不打断成功态。
 const STATUS_CLEAR_MS: int = 3000
 ## T-037 / AC-006-8 / D-030：全屏工作台浮层几何。
@@ -40,11 +37,6 @@ const BOTTOM_BAR_HEIGHT: float = 56.0
 const INSPECTOR_RESERVE: float = 212.0
 ## 全屏画布下把预置内容整体偏移，避开左上工具栏与顶栏（不缩小画布）。
 const WORKBENCH_CONTENT_OFFSET: Vector2 = Vector2(48, 48)
-## 目标图标区顶部 y=8、高 44，避免盖住下移到 y≈80 的预置元件。
-const GOAL_ICON_TOP: float = 8.0
-const GOAL_ICON_ROW_HEIGHT: float = 44.0
-## 帮助面板内部宽度（面板 320 宽，左右各 8px 内边距，再留滚动条）。
-const HELP_CONTENT_MAX_WIDTH: float = 288.0
 
 var runner = LevelRunnerScript.new()
 
@@ -55,12 +47,8 @@ var _start_source: String = ""
 var _canvas: Node = null
 var _palette: Node = null
 var _title_label: Label = null
-var _goal_icons: Node2D = null
-var _goal_phrase_label: Label = null
-var _goal_tooltip: Control = null
 var _hint_label: Label = null
 var _goal_label: Label = null
-var _help_goal_icons: Control = null
 var _help_panel: Control = null
 var _help_close_button: Button = null
 var _goal_button: Button = null
@@ -80,8 +68,6 @@ var _menu_close_button: Button = null
 ## 顶栏/底部悬浮条的透明触摸拦截层（T-037 / AC-006-8）。
 var _top_bar_blocker: Control = null
 var _bottom_bar_blocker: Control = null
-## 当前目标图标行宽度（用于随窗口宽度居中，T-037）。
-var _goal_row_width: float = 0.0
 ## 关卡内设置弹层（T-035 返工 P2-3）：不切场景，关闭后保留画布/关卡状态。
 var _settings_overlay: Control = null
 var _settings_volume_slider: HSlider = null
@@ -111,12 +97,8 @@ func ensure_ready() -> void:
 	_canvas = get_node_or_null("Canvas")
 	_palette = get_node_or_null("Palette")
 	_title_label = get_node_or_null("Title") as Label
-	_goal_icons = get_node_or_null("GoalIcons") as Node2D
-	_goal_phrase_label = get_node_or_null("GoalPhrase") as Label
-	_goal_tooltip = get_node_or_null("GoalTooltip") as Control
 	_hint_label = get_node_or_null("HelpPanel/HelpScroll/HelpContent/Hint") as Label
 	_goal_label = get_node_or_null("HelpPanel/HelpScroll/HelpContent/GoalLabel") as Label
-	_help_goal_icons = get_node_or_null("HelpPanel/HelpScroll/HelpContent/HelpGoalIcons") as Control
 	_help_panel = get_node_or_null("HelpPanel") as Control
 	_help_close_button = get_node_or_null("HelpPanel/HelpCloseButton") as Button
 	_goal_button = get_node_or_null("GoalButton") as Button
@@ -241,7 +223,6 @@ func _start_level(level) -> String:
 		_hint_label.text = display_hint(String(level.hint))
 	if _goal_label != null:
 		_goal_label.text = _format_truth_table(level)
-	_populate_level_goal_icons(level)
 	_set_success_icon_visible(false)
 	_set_help_visible(false)
 
@@ -381,7 +362,6 @@ func _apply_free_play_chrome() -> void:
 		_hint_label.text = "自由创造：随便搭，不会失败；连错了改掉就好。"
 	if _goal_label != null:
 		_goal_label.text = "可选目标\n两个开关都开灯才亮\n（不计失败）"
-	_populate_free_goal_icons()
 	_set_success_icon_visible(false)
 	_set_help_visible(false)
 	if _check_button != null:
@@ -423,7 +403,6 @@ func load_free_play(progress_ref: Variant = null) -> String:
 		_hint_label.text = "自由创造：随便搭，不会失败；连错了改掉就好。"
 	if _goal_label != null:
 		_goal_label.text = "可选目标\n两个开关都开灯才亮\n（不计失败）"
-	_populate_free_goal_icons()
 	_set_success_icon_visible(false)
 	_set_help_visible(false)
 	if _check_button != null:
@@ -728,8 +707,6 @@ func _layout_workbench_blockers() -> void:
 		_bottom_bar_blocker.offset_bottom = 0.0
 	if _success_icon != null:
 		_success_icon.position = Vector2(132.0, workbench.y - 54.0)
-	if _goal_row_width > 0.0:
-		_center_goal_icons()
 
 
 ## 全屏画布初始视图：整体偏移配置内容，避开左上工具栏/顶栏；不缩小画布。
@@ -849,8 +826,6 @@ func _set_help_visible(shown: bool) -> void:
 		_hint_label.visible = shown
 	if _goal_label != null:
 		_goal_label.visible = shown
-	if _help_goal_icons != null:
-		_help_goal_icons.visible = shown
 	if _help_close_button != null:
 		_help_close_button.visible = shown
 	_refresh_canvas_touch_blocks()
@@ -863,175 +838,21 @@ func _set_success_icon_visible(shown: bool) -> void:
 		var lamp: Node2D = ComponentViewScript.new()
 		lamp.setup("output_lamp")
 		lamp.set_level(true)
-		lamp.scale = GOAL_ICON_SCALE
+		lamp.scale = SUCCESS_ICON_SCALE
 		_success_icon.add_child(lamp)
 	_success_icon.visible = shown
 
 
 # ---------------------------------------------------------------------------
-# 目标图标（T-031 补充：多用图案，少用纯文字）
+# 目标提示（AC-006-10 / D-035：不显示目标图形行）
 # ---------------------------------------------------------------------------
 
+## 目标短语仅用于标题与「?」按钮悬停提示；默认不生成任何目标图形/图标行。
 func _apply_goal_text(phrase: String) -> void:
-	if _goal_phrase_label != null:
-		# 默认态不显示短语；文字只放在悬停提示与「?」面板里。
-		_goal_phrase_label.text = phrase
-		_goal_phrase_label.visible = false
 	if _title_label != null:
 		_title_label.tooltip_text = phrase
-	if _goal_tooltip != null:
-		_goal_tooltip.tooltip_text = "目标：%s" % phrase
 	if _goal_button != null:
 		_goal_button.tooltip_text = "目标与提示：%s" % phrase
-
-
-## 关卡图标：输入开关 → 允许的门 → 输出灯；默认区与帮助面板共用同一组类型。
-func _populate_level_goal_icons(level) -> void:
-	var inputs: Array[String] = []
-	var outputs: Array[String] = []
-	for raw_component in level.fixed_components:
-		var component: Dictionary = raw_component
-		var type_name: String = String(component["type"])
-		if type_name == "input_switch":
-			inputs.append(type_name)
-		elif type_name == "output_lamp":
-			outputs.append(type_name)
-	var gates: Array[String] = []
-	for gate_type in level.allowed_components:
-		var gate_name: String = String(gate_type)
-		if not gates.has(gate_name):
-			gates.append(gate_name)
-	_apply_goal_icons(inputs, gates, outputs)
-
-
-## 自由创造的可选目标：两个开关 → 与门 → 灯。
-func _populate_free_goal_icons() -> void:
-	_apply_goal_icons(
-		["input_switch", "input_switch"],
-		["and_gate"],
-		["output_lamp"]
-	)
-
-
-func _apply_goal_icons(inputs: Array, gates: Array, outputs: Array) -> void:
-	if _goal_icons != null:
-		_goal_row_width = _build_icon_row(_goal_icons, inputs, gates, outputs)
-		_center_goal_icons()
-	if _help_goal_icons != null:
-		_build_help_icon_row(_help_goal_icons, inputs, gates, outputs)
-
-
-## 目标图标行居中到顶栏中部（T-037 / AC-006-8），y=8..52，避开预置元件。
-func _center_goal_icons() -> void:
-	if _goal_icons == null:
-		return
-	var width: float = _workbench_size().x
-	var left: float = maxf(0.0, (width - _goal_row_width) * 0.5)
-	_goal_icons.position = Vector2(left, GOAL_ICON_TOP)
-	if _goal_tooltip != null:
-		_goal_tooltip.offset_left = maxf(0.0, left - 4.0)
-		_goal_tooltip.offset_top = GOAL_ICON_TOP
-		_goal_tooltip.offset_right = left + _goal_row_width + 4.0
-		_goal_tooltip.offset_bottom = GOAL_ICON_TOP + GOAL_ICON_ROW_HEIGHT
-
-
-## 在容器内从左到右排布图标与箭头，返回占用宽度。
-func _build_icon_row(container: Node2D, inputs: Array, gates: Array, outputs: Array) -> float:
-	for child in container.get_children():
-		child.free()
-	var x: float = 0.0
-	x = _append_icon_group(container, inputs, x)
-	if not gates.is_empty():
-		x = _append_arrow(container, x)
-		x = _append_icon_group(container, gates, x, "+")
-	if not outputs.is_empty():
-		x = _append_arrow(container, x)
-		x = _append_icon_group(container, outputs, x)
-	return x
-
-
-func _append_icon_group(container: Node2D, types: Array, start_x: float, separator: String = "") -> float:
-	var x: float = start_x
-	for index in range(types.size()):
-		if index > 0:
-			x = _append_separator(container, x, separator)
-		var icon: Node2D = ComponentViewScript.new()
-		icon.setup(String(types[index]))
-		icon.scale = GOAL_ICON_SCALE
-		icon.position = Vector2(x, 0.0)
-		container.add_child(icon)
-		x += GOAL_ICON_SIZE
-	return x
-
-
-func _append_arrow(container: Node2D, start_x: float) -> float:
-	return _append_separator(container, start_x, "→", GOAL_ICON_GAP, GOAL_ARROW_WIDTH)
-
-
-func _append_separator(container: Node2D, start_x: float, text: String, gap: float = GOAL_ICON_GAP, width: float = GOAL_ARROW_WIDTH) -> float:
-	if text == "":
-		return start_x + gap
-	var label: Label = Label.new()
-	label.text = text
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", 20)
-	label.position = Vector2(start_x, 2.0)
-	container.add_child(label)
-	return start_x + width
-
-
-## 帮助面板在窄栏内自动换行的图标行（图标 → Hint → 真值表），返回所需高度。
-func _build_help_icon_row(container: Control, inputs: Array, gates: Array, outputs: Array) -> float:
-	for child in container.get_children():
-		child.free()
-	var tokens: Array = []
-	_append_icon_tokens(tokens, inputs, "")
-	if not gates.is_empty():
-		tokens.append({ "kind": "arrow", "width": 18.0 })
-		_append_icon_tokens(tokens, gates, "+")
-	if not outputs.is_empty():
-		tokens.append({ "kind": "arrow", "width": 18.0 })
-		_append_icon_tokens(tokens, outputs, "")
-
-	var max_width: float = HELP_CONTENT_MAX_WIDTH
-	var x: float = 0.0
-	var y: float = 0.0
-	for raw_token in tokens:
-		var token: Dictionary = raw_token
-		var kind: String = String(token["kind"])
-		var width: float = float(token.get("width", 34.0))
-		if kind != "gap" and x > 0.0 and x + width > max_width:
-			x = 0.0
-			y += 36.0
-		match kind:
-			"icon":
-				var icon: Node2D = ComponentViewScript.new()
-				icon.setup(String(token["value"]))
-				icon.scale = GOAL_ICON_SCALE
-				icon.position = Vector2(x, y)
-				container.add_child(icon)
-			"arrow", "plus":
-				var label: Label = Label.new()
-				label.text = "→" if kind == "arrow" else "+"
-				label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				label.add_theme_font_size_override("font_size", 18)
-				label.position = Vector2(x, y + 4.0)
-				container.add_child(label)
-			_:
-				pass
-		x += width
-	container.custom_minimum_size = Vector2(0.0, y + 34.0)
-	return y + 34.0
-
-
-func _append_icon_tokens(tokens: Array, types: Array, separator: String) -> void:
-	for index in range(types.size()):
-		if index > 0:
-			tokens.append({
-				"kind": "plus" if separator == "+" else "gap",
-				"width": 18.0 if separator == "+" else 2.0,
-			})
-		tokens.append({ "kind": "icon", "value": String(types[index]), "width": 34.0 })
 
 
 # ---------------------------------------------------------------------------

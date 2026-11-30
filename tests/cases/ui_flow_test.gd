@@ -332,8 +332,8 @@ func test_free_play_graduation_feedback_once_and_seed_circuit() -> void:
 	var hint := scene.get_node_or_null("HelpPanel/HelpScroll/HelpContent/Hint") as Label
 	assert_true(hint != null and hint.text.contains("不会失败"), "提示自由模式不计失败")
 	assert_true(hint != null and not hint.visible, "自由模式默认也隐藏长提示")
-	var phrase := scene.get_node_or_null("GoalPhrase") as Label
-	assert_true(phrase != null and not phrase.visible, "自由模式默认不显示目标短语")
+	assert_true(title.tooltip_text.contains("两个都开才亮"), "自由模式目标短语仅作标题悬停提示（AC-006-10）")
+	assert_true(scene.get_node_or_null("GoalIcons") == null, "自由创造也不显示目标图标（AC-006-10）")
 	var goal := scene.get_node_or_null("HelpPanel/HelpScroll/HelpContent/GoalLabel") as Label
 	assert_true(goal != null and goal.text.contains("两个开关"), "可选目标内容完整")
 	assert_true(goal != null and not goal.visible, "自由模式可选目标默认隐藏")
