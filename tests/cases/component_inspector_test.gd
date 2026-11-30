@@ -955,13 +955,13 @@ func test_gear_menu_items_navigation_and_escape_close() -> void:
 
 	assert_eq(gear.text, "⚙", "齿轮图标")
 	assert_true(gear.tooltip_text.contains("菜单"), "齿轮有悬停提示")
-	assert_true(gear.offset_bottom - gear.offset_top >= 44.0, "齿轮触控目标 ≥44px")
+	assert_true(gear.offset_bottom - gear.offset_top >= 52.0, "齿轮触控目标 ≥52px")
 	assert_false(menu.visible, "菜单默认收起")
 	assert_eq(home.text, "返回主页", "菜单项：返回主页")
 	assert_eq(settings.text, "设置", "菜单项：设置")
 	assert_eq(fit_item.text, "适应内容", "菜单项：适应内容")
 	assert_eq(close.text, "关闭", "菜单项：关闭")
-	assert_true(home.custom_minimum_size.y >= 44.0, "菜单项触控目标 ≥44px")
+	assert_true(home.custom_minimum_size.y >= 52.0, "菜单项触控目标 ≥52px")
 
 	gear.pressed.emit()
 	assert_true(scene.is_settings_menu_visible(), "点击齿轮打开菜单")
@@ -1000,7 +1000,8 @@ func test_gear_menu_items_navigation_and_escape_close() -> void:
 	assert_true(goal_rect.end.x <= gear_rect.position.x, "帮助在齿轮左侧")
 	assert_true(gear_rect.end.x <= back_rect.position.x, "齿轮在返回左侧")
 	assert_true(back_rect.end.x <= view_size.x, "返回按钮贴右上角")
-	assert_true(gear_rect.position.y >= 0.0 and gear_rect.end.y <= 56.0, "齿轮固定在顶栏")
+	assert_true(gear_rect.size.x >= 52.0 and gear_rect.size.y >= 52.0, "齿轮 ≥52px 触控（T-047）")
+	assert_true(gear_rect.position.y >= 0.0 and gear_rect.end.y <= 60.0, "齿轮固定在顶栏")
 	scene.free()
 	done()
 

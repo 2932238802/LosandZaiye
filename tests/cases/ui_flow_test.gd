@@ -409,6 +409,26 @@ func test_free_play_requires_five_levels() -> void:
 
 
 # ---------------------------------------------------------------------------
+# T-047 / AC-006-11：移动端真全屏（分数缩放）与桌面整数缩放
+# ---------------------------------------------------------------------------
+
+func test_mobile_uses_fractional_stretch_to_fill_screen() -> void:
+	# 手机 20:9（2664×1200）在 expand 下逻辑视口约 1199×540；整数 2× 会留黑边，
+	# 移动端改用分数缩放铺满整屏；PC 保持整数缩放与最近邻硬像素（AC-007-1）。
+	assert_eq(
+		AppStateScript.content_scale_stretch_for(true),
+		Window.CONTENT_SCALE_STRETCH_FRACTIONAL,
+		"移动端使用分数缩放铺满屏幕"
+	)
+	assert_eq(
+		AppStateScript.content_scale_stretch_for(false),
+		Window.CONTENT_SCALE_STRETCH_INTEGER,
+		"桌面保持整数缩放"
+	)
+	done()
+
+
+# ---------------------------------------------------------------------------
 # 测试辅助
 # ---------------------------------------------------------------------------
 

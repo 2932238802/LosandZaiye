@@ -354,7 +354,7 @@ func test_level_play_scene_loads_level_and_enforces_rules() -> void:
 				assert_eq(canvas_node.offset_top, 0.0, "画布从 y=0 开始")
 			var reset_rect := Rect2(
 				Vector2(scene.get_node("ResetButton").offset_left, scene.get_node("ResetButton").offset_top),
-				Vector2(52, 44)
+				Vector2(52, 52)
 			)
 			assert_false(panel_rect.intersects(reset_rect), "帮助面板不遮挡底部按钮")
 			assert_eq(panel_rect.position, Vector2(64, 64), "帮助面板悬浮在顶栏下方、工具栏右侧")
@@ -376,8 +376,8 @@ func test_level_play_scene_loads_level_and_enforces_rules() -> void:
 			close_button.pressed.emit()
 			assert_false(help_panel.visible, "点击 × 关闭帮助面板")
 
-	# AC-006-8 / T-037：左侧悬浮工具栏 6 个 48×48 方形图标竖排，间距 8，
-	# 内容高 48×6 + 8×5 = 328px，与场景 Palette 高度一致。
+	# AC-006-8 / T-037，T-047 / AC-006-11：左侧悬浮工具栏 6 个 52×52 方形图标竖排，
+	# 间距 8，内容高 52×6 + 8×5 = 352px，与场景 Palette 高度一致；整条加 2px 外框。
 	var palette = scene.get_node_or_null("Palette")
 	assert_true(palette != null, "挂载元件栏")
 	if palette != null:
@@ -386,18 +386,19 @@ func test_level_play_scene_loads_level_and_enforces_rules() -> void:
 		assert_eq(palette.get_entry_types().size(), 6, "六类元件数据完整")
 		var content_height: float = 6.0 * ComponentPaletteScript.ENTRY_MIN_SIZE.y \
 			+ 5.0 * float(ComponentPaletteScript.ENTRY_SEPARATION)
-		assert_eq(ComponentPaletteScript.ENTRY_MIN_SIZE, Vector2(48, 48), "图标为 48×48 方形（≥44px 触控）")
+		assert_eq(ComponentPaletteScript.ENTRY_MIN_SIZE, Vector2(52, 52), "图标放大到 52×52（≥52px 触控）")
 		assert_eq(ComponentPaletteScript.ENTRY_SEPARATION, 8, "图标间距 8px")
-		assert_eq(content_height, 328.0, "6 项 48px + 5 个 8px 间距 = 328px")
-		assert_true(palette.get_combined_minimum_size().y <= 328.0, "工具栏内容高不超过 328px")
+		assert_eq(content_height, 352.0, "6 项 52px + 5 个 8px 间距 = 352px")
+		assert_true(palette.get_combined_minimum_size().y <= 352.0, "工具栏内容高不超过 352px")
 		assert_eq(
 			Rect2(
 				Vector2(palette.offset_left, palette.offset_top),
 				Vector2(palette.offset_right - palette.offset_left, palette.offset_bottom - palette.offset_top)
 			),
-			Rect2(Vector2(8, 88), Vector2(48, 328)),
+			Rect2(Vector2(8, 88), Vector2(52, 352)),
 			"工具栏悬浮在左侧 x=8、y=88"
 		)
+		assert_true(ComponentPaletteScript.FRAME_OUTLINE == 2.0, "工具栏外框 2px")
 
 	var canvas = scene.get_node_or_null("Canvas")
 	assert_true(canvas != null, "挂载画布")
@@ -787,7 +788,7 @@ func test_free_play_seed_graph_is_half_built_and_clearable() -> void:
 
 
 ## T-037 / AC-006-8：960×540 全屏工作台布局。
-## 画布铺满安全区；左方 48×48 图标、右详情、右上系统按钮、底部操作均为浮层；
+## 画布铺满安全区；左方 52×52 图标、右详情、右上系统按钮、底部操作均为浮层；
 ## 预置元件经初始 pan 偏移后不被顶栏/工具栏遮挡；默认不显示目标图形行（AC-006-10）。
 func test_fullscreen_workbench_layout_does_not_cover_presets() -> void:
 	var packed: PackedScene = load(LEVEL_PLAY_SCENE) as PackedScene
@@ -813,15 +814,15 @@ func test_fullscreen_workbench_layout_does_not_cover_presets() -> void:
 	assert_eq(Vector2(canvas.offset_left, canvas.offset_top), Vector2.ZERO, "画布从安全区左上角开始")
 	assert_eq(Vector2(canvas.offset_right, canvas.offset_bottom), Vector2.ZERO, "画布右/下 offset 归零")
 
-	# 左侧悬浮工具栏：6 个 48×48 图标，x=8、y=88、间距 8。
+	# 左侧悬浮工具栏：6 个 52×52 图标，x=8、y=88、间距 8（T-047 放大）。
 	var palette = scene.get_node_or_null("Palette")
 	assert_true(palette != null, "挂载左侧工具栏")
 	if palette != null:
 		assert_eq(Vector2(palette.offset_left, palette.offset_top), Vector2(8, 88), "工具栏悬浮在 x=8、y=88")
-		assert_eq(palette.offset_right - palette.offset_left, 48.0, "工具栏宽 48px")
-		assert_eq(palette.offset_bottom - palette.offset_top, 328.0, "6 个 48px 图标 + 5×8px 间距")
+		assert_eq(palette.offset_right - palette.offset_left, 52.0, "工具栏宽 52px")
+		assert_eq(palette.offset_bottom - palette.offset_top, 352.0, "6 个 52px 图标 + 5×8px 间距")
 
-	# 系统按钮固定右上角，触控目标 ≥44px。
+	# 系统按钮固定右上角，T-047 放大到 52×52（≥52px 触控）。
 	var back := scene.get_node_or_null("BackButton") as Button
 	var goal := scene.get_node_or_null("GoalButton") as Button
 	var gear := scene.get_node_or_null("GearButton") as Button
@@ -829,12 +830,12 @@ func test_fullscreen_workbench_layout_does_not_cover_presets() -> void:
 	if back != null and goal != null and gear != null:
 		for button in [back, goal, gear]:
 			var rect := _effective_rect(button, Vector2(960, 540))
-			assert_true(rect.size.y >= 44.0, "系统按钮触控目标 ≥44px")
-			assert_true(rect.position.y >= 0.0 and rect.end.y <= 56.0, "系统按钮固定在顶栏")
+			assert_true(rect.size.x >= 52.0 and rect.size.y >= 52.0, "系统按钮触控目标 ≥52px")
+			assert_true(rect.position.y >= 0.0 and rect.end.y <= 60.0, "系统按钮固定在顶栏")
 		var back_rect := _effective_rect(back, Vector2(960, 540))
 		var gear_rect := _effective_rect(gear, Vector2(960, 540))
 		var goal_rect := _effective_rect(goal, Vector2(960, 540))
-		assert_eq(back_rect.end, Vector2(948, 52), "返回按钮贴右上角")
+		assert_eq(back_rect.end, Vector2(948, 60), "返回按钮贴右上角")
 		assert_true(gear_rect.end.x <= back_rect.position.x, "齿轮在返回左侧")
 		assert_true(goal_rect.end.x <= gear_rect.position.x, "帮助在齿轮左侧")
 
@@ -868,16 +869,18 @@ func test_fullscreen_workbench_layout_does_not_cover_presets() -> void:
 		var reset_rect := _effective_rect(reset, workbench)
 		var next_rect := _effective_rect(next, workbench)
 		var status_rect := _effective_rect(status, workbench)
+		assert_true(reset_rect.size.x >= 52.0 and reset_rect.size.y >= 52.0, "重置按钮 ≥52px 触控")
+		assert_true(next_rect.size.x >= 52.0 and next_rect.size.y >= 52.0, "下一关按钮 ≥52px 触控")
 		assert_eq(reset_rect.end.y, 528.0, "重置悬浮在底部（贴底 12px）")
 		assert_eq(next_rect.end.y, 528.0, "下一关悬浮在底部")
 		assert_true(status_rect.end.x <= 748.0, "状态栏不压右侧详情栏")
 		assert_true(reset_rect.end.x <= next_rect.position.x, "重置与下一关不重叠")
-	# 帮助关闭按钮 ≥44×44（T-037 返工 P2）。
+	# 菜单/帮助浮层按钮同步放大到 52px（T-047 返工）。
 	var help_close := scene.get_node_or_null("HelpPanel/HelpCloseButton") as Button
 	assert_true(help_close != null, "帮助面板有关闭按钮")
 	if help_close != null:
 		var close_rect := _effective_rect(help_close, Vector2(320, 380))
-		assert_true(close_rect.size.x >= 44.0 and close_rect.size.y >= 44.0, "帮助关闭按钮 ≥44×44")
+		assert_true(close_rect.size.x >= 52.0 and close_rect.size.y >= 52.0, "帮助关闭按钮 ≥52×52")
 	assert_true(scene.get_node_or_null("FitButton") == null, "画布右上角 Fit 箭头已移除")
 	scene.free()
 	done()
@@ -926,7 +929,7 @@ func test_workbench_overlays_block_touch_and_menu_fit_works() -> void:
 	assert_true(fit_button != null, "菜单包含适应内容项")
 	if fit_button != null:
 		assert_eq(fit_button.text, "适应内容", "适应内容菜单项文案")
-		assert_true(fit_button.custom_minimum_size.y >= 44.0, "适应内容项触控目标 ≥44px")
+		assert_true(fit_button.custom_minimum_size.y >= 52.0, "适应内容项触控目标 ≥52px")
 		canvas.set_pan(Vector2(9000, 9000))
 		fit_button.pressed.emit()
 		assert_true(canvas.get_pan() != Vector2(9000, 9000), "菜单项触发适应内容")
@@ -960,6 +963,114 @@ func _key_event(keycode: int) -> InputEventKey:
 	return event
 
 
+## T-047 / AC-006-11：关卡页画布保持全屏铺到物理边缘，只有悬浮 UI 避让刘海/圆角；
+## 右侧/底部 insets 同样只作用于 UI 与触摸拦截层，画布不整体内缩。
+func test_level_play_full_bleed_canvas_and_safe_ui_insets() -> void:
+	var packed: PackedScene = load(LEVEL_PLAY_SCENE) as PackedScene
+	assert_true(packed != null, "玩法场景可加载")
+	if packed == null:
+		done()
+		return
+	var scene: Node = packed.instantiate()
+	scene.ensure_ready()
+	assert_eq(scene.load_level_data(_load_json(AND_LEVEL_PATH)), "", "加载 L02")
+	var canvas = scene.get_node("Canvas")
+	var palette = scene.get_node("Palette")
+	var title := scene.get_node("Title") as Label
+	var back := scene.get_node("BackButton") as Button
+	var reset := scene.get_node("ResetButton") as Button
+	var top_blocker := scene.get_node("TopBarBlocker") as Control
+	var bottom_blocker := scene.get_node("BottomBarBlocker") as Control
+
+	# 左侧刘海：画布仍从物理 x=0 开始，工具栏/标题贴进安全区。
+	scene.apply_safe_insets({"left": 54.0, "top": 0.0, "right": 0.0, "bottom": 0.0})
+	assert_eq(Vector2(canvas.offset_left, canvas.offset_top), Vector2.ZERO, "画布不因刘海整体内缩（全屏）")
+	assert_eq(canvas.anchor_right, 1.0, "画布仍铺满右边缘")
+	assert_eq(palette.offset_left, 62.0, "工具栏左移避让刘海（8+54）")
+	assert_eq(title.offset_left, 62.0, "标题避让刘海")
+	assert_eq(back.offset_left, -64.0, "右侧无刘海时返回按钮不移动")
+	assert_eq(top_blocker.offset_left, 54.0, "顶栏触摸层避让刘海左侧")
+	assert_eq(top_blocker.offset_right, 0.0, "顶栏触摸层仍贴右")
+
+	# 四边 insets：只增量偏移 UI/拦截层，不改变画布全屏。
+	scene.apply_safe_insets({"left": 54.0, "top": 20.0, "right": 10.0, "bottom": 30.0})
+	assert_eq(Vector2(canvas.offset_left, canvas.offset_right), Vector2.ZERO, "画布四边 offset 仍为 0")
+	assert_eq(palette.offset_top, 108.0, "工具栏避让上刘海（88+20）")
+	assert_eq(back.offset_left, -74.0, "返回避让右刘海（-64-10）")
+	assert_eq(back.offset_top, 28.0, "返回避让上刘海（8+20）")
+	assert_eq(reset.offset_top, -94.0, "重置避让下安全区（-64-30）")
+	assert_eq(top_blocker.offset_bottom, 80.0, "顶栏触摸层高度随上 insets 增加")
+	assert_eq(bottom_blocker.offset_top, -94.0, "底栏触摸层避让下安全区")
+	assert_eq(bottom_blocker.offset_bottom, -30.0, "底栏触摸层贴安全区底")
+	scene.free()
+	done()
+
+
+## T-047 返工 P1：工具栏外框必须用确定性布局覆盖全部可见图标，与触摸屏蔽同源；
+## 过滤关只框当前可见项，无可见项不画框。
+func test_palette_frame_rect_covers_visible_items() -> void:
+	var packed: PackedScene = load(LEVEL_PLAY_SCENE) as PackedScene
+	assert_true(packed != null, "玩法场景可加载")
+	if packed == null:
+		done()
+		return
+	var scene: Node = packed.instantiate()
+	scene.ensure_ready()
+	var palette = scene.get_node("Palette")
+	assert_true(palette != null, "挂载工具栏")
+	if palette == null:
+		scene.free()
+		done()
+		return
+	palette.ensure_entries()
+
+	# L02 只允许与门：外框 52×52 + 4px 内边距。
+	assert_eq(scene.load_level_data(_load_json(AND_LEVEL_PATH)), "", "加载 L02")
+	assert_eq(
+		palette.get_frame_rect_local(),
+		Rect2(Vector2(-4, -4), Vector2(60, 60)),
+		"L02 仅 1 个可见图标时外框为 60×60"
+	)
+	_assert_frame_encloses_visible_items(palette, "L02")
+
+	# 自由创造：6 个图标，外框高 6×52+5×8+8=360。
+	palette.show_all_types()
+	assert_eq(
+		palette.get_frame_rect_local(),
+		Rect2(Vector2(-4, -4), Vector2(60, 360)),
+		"自由创造 6 个可见图标时外框为 60×360"
+	)
+	_assert_frame_encloses_visible_items(palette, "自由创造")
+
+	# L01 空栏：只有短提示，外框 52×56 + 4px 内边距。
+	assert_eq(scene.load_level_data(_load_json(WIRE_LEVEL_PATH)), "", "加载 L01")
+	assert_eq(
+		palette.get_frame_rect_local(),
+		Rect2(Vector2(-4, -4), Vector2(60, 64)),
+		"L01 仅提示时外框为 60×64"
+	)
+	_assert_frame_encloses_visible_items(palette, "L01")
+
+	# 无可见图标且无提示：不画框。
+	var empty_palette = ComponentPaletteScript.new()
+	empty_palette.ensure_entries()
+	for component_type in empty_palette.get_entry_types():
+		empty_palette.get_entry(component_type).set_enabled(false)
+	assert_eq(empty_palette.get_frame_rect_local(), Rect2(), "无可见项时不画外框")
+	empty_palette.free()
+	scene.free()
+	done()
+
+
+func _assert_frame_encloses_visible_items(palette, label: String) -> void:
+	var frame: Rect2 = palette.get_frame_rect_local()
+	var rects: Array = palette.get_touch_block_rects_local()
+	assert_true(not rects.is_empty(), "%s 有可见项" % label)
+	for raw_rect in rects:
+		var rect: Rect2 = raw_rect
+		assert_true(frame.encloses(rect), "%s 外框覆盖可见项 %s" % [label, rect])
+
+
 ## T-037 返工 P2：锚点布局在 960×540 与 1200×540（expand/20:9 逻辑宽）都保持
 ## 系统按钮贴右、详情贴右、底部贴底、互不重叠；底部触摸拦截层同步。
 ## 说明：headless 测试在 SceneTree._init 中同步执行，拿不到可布局的主循环；
@@ -975,6 +1086,7 @@ func test_workbench_anchors_hold_at_960_and_1200() -> void:
 	scene.ensure_ready()
 	assert_eq(scene.load_level_data(_load_json(AND_LEVEL_PATH)), "", "加载 L02")
 	_assert_workbench_geometry(scene, Vector2(960, 540))
+	_assert_workbench_geometry(scene, Vector2(1199, 540))
 	_assert_workbench_geometry(scene, Vector2(1200, 540))
 	scene.free()
 	done()
@@ -1000,9 +1112,10 @@ func _assert_workbench_geometry(scene: Node, view_size: Vector2) -> void:
 	var back_rect: Rect2 = _effective_rect(back, view_size)
 	var goal_rect: Rect2 = _effective_rect(goal, view_size)
 	var gear_rect: Rect2 = _effective_rect(gear, view_size)
-	assert_eq(back_rect.end, Vector2(view_size.x - 12.0, 52.0), "返回贴右 (%s)" % view_size)
-	assert_eq(gear_rect.end.x, view_size.x - 64.0, "齿轮贴右")
-	assert_eq(goal_rect.end.x, view_size.x - 116.0, "帮助贴右")
+	assert_eq(back_rect.end, Vector2(view_size.x - 12.0, 60.0), "返回贴右 (%s)" % view_size)
+	assert_eq(gear_rect.end.x, view_size.x - 72.0, "齿轮贴右")
+	assert_eq(goal_rect.end.x, view_size.x - 132.0, "帮助贴右")
+	assert_true(back_rect.size.x >= 52.0 and back_rect.size.y >= 52.0, "返回 ≥52px (%s)" % view_size)
 	assert_true(goal_rect.end.x <= gear_rect.position.x, "帮助/齿轮不重叠 (%s)" % view_size)
 	assert_true(gear_rect.end.x <= back_rect.position.x, "齿轮/返回不重叠 (%s)" % view_size)
 
@@ -1015,17 +1128,18 @@ func _assert_workbench_geometry(scene: Node, view_size: Vector2) -> void:
 
 	var reset_rect: Rect2 = _effective_rect(reset, view_size)
 	var status_rect: Rect2 = _effective_rect(status, view_size)
-	assert_eq(reset_rect.position.y, view_size.y - 56.0, "重置贴底 (%s)" % view_size)
+	assert_eq(reset_rect.position.y, view_size.y - 64.0, "重置贴底 (%s)" % view_size)
 	assert_eq(reset_rect.end.y, view_size.y - 12.0, "重置底部留白 12px")
+	assert_true(reset_rect.size.x >= 52.0 and reset_rect.size.y >= 52.0, "重置 ≥52px (%s)" % view_size)
 	assert_eq(status_rect.end.y, view_size.y - 12.0, "状态栏贴底")
 	assert_true(status_rect.end.x <= inspector.position.x, "状态栏不压详情栏 (%s)" % view_size)
 	assert_false(reset_rect.intersects(inspector), "重置不压详情栏 (%s)" % view_size)
 
 	var top_rect: Rect2 = _effective_rect(top_blocker, view_size)
 	var bottom_rect: Rect2 = _effective_rect(bottom_blocker, view_size)
-	assert_eq(top_rect.size, Vector2(view_size.x, 56.0), "顶栏触摸层铺满宽度 (%s)" % view_size)
-	assert_eq(bottom_rect.position, Vector2(0.0, view_size.y - 56.0), "底部触摸层贴底 (%s)" % view_size)
-	assert_eq(bottom_rect.size, Vector2(view_size.x - 212.0, 56.0), "底部触摸层避开详情栏 (%s)" % view_size)
+	assert_eq(top_rect.size, Vector2(view_size.x, 60.0), "顶栏触摸层铺满宽度 (%s)" % view_size)
+	assert_eq(bottom_rect.position, Vector2(0.0, view_size.y - 64.0), "底部触摸层贴底 (%s)" % view_size)
+	assert_eq(bottom_rect.size, Vector2(view_size.x - 212.0, 64.0), "底部触摸层避开详情栏 (%s)" % view_size)
 
 
 ## 按锚点+offset 换算控件在父级尺寸下的矩形（脱离场景树断言用）。

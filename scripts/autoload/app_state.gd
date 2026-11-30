@@ -24,8 +24,30 @@ var pending_free_play: bool = false
 
 
 func _ready() -> void:
+	_apply_platform_stretch()
 	ensure_progress()
 	apply_volume()
+
+
+## T-047 / AC-006-11：移动端把 stretch 的整数缩放改为分数缩放，让 20:9 机型
+## （2664×1200）的 expand 逻辑视口（约 1199×540）按 ≈2.22× 铺满整块屏幕，
+## 而不是整数 2× 居中留下左右约 133px、上下 60px 黑边。
+## PC 保留 project.godot 的 integer（AC-007-1 像素硬边）；纹理仍为最近邻。
+## 只改缩放方式，不改 content_scale_size / aspect 与基础分辨率 960×540。
+func _apply_platform_stretch() -> void:
+	if not is_inside_tree():
+		return
+	var window: Window = get_window()
+	if window == null:
+		return
+	window.content_scale_stretch = content_scale_stretch_for(OS.has_feature("mobile"))
+
+
+## 平台 → 拉伸方式（可测）：移动端分数铺满，桌面整数缩放。
+static func content_scale_stretch_for(is_mobile: bool) -> int:
+	if is_mobile:
+		return Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+	return Window.CONTENT_SCALE_STRETCH_INTEGER
 
 
 ## 首次访问或测试注入前初始化进度。

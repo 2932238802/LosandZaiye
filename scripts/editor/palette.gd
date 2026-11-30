@@ -20,14 +20,18 @@ const ENTRY_ORDER: Array[String] = [
 	"not_gate",
 	"xor_gate",
 ]
-## T-037 / AC-006-8 / D-030：悬浮工具栏只保留 48×48 方形图标（≥44px 触控目标），
-## 名称放 tooltip；6 项 ×48px + 5×8px = 328px，正好落在场景 Palette 的 328px 高区域内。
-const ENTRY_MIN_SIZE: Vector2 = Vector2(48, 48)
+## T-037 / AC-006-8 / D-030：悬浮工具栏只保留方形图标，名称放 tooltip。
+## T-047 / AC-006-11：图标触控尺寸放大到 52×52，并给整条工具栏加 2px 外框悬浮面板；
+## 6 项 ×52px + 5×8px = 352px，落在场景 Palette 的 352px 高区域内。
+const ENTRY_MIN_SIZE: Vector2 = Vector2(52, 52)
 const ENTRY_SEPARATION: int = 8
 ## 图标内缩与顶部/左侧类型色带尺寸（像素规范见 03-design §6.2）。
-const ENTRY_ICON_INSET: float = 8.0
+const ENTRY_ICON_INSET: float = 10.0
 const ENTRY_ICON_SCALE: float = 0.5
 const ENTRY_TYPE_BAND: float = 4.0
+## T-047：整条工具栏外框：面板内边距 4px + 2px 描边（画在条目矩形之外，不参与布局）。
+const FRAME_PADDING: float = 4.0
+const FRAME_OUTLINE: float = 2.0
 ## L01 空栏提示的触摸屏蔽高度（提示为文字，仅按短行高度屏蔽）。
 const HINT_BLOCK_HEIGHT: float = 56.0
 ## T-023 / AC-002-13：关卡白名单为空（如 L01 只需连线）时的短提示。
@@ -42,6 +46,48 @@ var _filter_active: bool = false
 
 func _ready() -> void:
 	ensure_entries()
+	if not resized.is_connected(queue_redraw):
+		resized.connect(queue_redraw)
+
+
+## T-047：整条工具栏的悬浮面板背景 + 2px 外框。矩形由确定性布局计算（不依赖
+## VBox 子项 position 的更新时机），不改变 Palette 的布局矩形与触摸屏蔽区域。
+func _draw() -> void:
+	var frame: Rect2 = get_frame_rect_local()
+	if frame.size.x <= 0.0 or frame.size.y <= 0.0:
+		return
+	draw_rect(frame, PixelStyle.PANEL, true)
+	draw_rect(frame, PixelStyle.OUTLINE, false, FRAME_OUTLINE)
+
+
+## 外框在 Palette 局部坐标中的矩形：可见图标/提示并集 + 4px 内边距。
+## 过滤关只框住当前可见项；无可见项返回空 Rect2（不画框）。
+func get_frame_rect_local() -> Rect2:
+	var rects: Array = get_visible_item_rects_local()
+	if rects.is_empty():
+		return Rect2()
+	var content: Rect2 = rects[0]
+	for index in range(1, rects.size()):
+		content = content.merge(rects[index])
+	return Rect2(
+		content.position - Vector2(FRAME_PADDING, FRAME_PADDING),
+		content.size + Vector2(FRAME_PADDING * 2.0, FRAME_PADDING * 2.0)
+	)
+
+
+## 可见图标/提示的局部矩形：与触摸屏蔽同一套 y 累积布局，保证外框与命中区一致。
+func get_visible_item_rects_local() -> Array:
+	ensure_entries()
+	var rects: Array = []
+	var y: float = 0.0
+	for entry in _entries:
+		if not entry.visible:
+			continue
+		rects.append(Rect2(Vector2(0.0, y), ENTRY_MIN_SIZE))
+		y += ENTRY_MIN_SIZE.y + float(ENTRY_SEPARATION)
+	if is_hint_visible():
+		rects.append(Rect2(Vector2(0.0, y), Vector2(ENTRY_MIN_SIZE.x, HINT_BLOCK_HEIGHT)))
+	return rects
 
 
 ## 幂等：测试可脱离场景树直接调用。
@@ -53,7 +99,7 @@ func ensure_entries() -> void:
 	for component_type in ENTRY_ORDER:
 		var entry := PaletteEntry.new(component_type, self)
 		entry.custom_minimum_size = ENTRY_MIN_SIZE
-		# T-037：固定 48×48 方形图标，不再随容器拉宽成文字条。
+		# T-037：固定 52×52 方形图标，不再随容器拉宽成文字条（T-047 放大）。
 		entry.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		entry.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		add_child(entry)
@@ -104,6 +150,7 @@ func set_allowed_types(allowed_types: Array) -> void:
 	for entry in _entries:
 		entry.set_enabled(allowed.has(entry.component_type))
 	_hint_label.visible = allowed.is_empty()
+	queue_redraw()
 
 
 ## 撤销过滤（自由创造/编辑器）：六项全部可见可拖，隐藏提示。
@@ -113,6 +160,7 @@ func show_all_types() -> void:
 	for entry in _entries:
 		entry.set_enabled(true)
 	_hint_label.visible = false
+	queue_redraw()
 
 
 func get_visible_entry_types() -> Array[String]:
@@ -139,19 +187,9 @@ func get_hint_text() -> String:
 
 
 ## T-037 返工 P2：工具栏空白区不参与触摸屏蔽；只返回可见图标与可见提示的局部矩形。
-## 使用固定 48×48/8px 布局计算，脱离场景树（测试）与入树结果一致。
+## T-047：与 `get_frame_rect_local()` 共用同一套确定性布局，脱离场景树（测试）与入树结果一致。
 func get_touch_block_rects_local() -> Array:
-	ensure_entries()
-	var rects: Array = []
-	var y: float = 0.0
-	for entry in _entries:
-		if not entry.visible:
-			continue
-		rects.append(Rect2(Vector2(0.0, y), ENTRY_MIN_SIZE))
-		y += ENTRY_MIN_SIZE.y + float(ENTRY_SEPARATION)
-	if is_hint_visible():
-		rects.append(Rect2(Vector2(0.0, y), Vector2(ENTRY_MIN_SIZE.x, HINT_BLOCK_HEIGHT)))
-	return rects
+	return get_visible_item_rects_local()
 
 
 ## 校验类型后广播拖拽开始；未知或当前关卡不允许的类型不广播并返回 false。
@@ -192,6 +230,8 @@ class PaletteEntry extends Control:
 		visible = enabled
 		mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
 		mouse_default_cursor_shape = Control.CURSOR_DRAG if enabled else Control.CURSOR_ARROW
+		if _palette != null:
+			_palette.queue_redraw()
 		queue_redraw()
 
 	func is_enabled() -> bool:

@@ -442,6 +442,32 @@ func test_safe_area_rejects_invalid_and_oversized_insets() -> void:
 	done()
 
 
+## T-047 / AC-006-11：DisplayServer 安全区是屏幕物理像素，必须按物理→逻辑视口比例换算。
+## 20:9 真机 2664×1200、expand 逻辑视口约 1199×540；左侧刘海 121px ≈ 逻辑 54.4px，
+## 若不换算会按 121 逻辑像素整体内缩（约放大 2.22 倍），黑边/灰边明显。
+func test_safe_area_scales_physical_insets_to_viewport() -> void:
+	var scaled: Dictionary = SafeAreaScript.scale_insets_to_viewport(
+		{"left": 121, "top": 0, "right": 0, "bottom": 0},
+		Vector2(2664, 1200),
+		Vector2(1199, 540)
+	)
+	assert_true(absf(float(scaled["left"]) - 121.0 * 1199.0 / 2664.0) < 0.01, "左侧刘海按宽度比例换算到逻辑坐标")
+	assert_eq(float(scaled["top"]), 0.0, "无上刘海不产生内缩")
+	assert_eq(float(scaled["right"]), 0.0, "无右刘海不产生内缩")
+	assert_eq(float(scaled["bottom"]), 0.0, "无下刘海不产生内缩")
+	# 视口尺寸未知时不返回物理像素，避免假内缩；桌面/headless 一律 0。
+	var fallback: Dictionary = SafeAreaScript.scale_insets_to_viewport(
+		{"left": 121}, Vector2(2664, 1200), Vector2.ZERO
+	)
+	assert_eq(fallback, SafeAreaScript.DEFAULT_INSETS, "视口未知时不做物理像素内缩")
+	assert_eq(
+		SafeAreaScript.display_insets_for_viewport(Vector2(960, 540)),
+		SafeAreaScript.DEFAULT_INSETS,
+		"桌面平台无需移动安全区"
+	)
+	done()
+
+
 # ---------------------------------------------------------------------------
 # T-022：安全区挂载、画布外抬起、切后台复位、启动恢复自动存档
 # ---------------------------------------------------------------------------
@@ -487,6 +513,8 @@ func test_ui_and_play_scenes_mount_safe_area() -> void:
 		assert_true(safe != null, "%s 挂载 SafeArea" % path)
 		if safe != null:
 			assert_eq(safe.get_script(), SafeAreaScript, "%s SafeArea 使用 safe_area.gd" % path)
+			var expect_constrain: bool = path != "res://scenes/levels/level_play.tscn"
+			assert_eq(bool(safe.constrain_parent), expect_constrain, "%s 安全区模式正确（关卡页画布全屏）" % path)
 		assert_true(scene.get_node_or_null("Background") is Control, "%s 保留全屏 Background 供反扩" % path)
 		scene.free()
 	done()

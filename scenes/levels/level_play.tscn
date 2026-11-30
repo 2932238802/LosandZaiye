@@ -35,6 +35,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("5_safe")
+constrain_parent = false
 
 [node name="Canvas" parent="." instance=ExtResource("4_canvas")]
 layout_mode = 1
@@ -53,7 +54,7 @@ anchor_bottom = 0.0
 offset_left = 0.0
 offset_top = 0.0
 offset_right = 0.0
-offset_bottom = 56.0
+offset_bottom = 60.0
 mouse_filter = 0
 
 [node name="BottomBarBlocker" type="Control" parent="."]
@@ -63,7 +64,7 @@ anchor_top = 1.0
 anchor_right = 0.0
 anchor_bottom = 1.0
 offset_left = 0.0
-offset_top = -56.0
+offset_top = -64.0
 offset_right = 748.0
 offset_bottom = 0.0
 mouse_filter = 0
@@ -83,8 +84,8 @@ vertical_alignment = 1
 layout_mode = 0
 offset_left = 8.0
 offset_top = 88.0
-offset_right = 56.0
-offset_bottom = 416.0
+offset_right = 60.0
+offset_bottom = 440.0
 
 [node name="BackButton" type="Button" parent="."]
 layout_mode = 1
@@ -92,10 +93,10 @@ anchor_left = 1.0
 anchor_top = 0.0
 anchor_right = 1.0
 anchor_bottom = 0.0
-offset_left = -56.0
+offset_left = -64.0
 offset_top = 8.0
 offset_right = -12.0
-offset_bottom = 52.0
+offset_bottom = 60.0
 tooltip_text = "返回关卡选择"
 theme_type_variation = &"SecondaryButton"
 text = "←"
@@ -106,10 +107,10 @@ anchor_left = 1.0
 anchor_top = 0.0
 anchor_right = 1.0
 anchor_bottom = 0.0
-offset_left = -160.0
+offset_left = -184.0
 offset_top = 8.0
-offset_right = -116.0
-offset_bottom = 52.0
+offset_right = -132.0
+offset_bottom = 60.0
 tooltip_text = "目标与提示"
 theme_type_variation = &"SecondaryButton"
 text = "?"
@@ -120,10 +121,10 @@ anchor_left = 1.0
 anchor_top = 0.0
 anchor_right = 1.0
 anchor_bottom = 0.0
-offset_left = -108.0
+offset_left = -124.0
 offset_top = 8.0
-offset_right = -64.0
-offset_bottom = 52.0
+offset_right = -72.0
+offset_bottom = 60.0
 tooltip_text = "菜单（Esc 关闭）"
 theme_type_variation = &"SecondaryButton"
 text = "⚙"
@@ -173,10 +174,10 @@ autowrap_mode = 3
 [node name="HelpCloseButton" type="Button" parent="HelpPanel"]
 visible = false
 layout_mode = 1
-offset_left = 272.0
+offset_left = 264.0
 offset_top = 4.0
 offset_right = 316.0
-offset_bottom = 48.0
+offset_bottom = 56.0
 tooltip_text = "关闭帮助"
 theme_type_variation = &"SecondaryButton"
 text = "×"
@@ -188,7 +189,7 @@ anchor_top = 1.0
 anchor_right = 0.0
 anchor_bottom = 1.0
 offset_left = 8.0
-offset_top = -56.0
+offset_top = -64.0
 offset_right = 60.0
 offset_bottom = -12.0
 tooltip_text = "重置关卡"
@@ -203,7 +204,7 @@ anchor_top = 1.0
 anchor_right = 0.0
 anchor_bottom = 1.0
 offset_left = 68.0
-offset_top = -56.0
+offset_top = -64.0
 offset_right = 120.0
 offset_bottom = -12.0
 theme_type_variation = &"PrimaryButton"
@@ -217,7 +218,7 @@ anchor_top = 1.0
 anchor_right = 0.0
 anchor_bottom = 1.0
 offset_left = 68.0
-offset_top = -56.0
+offset_top = -64.0
 offset_right = 120.0
 offset_bottom = -12.0
 tooltip_text = "进入下一关"
@@ -235,7 +236,7 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 176.0
-offset_top = -56.0
+offset_top = -64.0
 offset_right = -220.0
 offset_bottom = -12.0
 theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
@@ -252,7 +253,7 @@ anchor_bottom = 0.0
 offset_left = -400.0
 offset_top = 60.0
 offset_right = -220.0
-offset_bottom = 268.0
+offset_bottom = 300.0
 mouse_filter = 0
 
 [node name="MenuMargin" type="MarginContainer" parent="SettingsMenu"]
@@ -273,25 +274,25 @@ theme_override_constants/separation = 6
 
 [node name="MenuHomeButton" type="Button" parent="SettingsMenu/MenuMargin/MenuList"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 52)
 theme_type_variation = &"SecondaryButton"
 text = "返回主页"
 
 [node name="MenuSettingsButton" type="Button" parent="SettingsMenu/MenuMargin/MenuList"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 52)
 theme_type_variation = &"SecondaryButton"
 text = "设置"
 
 [node name="MenuFitButton" type="Button" parent="SettingsMenu/MenuMargin/MenuList"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 52)
 theme_type_variation = &"SecondaryButton"
 text = "适应内容"
 
 [node name="MenuCloseButton" type="Button" parent="SettingsMenu/MenuMargin/MenuList"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 52)
 theme_type_variation = &"SecondaryButton"
 text = "关闭"
 
@@ -336,7 +337,7 @@ text = "音量：80%"
 
 [node name="VolumeSlider" type="HSlider" parent="SettingsOverlay/OverlayMargin/OverlayList"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 52)
 size_flags_horizontal = 3
 min_value = 0.0
 max_value = 1.0
@@ -357,6 +358,6 @@ text = ""
 
 [node name="OverlayCloseButton" type="Button" parent="SettingsOverlay/OverlayMargin/OverlayList"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 52)
 theme_type_variation = &"SecondaryButton"
 text = "关闭"

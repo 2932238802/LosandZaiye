@@ -246,3 +246,16 @@ escalate_when:
 - 有效期：随 CR-001 结束
 - 撤销：否
 - 幂等键：CR-001:T-037/T-044:commit:A1c
+
+## AUTH-20261130-013
+
+- 时间：2026-11-30 20:20:00 +0800
+- CR/T：CR-001 / T-047
+- 动作：commit/push（main）
+- 级别：A1c
+- 策略依据：06-authorization §1.1 A1c（Review 在 G3 后批准）
+- 证据：`review-2026-11-30-T-047.md` G3 通过；全量 2990 断言/0 失败；冒烟 EXIT=0；check-docs g3 0 ERROR；真机 APK 四张 UAT
+- 批准：review-agent；用户 2026-11-30 授权「可以提交了」
+- 范围：T-047 代码/场景/测试/UAT/报告及提交前文档同步；不含 `.vscode/`
+- 有效期：随 CR-001 结束
+- 幂等键：CR-001:T-047:commit:A1c

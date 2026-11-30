@@ -17,6 +17,7 @@ const LevelRunnerScript = preload("res://scripts/levels/level_runner.gd")
 const TruthTableCheckerScript = preload("res://scripts/levels/truth_table_checker.gd")
 const LevelCatalogScript = preload("res://scripts/ui/level_catalog.gd")
 const ComponentViewScript = preload("res://scripts/editor/component_view.gd")
+const SafeAreaScript = preload("res://scripts/ui/safe_area.gd")
 
 ## 自由创造自动存档固定 id（T-022）：种子/清空会换 graph.id，用固定文件名保证可恢复。
 const FREEPLAY_AUTOSAVE_ID: String = "freeplay"
@@ -32,8 +33,9 @@ const SUCCESS_ICON_SCALE: Vector2 = Vector2(0.5, 0.5)
 const STATUS_CLEAR_MS: int = 3000
 ## T-037 / AC-006-8 / D-030：全屏工作台浮层几何。
 ## 顶栏/底部条高度与详情栏预留宽度（详情栏 200 + 右侧 12）；用于触摸屏蔽与初始内容偏移。
-const TOP_BAR_HEIGHT: float = 56.0
-const BOTTOM_BAR_HEIGHT: float = 56.0
+## T-047 / AC-006-11：系统/底部按钮放大到 52px，顶栏 60、底栏 64 同步。
+const TOP_BAR_HEIGHT: float = 60.0
+const BOTTOM_BAR_HEIGHT: float = 64.0
 const INSPECTOR_RESERVE: float = 212.0
 ## 全屏画布下把预置内容整体偏移，避开左上工具栏与顶栏（不缩小画布）。
 const WORKBENCH_CONTENT_OFFSET: Vector2 = Vector2(48, 48)
@@ -82,6 +84,11 @@ var _success_feedback_count: int = 0
 ## T-023：状态栏短提示（放置被拒绝）的自动清除截止时间。
 var _transient_message: String = ""
 var _transient_until_ms: int = 0
+## T-047 / AC-006-11：逻辑安全区 insets（刘海/圆角）。关卡页画布保持全屏，
+## 只把悬浮 UI 按这些 insets 偏移，避免刘海侧出现整条未绘制灰边。
+var _safe_insets: Dictionary = {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
+## 控件在场景中的原始 offsets（left/top/right/bottom），安全区按锚点做增量偏移。
+var _base_offsets: Dictionary = {}
 
 
 func _ready() -> void:
@@ -121,6 +128,7 @@ func ensure_ready() -> void:
 	_settings_volume_label = get_node_or_null("SettingsOverlay/OverlayMargin/OverlayList/VolumeLabel") as Label
 	_settings_status_label = get_node_or_null("SettingsOverlay/OverlayMargin/OverlayList/OverlayStatus") as Label
 	_settings_close_button = get_node_or_null("SettingsOverlay/OverlayMargin/OverlayList/OverlayCloseButton") as Button
+	_capture_base_offsets()
 
 	if _canvas != null and _palette != null:
 		_canvas.bind_palette(_palette)
@@ -167,6 +175,93 @@ func ensure_ready() -> void:
 	# AC-003-7：长提示/真值表默认隐藏，经顶栏「?」按钮按需查阅。
 	_set_help_visible(false)
 	_set_controls_enabled(false)
+
+
+# ---------------------------------------------------------------------------
+# 安全区：画布全屏，只偏移悬浮 UI（T-047 / AC-006-11）
+# ---------------------------------------------------------------------------
+
+## SafeArea 在 `constrain_parent=false` 时回调：保存逻辑 insets 并偏移悬浮 UI。
+func apply_safe_insets(insets: Dictionary) -> void:
+	ensure_ready()
+	_safe_insets = SafeAreaScript.sanitize_insets(insets)
+	_apply_safe_insets_to_controls()
+	_refresh_canvas_touch_blocks()
+
+
+func get_safe_insets() -> Dictionary:
+	return _safe_insets.duplicate()
+
+
+## 记录场景原始 offsets；只记录一次，后续安全区变化都在此基线上增量偏移。
+func _capture_base_offsets() -> void:
+	if not _base_offsets.is_empty():
+		return
+	var controls: Array = [
+		_title_label,
+		_palette,
+		_help_panel,
+		_back_button,
+		_goal_button,
+		_gear_button,
+		_settings_menu,
+		_reset_button,
+		_check_button,
+		_next_button,
+		_status_label,
+	]
+	for control in controls:
+		if control == null:
+			continue
+		_base_offsets[control] = [
+			control.offset_left,
+			control.offset_top,
+			control.offset_right,
+			control.offset_bottom,
+		]
+
+
+## 按锚点把 insets 应用到每个悬浮 UI：左/上内缩、右/下反缩，跨边控件同时处理两侧。
+func _apply_safe_insets_to_controls() -> void:
+	var left: float = float(_safe_insets["left"])
+	var top: float = float(_safe_insets["top"])
+	var right: float = float(_safe_insets["right"])
+	var bottom: float = float(_safe_insets["bottom"])
+	for control in _base_offsets.keys():
+		var base: Array = _base_offsets[control]
+		var target: Control = control as Control
+		if target == null:
+			continue
+		var l: float = float(base[0])
+		var t: float = float(base[1])
+		var r: float = float(base[2])
+		var b: float = float(base[3])
+		if _same_anchor(target.anchor_left, 1.0) and _same_anchor(target.anchor_right, 1.0):
+			l -= right
+			r -= right
+		elif _same_anchor(target.anchor_left, 0.0) and _same_anchor(target.anchor_right, 1.0):
+			l += left
+			r -= right
+		else:
+			l += left
+			r += left
+		if _same_anchor(target.anchor_top, 1.0) and _same_anchor(target.anchor_bottom, 1.0):
+			t -= bottom
+			b -= bottom
+		elif _same_anchor(target.anchor_top, 0.0) and _same_anchor(target.anchor_bottom, 1.0):
+			t += top
+			b -= bottom
+		else:
+			t += top
+			b += top
+		target.offset_left = l
+		target.offset_top = t
+		target.offset_right = r
+		target.offset_bottom = b
+
+
+static func _same_anchor(value: float, expected: float) -> bool:
+	return absf(value - expected) < 0.001
 
 
 # ---------------------------------------------------------------------------
@@ -693,20 +788,25 @@ func _workbench_size() -> Vector2:
 
 
 ## 顶栏铺满宽度；底部条贴底、只铺到详情栏左侧，避免压住详情栏交互（T-037）。
+## T-047：触摸拦截层与成功图标同样避让安全区（画布本身仍全屏）。
 func _layout_workbench_blockers() -> void:
 	var workbench: Vector2 = _workbench_size()
+	var left: float = float(_safe_insets["left"])
+	var top: float = float(_safe_insets["top"])
+	var right: float = float(_safe_insets["right"])
+	var bottom: float = float(_safe_insets["bottom"])
 	if _top_bar_blocker != null:
-		_top_bar_blocker.offset_left = 0.0
-		_top_bar_blocker.offset_top = 0.0
-		_top_bar_blocker.offset_right = 0.0
-		_top_bar_blocker.offset_bottom = TOP_BAR_HEIGHT
+		_top_bar_blocker.offset_left = left
+		_top_bar_blocker.offset_top = top
+		_top_bar_blocker.offset_right = -right
+		_top_bar_blocker.offset_bottom = TOP_BAR_HEIGHT + top
 	if _bottom_bar_blocker != null:
-		_bottom_bar_blocker.offset_left = 0.0
-		_bottom_bar_blocker.offset_top = -BOTTOM_BAR_HEIGHT
-		_bottom_bar_blocker.offset_right = maxf(0.0, workbench.x - INSPECTOR_RESERVE)
-		_bottom_bar_blocker.offset_bottom = 0.0
+		_bottom_bar_blocker.offset_left = left
+		_bottom_bar_blocker.offset_top = -BOTTOM_BAR_HEIGHT - bottom
+		_bottom_bar_blocker.offset_right = maxf(0.0, workbench.x - INSPECTOR_RESERVE - right)
+		_bottom_bar_blocker.offset_bottom = -bottom
 	if _success_icon != null:
-		_success_icon.position = Vector2(132.0, workbench.y - 54.0)
+		_success_icon.position = Vector2(132.0 + left, workbench.y - 54.0 - bottom)
 
 
 ## 全屏画布初始视图：整体偏移配置内容，避开左上工具栏/顶栏；不缩小画布。
