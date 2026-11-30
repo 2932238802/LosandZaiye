@@ -1,7 +1,7 @@
 # LosandZaiye — 项目大脑
 
 > 所有 Agent 开工第 0 步读本文件；只读与任务相关的模块卡，不要通读全仓库。
-> 状态：L2（开发中）｜ 最后验证：2026-11-30（全量 2749 断言 / 0 失败）
+> 状态：L2（开发中）｜ 最后验证：2026-11-30（全量 2913 断言 / 0 失败）
 > 维护：稳定事实由 Doc 更新；增量由 Steward 在 G2.5 合并；代码级细节不写进来。
 
 ## 1. 一分钟地图
@@ -62,7 +62,7 @@
 | 改动 | 命令 | 最后验证 |
 |---|---|---|
 | 默认冒烟 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --quit` | 2026-11-29 通过（EXIT=0） |
-| 单元测试 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 2026-11-30 通过（13 文件 / 2749 断言 / 0 失败） |
+| 单元测试 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --path . --script tests/run_tests.gd` | 2026-11-30 通过（13 文件 / 2913 断言 / 0 失败） |
 | Android 导出 | `"D:/SOFT/Godot/Godot_v4.7.2-stable_win64_console.exe" --headless --export-debug "Android" build/android/game.apk` | 未执行（待 T-011） |
 
 ## 6. 热点与雷区

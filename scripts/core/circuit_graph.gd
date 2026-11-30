@@ -19,6 +19,22 @@ const NAME_MAX_LENGTH: int = 40
 const AUTHOR_MAX_LENGTH: int = 24
 ## 元件备注（T-035 / AC-004-7）：可选、默认空、长度受限、拒绝控制字符。
 const NOTE_MAX_LENGTH: int = 40
+## 元件名称（T-045 / AC-002-22 / AC-004-8）：可选、≤24、拒绝控制字符；允许为空（不显示）。
+const COMPONENT_NAME_MAX_LENGTH: int = 24
+## 新建元件的默认名称前缀（03-design §6.2 类型标签）。
+## 同类型序号 = 现有该类型默认名 `^CODE_\d+$` 的最大序号 + 1；删除后不回收。
+const DEFAULT_NAME_CODES: Dictionary = {
+	"input_switch": "SW",
+	"output_lamp": "LAMP",
+	"and_gate": "AND",
+	"or_gate": "OR",
+	"not_gate": "NOT",
+	"xor_gate": "XOR",
+}
+## 默认名称序号上限（6 位十进制）。超出的 `CODE_n` 视为普通自定义名，不更新缓存；
+## 递增饱和到上限，避免 int 溢出产生负数（T-045 G3 P2-1）。
+const NAME_SEQUENCE_MAX: int = 999999
+const NAME_SEQUENCE_MAX_DIGITS: int = 6
 ## 元件旋转四态（T-035 / AC-002-19 / D-026）：只允许 0/90/180/270。
 const ROTATION_VALUES: Array[int] = [0, 90, 180, 270]
 ## 元件占位（T-020 / 03-design §6.2）：64×64 元件在 32px 网格上占 2×2 格，
@@ -42,6 +58,9 @@ var updated_at: String = ""
 var _components: Dictionary = {}
 ## id -> Wire
 var _wires: Dictionary = {}
+## 默认名称序号缓存：type -> 已用最大序号（T-045）。
+## `from_dict` 一次性扫描初始化；add O(1) 递增；删除不回收；重命名到 `CODE_n` 时抬升。
+var _name_sequences: Dictionary = {}
 
 
 func _init(doc_id: String = "", doc_name: String = "", doc_author: String = "") -> void:
@@ -74,6 +93,78 @@ static func validate_note(value: String) -> String:
 		if code < 32 or code == 127:
 			return "备注含控制字符（第 %d 个字符，U+%04X）" % [index, code]
 	return ""
+
+
+## 元件名称只限长度与控制字符（T-045 / AC-004-8）；允许中文、空格与常见标点，空串合法。
+static func validate_component_name(value: String) -> String:
+	if value.length() > COMPONENT_NAME_MAX_LENGTH:
+		return "元件名称超过最大长度 %d（实际 %d）" % [COMPONENT_NAME_MAX_LENGTH, value.length()]
+	for index in range(value.length()):
+		var code: int = value.unicode_at(index)
+		if code < 32 or code == 127:
+			return "元件名称含控制字符（第 %d 个字符，U+%04X）" % [index, code]
+	return ""
+
+
+## 类型 → 默认名称前缀（SW/LAMP/AND/OR/NOT/XOR）；未知类型返回空串。
+static func default_component_name_code(component_type: String) -> String:
+	return String(DEFAULT_NAME_CODES.get(component_type, ""))
+
+
+## 解析 `CODE_<digits>` 名称对应的类型与序号；不匹配返回空字典。
+static func _name_sequence_entry(candidate: String) -> Dictionary:
+	for component_type in DEFAULT_NAME_CODES:
+		var prefix: String = String(DEFAULT_NAME_CODES[component_type]) + "_"
+		var sequence: int = _default_sequence_number(candidate, prefix)
+		if sequence >= 0:
+			return {"type": component_type, "sequence": sequence}
+	return {}
+
+
+## 把名称对应的类型序号缓存至少抬到该名称的序号（重命名/显式名称时调用）。
+static func _raise_sequence_in(sequences: Dictionary, candidate: String) -> void:
+	var entry: Dictionary = _name_sequence_entry(candidate)
+	if entry.is_empty():
+		return
+	var component_type: String = String(entry["type"])
+	var sequence: int = int(entry["sequence"])
+	if sequence > int(sequences.get(component_type, 0)):
+		sequences[component_type] = sequence
+
+
+## 从缓存取下一个默认名称并 O(1) 递增；删除后不回收序号，+1 饱和到 NAME_SEQUENCE_MAX。
+static func _take_next_name_in(sequences: Dictionary, component_type: String) -> String:
+	var code: String = default_component_name_code(component_type)
+	if code == "":
+		return ""
+	var next_sequence: int = mini(
+		int(sequences.get(component_type, 0)) + 1, NAME_SEQUENCE_MAX
+	)
+	sequences[component_type] = next_sequence
+	return "%s_%d" % [code, next_sequence]
+
+
+## 实例侧：取下一个默认名称并更新本图序号缓存。
+func _next_default_name(component_type: String) -> String:
+	return _take_next_name_in(_name_sequences, component_type)
+
+
+## 实例侧：重命名/显式名称后抬升对应类型序号缓存。
+func _raise_name_sequence(candidate: String) -> void:
+	_raise_sequence_in(_name_sequences, candidate)
+
+
+## `CODE_<digits>` 的序号；不匹配、非数字后缀或超过 6 位十进制返回 -1（视为自定义名）。
+static func _default_sequence_number(candidate: String, prefix: String) -> int:
+	if not candidate.begins_with(prefix):
+		return -1
+	var suffix: String = candidate.substr(prefix.length())
+	if suffix == "" or suffix.length() > NAME_SEQUENCE_MAX_DIGITS:
+		return -1
+	for index in range(suffix.length()):
+		if not "0123456789".contains(suffix[index]):
+			return -1
+	return int(suffix)
 
 
 static func is_valid_rotation(value: int) -> bool:
@@ -125,7 +216,8 @@ func add_component(
 	component_type: String,
 	pos: Variant,
 	rotation: int = 0,
-	state: bool = false
+	state: bool = false,
+	component_name: String = ""
 ) -> String:
 	if component_id == "":
 		return "元件 id 不能为空"
@@ -138,6 +230,16 @@ func add_component(
 	var grid_pos: Variant = _coerce_grid_pos(pos)
 	if grid_pos == null:
 		return "pos 必须是网格整数坐标"
+	# 名称（T-045 / AC-002-22）：显式名称优先（关卡 label 经 level_runner 传入）；
+	# 未提供时按类型从序号缓存 O(1) 取 `CODE_n`；显式 `CODE_n` 会把对应类型缓存抬到 n。
+	var resolved_name: String = component_name
+	if resolved_name == "":
+		resolved_name = _next_default_name(component_type)
+	else:
+		var component_name_error: String = validate_component_name(resolved_name)
+		if component_name_error != "":
+			return component_name_error
+		_raise_name_sequence(resolved_name)
 	_components[component_id] = {
 		"id": component_id,
 		"type": component_type,
@@ -145,6 +247,7 @@ func add_component(
 		"rotation": rotation,
 		"state": state,
 		"note": "",
+		"name": resolved_name,
 	}
 	return ""
 
@@ -197,6 +300,21 @@ func set_component_note(component_id: String, note: String) -> String:
 		return note_error
 	var component: Dictionary = _components[component_id]
 	component["note"] = note
+	return ""
+
+
+## 写入元件名称（T-045 / AC-002-22 / AC-004-8）；空串合法（不显示），重名不自动改。
+## 成功返回 ""，校验失败返回原因且不修改原值。
+func set_component_name(component_id: String, name_value: String) -> String:
+	if not _components.has(component_id):
+		return "元件不存在：%s" % component_id
+	var name_error: String = validate_component_name(name_value)
+	if name_error != "":
+		return name_error
+	var component: Dictionary = _components[component_id]
+	component["name"] = name_value
+	# 重命名为 `CODE_n` 时把该类型缓存至少抬到 n，避免后续默认名与之重复（T-045）。
+	_raise_name_sequence(name_value)
 	return ""
 
 
@@ -480,6 +598,7 @@ func from_dict(data: Variant) -> String:
 	if typeof(document["components"]) != TYPE_ARRAY:
 		return "字段 components 必须是数组"
 	var temp_components: Dictionary = {}
+	var temp_name_sequences: Dictionary = {}
 	var component_index: int = 0
 	for raw_component in document["components"]:
 		var context: String = "元件[%d]" % component_index
@@ -540,6 +659,20 @@ func from_dict(data: Variant) -> String:
 			if note_error != "":
 				return "%s：%s" % [context, note_error]
 
+		# name 可选（T-045 / AC-004-8）：旧档缺失时按类型从本地序号缓存生成默认名；
+		# 显式空串保留为空；显式 `CODE_n` 抬升对应类型缓存。全部校验通过后才写回实例缓存。
+		var component_name: String = ""
+		if component.has("name"):
+			if typeof(component["name"]) != TYPE_STRING:
+				return "%s的 name 必须是字符串" % context
+			component_name = component["name"]
+			var component_name_error: String = validate_component_name(component_name)
+			if component_name_error != "":
+				return "%s：%s" % [context, component_name_error]
+			_raise_sequence_in(temp_name_sequences, component_name)
+		else:
+			component_name = _take_next_name_in(temp_name_sequences, component_type)
+
 		temp_components[component_id] = {
 			"id": component_id,
 			"type": component_type,
@@ -547,6 +680,7 @@ func from_dict(data: Variant) -> String:
 			"rotation": rotation,
 			"state": state,
 			"note": note,
+			"name": component_name,
 		}
 
 	if not document.has("wires"):
@@ -632,6 +766,7 @@ func from_dict(data: Variant) -> String:
 	# 全部校验通过后才替换，避免半成品污染当前图（事务边界，见 02-architecture）。
 	_components = temp_components
 	_wires = temp_wires
+	_name_sequences = temp_name_sequences
 	id = document_id
 	name = document_name
 	author = document_author
@@ -655,6 +790,10 @@ func _component_to_dict(component: Dictionary) -> Dictionary:
 	var definition: Variant = ComponentRegistryScript.get_def(component["type"])
 	if definition != null and definition.stateful:
 		item["state"] = component["state"]
+	var component_name: String = String(component.get("name", ""))
+	# 名称始终写入（含空串）：旧档缺字段由 from_dict 补默认名，显式空名必须保留为空，
+	# 否则「清空名称后存档/作品码再载入」会误生成默认名（T-045 / AC-004-8）。
+	item["name"] = component_name
 	var note: String = String(component.get("note", ""))
 	if note != "":
 		item["note"] = note

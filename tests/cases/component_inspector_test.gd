@@ -12,6 +12,8 @@ const CanvasScene: PackedScene = preload("res://scenes/editor/canvas.tscn")
 const LevelPlayScene: PackedScene = preload("res://scenes/levels/level_play.tscn")
 const SaveManagerScript = preload("res://scripts/persistence/save_manager.gd")
 const CircuitGraphScript = preload("res://scripts/core/circuit_graph.gd")
+const CodecScript = preload("res://scripts/persistence/codec.gd")
+const ComponentInspectorScript = preload("res://scripts/editor/component_inspector.gd")
 
 var _temp_dirs: Array[String] = []
 
@@ -363,6 +365,198 @@ func test_note_load_graph_does_not_write_back_pending_text() -> void:
 	assert_eq(canvas.load_graph(clean.to_dict()), "", "载入干净图")
 	assert_false(canvas.is_inspector_visible(), "载入后详情栏隐藏")
 	assert_eq(canvas.get_graph().get_component(switch_id)["note"], "", "整图载入不写回旧备注")
+	canvas.free()
+	done()
+
+
+## 名称（AC-002-22 / AC-004-8）
+
+func test_inspector_name_edit_saves_one_undo_and_round_trips() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	canvas.select_component(switch_id)
+	var inspector = canvas.get_inspector()
+	var name_edit: LineEdit = inspector.get_name_edit()
+	assert_true(name_edit != null, "详情栏有名称输入框")
+	if name_edit == null:
+		canvas.free()
+		done()
+		return
+	assert_eq(name_edit.max_length, 24, "名称输入框限制 24 字")
+	assert_eq(name_edit.text, "SW_1", "详情栏显示默认名称 SW_1")
+
+	var undo_before: int = canvas.get_undo_count()
+	name_edit.text = "主开关"
+	inspector.commit_name()
+	assert_eq(String(canvas.get_graph().get_component(switch_id)["name"]), "主开关", "失焦/回车写入名称")
+	assert_eq(canvas.get_undo_count(), undo_before + 1, "一次名称保存记一步撤销")
+	assert_eq(inspector.get_name_error_text(), "", "合法名称无错误提示")
+	assert_eq(
+		canvas.get_component_view(switch_id).get_display_name(),
+		"主开关",
+		"改名即时刷新元件上方小字"
+	)
+
+	# 相同名称不产生多余撤销步。
+	inspector.commit_name()
+	assert_eq(canvas.get_undo_count(), undo_before + 1, "相同名称不重复记撤销")
+
+	# 超长/控制字符经画布接口被拒绝，模型保持原值。
+	assert_false(canvas.set_component_name(switch_id, "a".repeat(25)), "超长名称被拒绝")
+	assert_true(canvas.get_last_message().contains("最大长度"), "拒绝原因可见")
+	assert_eq(String(canvas.get_graph().get_component(switch_id)["name"]), "主开关", "拒绝后原名称不变")
+	assert_false(canvas.set_component_name(switch_id, "bad\nname"), "控制字符被拒绝")
+	assert_eq(String(canvas.get_graph().get_component(switch_id)["name"]), "主开关", "控制字符拒绝后原名称不变")
+
+	# 本地存档 round-trip。
+	var dir: String = _make_temp_dir("inspector_name")
+	var manager = SaveManagerScript.new(dir)
+	var save_result: Dictionary = manager.save(canvas.get_graph())
+	assert_true(bool(save_result.get("ok", false)), "含名称的电路可保存")
+	if bool(save_result.get("ok", false)):
+		var loaded: Dictionary = manager.load_doc(String(save_result["save_id"]))
+		assert_true(bool(loaded.get("ok", false)), "含名称的存档可读取")
+		if bool(loaded.get("ok", false)):
+			assert_eq(String(loaded["doc"].get_component(switch_id)["name"]), "主开关", "存档保留名称")
+
+	# 作品码 round-trip。
+	var encoded: Dictionary = CodecScript.encode_doc(canvas.get_graph())
+	assert_true(bool(encoded["ok"]), "含名称可生成作品码")
+	var decoded: Dictionary = CodecScript.decode_doc(encoded["code"])
+	assert_true(bool(decoded["ok"]), "含名称作品码可解码")
+	assert_eq(String(decoded["doc"].get_component(switch_id)["name"]), "主开关", "作品码保留名称")
+
+	# 撤销恢复默认名，视图同步。
+	assert_true(canvas.undo(), "可撤销改名")
+	assert_eq(String(canvas.get_graph().get_component(switch_id)["name"]), "SW_1", "撤销恢复默认名称")
+	assert_eq(
+		canvas.get_component_view(switch_id).get_display_name(),
+		"SW_1",
+		"撤销后元件小字恢复"
+	)
+	canvas.free()
+	_cleanup_temp_dirs()
+	done()
+
+
+func test_name_and_note_are_independent_and_not_written_back_on_load() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	canvas.select_component(switch_id)
+	var inspector = canvas.get_inspector()
+
+	inspector.get_name_edit().text = "自定义名"
+	inspector.commit_name()
+	assert_eq(String(canvas.get_graph().get_component(switch_id)["name"]), "自定义名", "名称提交")
+	assert_eq(String(canvas.get_graph().get_component(switch_id)["note"]), "", "名称不覆盖备注")
+
+	inspector.get_note_edit().text = "备注保留"
+	inspector.commit_note()
+	assert_eq(String(canvas.get_graph().get_component(switch_id)["note"]), "备注保留", "备注提交")
+	assert_eq(String(canvas.get_graph().get_component(switch_id)["name"]), "自定义名", "备注不覆盖名称")
+
+	# 未提交文本在整图载入时不得写回（沿用 T-035 抑制逻辑）。
+	inspector.get_name_edit().text = "未提交名称"
+	inspector.get_note_edit().text = "未提交备注"
+	var clean = CircuitGraphScript.new("canvas", "未命名", "")
+	assert_eq(clean.add_component(switch_id, "input_switch", Vector2i(2, 2)), "", "构造干净图")
+	assert_eq(canvas.load_graph(clean.to_dict()), "", "载入干净图")
+	assert_false(canvas.is_inspector_visible(), "载入后详情栏隐藏")
+	assert_eq(String(canvas.get_graph().get_component(switch_id)["name"]), "SW_1", "整图载入不写回未提交名称")
+	assert_eq(String(canvas.get_graph().get_component(switch_id)["note"]), "", "整图载入不写回未提交备注")
+	canvas.free()
+	done()
+
+
+func test_close_and_escape_commit_name_then_note() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	canvas.select_component(switch_id)
+	var inspector = canvas.get_inspector()
+	inspector.get_name_edit().text = "Esc 名称"
+	inspector.get_note_edit().text = "Esc 备注"
+	canvas.close_inspector_and_commit()
+	assert_eq(String(canvas.get_graph().get_component(switch_id)["name"]), "Esc 名称", "关闭前提交名称")
+	assert_eq(String(canvas.get_graph().get_component(switch_id)["note"]), "Esc 备注", "关闭前提交备注")
+	assert_false(canvas.is_inspector_visible(), "关闭后详情栏隐藏")
+	canvas.free()
+	done()
+
+
+## 软键盘安全（AC-002-23）
+
+func test_keyboard_inset_pure_function_and_visible_rect() -> void:
+	assert_eq(ComponentInspectorScript.keyboard_reserved_height(0, false), 0, "PC 无键盘预留 0")
+	assert_eq(ComponentInspectorScript.keyboard_reserved_height(0, true), 280, "移动端报 0 用 280 兜底")
+	assert_eq(ComponentInspectorScript.keyboard_reserved_height(300, true), 300, "移动端自定义高度直接用")
+	assert_eq(ComponentInspectorScript.keyboard_reserved_height(240, false), 240, "报正值优先于平台判断")
+	assert_eq(ComponentInspectorScript.keyboard_reserved_height(-1, true), 280, "无有效高度按移动端兜底")
+	assert_eq(ComponentInspectorScript.keyboard_reserved_height(380, true), 380, "380 高度原样返回")
+	assert_eq(ComponentInspectorScript.keyboard_reserved_height(428, true), 428, "428 高度原样返回")
+
+	var panel := Rect2(Vector2(0, 60), Vector2(200, 472))
+	assert_eq(ComponentInspectorScript.visible_content_rect(panel, 0).size.y, 472.0, "无键盘时内容全高")
+	assert_eq(ComponentInspectorScript.visible_content_rect(panel, 280).size.y, 192.0, "280 键盘后可见 192")
+	assert_eq(ComponentInspectorScript.visible_content_rect(panel, 300).size.y, 172.0, "300 键盘后可见 172")
+	assert_eq(ComponentInspectorScript.visible_content_rect(panel, 380).size.y, 92.0, "380 键盘后可见 92")
+	assert_eq(ComponentInspectorScript.visible_content_rect(panel, 428).size.y, 44.0, "428 键盘后可见 44")
+	assert_eq(ComponentInspectorScript.visible_content_rect(panel, -5).size.y, 472.0, "负 inset 视为 0")
+	done()
+
+
+func test_keyboard_inset_applied_on_focus_and_released_on_blur() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	canvas.select_component(switch_id)
+	var inspector = canvas.get_inspector()
+	var margin := inspector.get_node_or_null("Margin") as MarginContainer
+	assert_true(margin != null, "详情栏有 Margin 容器")
+	var name_edit: LineEdit = inspector.get_name_edit()
+	var note_edit: LineEdit = inspector.get_note_edit()
+
+	# PC 无键盘：聚焦不改变布局（headless 无软键盘高度）。
+	inspector.set_keyboard_height_override(0)
+	name_edit.focus_entered.emit()
+	assert_eq(inspector.get_applied_keyboard_inset(), 0, "PC 聚焦不预留键盘高度")
+	assert_eq(margin.get_theme_constant("margin_bottom"), 4, "PC 聚焦不改下边距")
+	name_edit.focus_exited.emit()
+
+	# 模拟移动端键盘 300px：收缩内容区、底部上移。
+	inspector.set_keyboard_height_override(300)
+	name_edit.focus_entered.emit()
+	assert_eq(inspector.get_applied_keyboard_inset(), 300, "聚焦名称预留键盘高度")
+	assert_eq(margin.get_theme_constant("margin_bottom"), 304, "下边距 = 基础 4 + 键盘 300")
+	var visible_rect: Rect2 = ComponentInspectorScript.visible_content_rect(
+		canvas.get_inspector_rect(), inspector.get_applied_keyboard_inset()
+	)
+	assert_eq(
+		visible_rect.end.y,
+		canvas.get_inspector_rect().end.y - 300.0,
+		"详情栏可见区域底部上移 300px"
+	)
+	name_edit.focus_exited.emit()
+	assert_eq(inspector.get_applied_keyboard_inset(), 0, "失焦释放键盘预留")
+	assert_eq(margin.get_theme_constant("margin_bottom"), 4, "失焦恢复下边距")
+
+	# 备注输入同样生效。
+	inspector.set_keyboard_height_override(280)
+	note_edit.focus_entered.emit()
+	assert_eq(inspector.get_applied_keyboard_inset(), 280, "聚焦备注同样预留键盘高度")
+	note_edit.focus_exited.emit()
+	assert_eq(inspector.get_applied_keyboard_inset(), 0, "备注失焦恢复")
+
+	# 极端键盘高度夹取：详情栏高 472，至少保留 4+44+2+44=94，预留上限 378。
+	inspector.set_keyboard_height_override(380)
+	name_edit.focus_entered.emit()
+	assert_eq(inspector.get_applied_keyboard_inset(), 378, "380 键盘夹取到 378")
+	assert_eq(margin.get_theme_constant("margin_bottom"), 382, "夹取后下边距 4+378")
+	name_edit.focus_exited.emit()
+	inspector.set_keyboard_height_override(428)
+	note_edit.focus_entered.emit()
+	assert_eq(inspector.get_applied_keyboard_inset(), 378, "428 键盘同样夹取到 378")
+	assert_eq(margin.get_theme_constant("margin_bottom"), 382, "夹取后下边距仍 382")
+	note_edit.focus_exited.emit()
+	inspector.clear_keyboard_height_override()
 	canvas.free()
 	done()
 

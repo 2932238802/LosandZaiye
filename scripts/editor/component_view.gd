@@ -27,6 +27,13 @@ const TYPE_LABELS: Dictionary = {
 const LABEL_FONT_SIZE: int = 16
 const LABEL_BASELINE_Y: int = 34
 const PORT_NUMBER_FONT_SIZE: int = 12
+## 元件名称小字（T-045 / AC-002-22）：元件正上方、居中、不随旋转，空名不绘制。
+const NAME_FONT_SIZE: int = 12
+## 常规基线：元件体顶部上方 10px，避开选中虚线框（grow 4px）。
+const NAME_BASELINE_Y: float = -10.0
+## 元件贴近元件层顶部（position.y 很小时）把名称下移，避免被画布顶部裁剪；
+## 保证字形顶端至少在元件层 y=3 以上。
+const NAME_TOP_SAFE: float = 12.0
 
 var component_type: String = ""
 var _def: Variant = null
@@ -34,6 +41,8 @@ var _port_positions: Dictionary = {}
 var _high: bool = false
 var _selected: bool = false
 var _error: bool = false
+## 元件显示名称（T-045 / AC-002-22）；空串表示不显示。
+var _display_name: String = ""
 ## 视图旋转（T-035 / AC-002-19 / D-026）：0/90/180/270，仅端口位置随动，标签保持正向。
 var _rotation: int = 0
 
@@ -53,9 +62,31 @@ func setup(type: String) -> bool:
 	_selected = false
 	_error = false
 	_rotation = 0
+	_display_name = ""
 	_rebuild_port_positions()
 	queue_redraw()
 	return true
+
+
+## 设置元件名称小字（T-045 / AC-002-22）；空串不显示，节点本身不旋转。
+func set_display_name(value: String) -> void:
+	if _display_name == value:
+		return
+	_display_name = value
+	queue_redraw()
+
+
+func get_display_name() -> String:
+	return _display_name
+
+
+func get_name_font_size() -> int:
+	return NAME_FONT_SIZE
+
+
+## 名称基线 y：常规在元件体顶部上方 10px；元件贴近顶部时下移避免裁剪。
+func get_name_baseline_y() -> float:
+	return maxf(NAME_BASELINE_Y, NAME_TOP_SAFE - position.y)
 
 
 ## 设置视图旋转（T-035 / AC-002-19）：0/90/180/270 循环；只重建端口位置，标签仍正向绘制。
@@ -291,6 +322,7 @@ func _draw() -> void:
 
 	_draw_ports()
 	_draw_port_numbers()
+	_draw_name()
 
 	if _selected:
 		_draw_dashed_rect(body.grow(4.0), PixelStyle.SELECTION, float(PixelStyle.SELECTION_WIDTH))
@@ -363,6 +395,40 @@ func _draw_port_numbers() -> void:
 		else:
 			draw_position = Vector2(round(port_position.x - text_size.x * 0.5), round(body_size.y - inset))
 		draw_string(font, draw_position, number, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PORT_NUMBER_FONT_SIZE, PixelStyle.TEXT_SECONDARY)
+
+
+## 名称绘制基线位置（T-045 / AC-002-22）：水平居中、默认在元件体顶部上方 10px；
+## 贴近元件层顶部时下移。供测试断言位置，绘制与查询共用同一计算。
+func get_name_draw_position() -> Vector2:
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return Vector2.ZERO
+	var text_size: Vector2 = font.get_string_size(
+		_display_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, NAME_FONT_SIZE
+	)
+	return Vector2(
+		round((get_body_size().x - text_size.x) * 0.5),
+		get_name_baseline_y()
+	)
+
+
+## 元件名称小字（T-045 / AC-002-22）：居中绘制在元件体正上方，
+## 只随元件位置移动、不随视图旋转；空名不绘制；顶部元件下移避免画布裁剪。
+func _draw_name() -> void:
+	if _display_name == "":
+		return
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return
+	draw_string(
+		font,
+		get_name_draw_position(),
+		_display_name,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1.0,
+		NAME_FONT_SIZE,
+		PixelStyle.TEXT_SECONDARY
+	)
 
 
 func _draw_dashed_rect(rect: Rect2, color: Color, width: float) -> void:

@@ -497,6 +497,205 @@ func test_component_note_and_rotation_codec_round_trip() -> void:
 	done()
 
 
+## T-045 / AC-002-22：新建元件按类型生成 `CODE_n`，同类型序号 +1、删除不回收；label 优先。
+func test_component_default_names_sequence_and_label_priority() -> void:
+	var graph = CircuitGraphScript.new("c-name", "默认命名", "tester")
+	assert_eq(graph.add_component("sw1", "input_switch", Vector2i(0, 0)), "", "放置开关 1")
+	assert_eq(String(graph.get_component("sw1")["name"]), "SW_1", "首个开关 SW_1")
+	assert_eq(graph.add_component("sw2", "input_switch", Vector2i(2, 0)), "", "放置开关 2")
+	assert_eq(String(graph.get_component("sw2")["name"]), "SW_2", "第二个开关 SW_2")
+	assert_eq(graph.add_component("and1", "and_gate", Vector2i(4, 0)), "", "放置与门 1")
+	assert_eq(String(graph.get_component("and1")["name"]), "AND_1", "与门从 AND_1 起")
+	assert_eq(graph.add_component("and2", "and_gate", Vector2i(6, 0)), "", "放置与门 2")
+	assert_eq(String(graph.get_component("and2")["name"]), "AND_2", "第二个与门 AND_2")
+	assert_eq(graph.add_component("lamp1", "output_lamp", Vector2i(8, 0)), "", "放置灯")
+	assert_eq(String(graph.get_component("lamp1")["name"]), "LAMP_1", "灯 LAMP_1")
+	assert_eq(graph.add_component("or1", "or_gate", Vector2i(10, 0)), "", "放置或门")
+	assert_eq(String(graph.get_component("or1")["name"]), "OR_1", "或门 OR_1")
+	assert_eq(graph.add_component("not1", "not_gate", Vector2i(12, 0)), "", "放置非门")
+	assert_eq(String(graph.get_component("not1")["name"]), "NOT_1", "非门 NOT_1")
+	assert_eq(graph.add_component("xor1", "xor_gate", Vector2i(14, 0)), "", "放置异或门")
+	assert_eq(String(graph.get_component("xor1")["name"]), "XOR_1", "异或门 XOR_1")
+
+	# 删除 SW_1 后不回收序号：新增开关取现存最大序号 +1。
+	assert_eq(graph.remove_component("sw1"), "", "删除 SW_1")
+	assert_eq(graph.add_component("sw3", "input_switch", Vector2i(0, 2)), "", "再放开关")
+	assert_eq(String(graph.get_component("sw3")["name"]), "SW_3", "删除后不回收，得 SW_3")
+
+	# 重名不自动改：允许两个元件同名。
+	assert_eq(graph.set_component_name("sw2", "SW_3"), "", "允许重名")
+	assert_eq(String(graph.get_component("sw2")["name"]), "SW_3", "重名写入成功")
+	assert_eq(graph.add_component("sw4", "input_switch", Vector2i(2, 2)), "", "重名后再放开关")
+	assert_eq(String(graph.get_component("sw4")["name"]), "SW_4", "序号只看最大数字，不因重名冲突")
+
+	# 删除后新增：缓存保留最大序号，不回收（已覆盖 sw1 删除）。
+	# 重命名后新增：把名称改成更大的 CODE_n 时抬升该类型缓存。
+	assert_eq(graph.set_component_name("sw2", "SW_9"), "", "重命名为 SW_9")
+	assert_eq(graph.add_component("sw5", "input_switch", Vector2i(4, 2)), "", "重命名后再放开关")
+	assert_eq(String(graph.get_component("sw5")["name"]), "SW_10", "重命名 SW_9 后新增得 SW_10")
+
+	# 跨类型重命名只抬升名称代码对应的类型：把与门改成 OR_7，不影响后续与门序号。
+	assert_eq(graph.set_component_name("and1", "OR_7"), "", "把与门改名为 OR_7")
+	assert_eq(graph.add_component("and3", "and_gate", Vector2i(6, 2)), "", "跨类型改名后再放与门")
+	assert_eq(String(graph.get_component("and3")["name"]), "AND_3", "与门序号不受 OR_7 影响")
+	assert_eq(graph.add_component("or2", "or_gate", Vector2i(8, 2)), "", "跨类型改名后放或门")
+	assert_eq(String(graph.get_component("or2")["name"]), "OR_8", "OR_7 抬升或门序号到 OR_8")
+
+	# 显式名称（如关卡 label / 导入）也抬升序号缓存。
+	assert_eq(
+		graph.add_component("sw6", "input_switch", Vector2i(10, 2), 0, false, "SW_20"),
+		"",
+		"显式名称 SW_20 可用"
+	)
+	assert_eq(graph.add_component("sw7", "input_switch", Vector2i(12, 2)), "", "显式名称后放开关")
+	assert_eq(String(graph.get_component("sw7")["name"]), "SW_21", "显式 SW_20 后新增得 SW_21")
+
+	# 溢出防护：21 位后缀视为普通自定义名，不进入序号缓存，不会产生负数默认名。
+	var overflow_graph = CircuitGraphScript.new()
+	assert_eq(overflow_graph.add_component("o1", "input_switch", Vector2i(0, 0)), "", "溢出用例添加开关")
+	assert_eq(String(overflow_graph.get_component("o1")["name"]), "SW_1", "溢出用例初始 SW_1")
+	assert_eq(
+		overflow_graph.set_component_name("o1", "SW_" + "9".repeat(21)),
+		"",
+		"21 位后缀可作为自定义名"
+	)
+	assert_eq(overflow_graph.add_component("o2", "input_switch", Vector2i(2, 0)), "", "改名后再加开关")
+	assert_eq(
+		String(overflow_graph.get_component("o2")["name"]),
+		"SW_2",
+		"超长后缀不更新缓存，默认名仍为正数 SW_2"
+	)
+
+	# 上限饱和：SW_999999 后新增仍为 SW_999999，不回绕成 1000000/负数。
+	var cap_graph = CircuitGraphScript.new()
+	assert_eq(cap_graph.add_component("p1", "input_switch", Vector2i(0, 0)), "", "上限用例添加开关")
+	assert_eq(cap_graph.set_component_name("p1", "SW_999999"), "", "改名为上限 SW_999999")
+	assert_eq(cap_graph.add_component("p2", "input_switch", Vector2i(2, 0)), "", "上限后再加开关")
+	assert_eq(String(cap_graph.get_component("p2")["name"]), "SW_999999", "序号 +1 饱和到上限")
+
+	# 7 位后缀超出 6 位限制，同样视为自定义名。
+	var seven_digit = CircuitGraphScript.new()
+	assert_eq(seven_digit.add_component("q1", "input_switch", Vector2i(0, 0)), "", "7 位用例添加开关")
+	assert_eq(seven_digit.set_component_name("q1", "SW_1000000"), "", "7 位后缀可作为自定义名")
+	assert_eq(seven_digit.add_component("q2", "input_switch", Vector2i(2, 0)), "", "7 位后缀后加开关")
+	assert_eq(String(seven_digit.get_component("q2")["name"]), "SW_2", "7 位后缀不更新缓存")
+
+	var labeled = CircuitGraphScript.new()
+	assert_eq(
+		labeled.add_component("A", "input_switch", Vector2i(1, 1), 0, false, "A"),
+		"",
+		"显式名称（label）可用"
+	)
+	assert_eq(String(labeled.get_component("A")["name"]), "A", "label 优先生成名称 A")
+	assert_eq(
+		labeled.add_component("B", "input_switch", Vector2i(1, 4), 0, false, "B"),
+		"",
+		"第二个 label"
+	)
+	assert_eq(String(labeled.get_component("B")["name"]), "B", "label B 保留")
+	done()
+
+
+## T-045 / AC-004-8：名称长度/控制字符校验、空名合法、存档与作品码 round-trip、旧档兼容。
+func test_component_name_validation_round_trip_and_legacy() -> void:
+	var graph = CircuitGraphScript.new("c-name-rt", "名称持久化", "tester")
+	assert_eq(graph.add_component("sw1", "input_switch", Vector2i(0, 0)), "", "添加开关")
+	assert_eq(String(graph.get_component("sw1")["name"]), "SW_1", "默认名 SW_1")
+
+	assert_eq(
+		graph.set_component_name("sw1", "a".repeat(CircuitGraphScript.COMPONENT_NAME_MAX_LENGTH)),
+		"",
+		"最大长度边界可接受"
+	)
+	assert_true(
+		graph.set_component_name(
+			"sw1", "a".repeat(CircuitGraphScript.COMPONENT_NAME_MAX_LENGTH + 1)
+		).contains("最大长度"),
+		"超长名称被拒绝"
+	)
+	assert_true(graph.set_component_name("sw1", "bad\nname").contains("控制字符"), "控制字符被拒绝")
+	assert_true(graph.set_component_name("missing", "x").contains("元件不存在"), "不存在的元件返回原因")
+	assert_eq(graph.set_component_name("sw1", ""), "", "允许清空名称为空串")
+	assert_eq(String(graph.get_component("sw1")["name"]), "", "空名称写入模型")
+
+	assert_eq(graph.set_component_name("sw1", "主开关"), "", "写入自定义名称")
+	var document: Dictionary = graph.to_dict()
+	assert_eq(String(document["components"][0]["name"]), "主开关", "to_dict 输出 name")
+	var restored = CircuitGraphScript.new()
+	assert_eq(restored.from_dict(JSON.parse_string(JSON.stringify(document))), "", "含 name 可反序列化")
+	assert_eq(String(restored.get_component("sw1")["name"]), "主开关", "name JSON round-trip")
+	assert_eq(JSON.stringify(restored.to_dict()), JSON.stringify(document), "name round-trip 相等")
+
+	var encoded: Dictionary = CodecScript.encode_doc(graph)
+	assert_true(bool(encoded["ok"]), "含 name 可生成作品码")
+	var decoded: Dictionary = CodecScript.decode_doc(encoded["code"])
+	assert_true(bool(decoded["ok"]), "含 name 作品码可解码")
+	assert_eq(String(decoded["doc"].get_component("sw1")["name"]), "主开关", "作品码保留 name")
+
+	# 旧档缺 name：按类型生成默认名，不报错。
+	var legacy: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}},
+		{"id": "sw2", "type": "input_switch", "pos": {"x": 2, "y": 0}},
+		{"id": "and1", "type": "and_gate", "pos": {"x": 4, "y": 0}},
+	], [])
+	var legacy_graph = CircuitGraphScript.new()
+	assert_eq(legacy_graph.from_dict(legacy), "", "旧档缺 name 可读取")
+	assert_eq(String(legacy_graph.get_component("sw1")["name"]), "SW_1", "旧档第一个开关补 SW_1")
+	assert_eq(String(legacy_graph.get_component("sw2")["name"]), "SW_2", "旧档第二个开关补 SW_2")
+	assert_eq(String(legacy_graph.get_component("and1")["name"]), "AND_1", "旧档与门补 AND_1")
+
+	# 显式空串保留为空，不被自动生成覆盖。
+	var empty_name: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}, "name": ""},
+	], [])
+	var empty_graph = CircuitGraphScript.new()
+	assert_eq(empty_graph.from_dict(empty_name), "", "显式空名称可读取")
+	assert_eq(String(empty_graph.get_component("sw1")["name"]), "", "显式空名称保持为空")
+	assert_true(empty_graph.to_dict()["components"][0].has("name"), "空名称仍写入 name 字段")
+	assert_eq(String(empty_graph.to_dict()["components"][0]["name"]), "", "空名称序列化为空串")
+	var empty_restored = CircuitGraphScript.new()
+	assert_eq(
+		empty_restored.from_dict(JSON.parse_string(JSON.stringify(empty_graph.to_dict()))),
+		"",
+		"空名称可再次反序列化"
+	)
+	assert_eq(String(empty_restored.get_component("sw1")["name"]), "", "空名称 round-trip 不被补成默认名")
+
+	var wrong_name: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}, "name": 5},
+	], [])
+	assert_true(
+		CircuitGraphScript.new().from_dict(wrong_name).contains("name 必须是字符串"),
+		"反序列化拒绝非字符串 name"
+	)
+	var long_name: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}, "name": "a".repeat(25)},
+	], [])
+	assert_true(
+		CircuitGraphScript.new().from_dict(long_name).contains("最大长度"),
+		"反序列化拒绝超长 name"
+	)
+
+	# from_dict 一次性扫描初始化序号缓存：载入含 SW_9 的档案后新增取 SW_10。
+	var cached_doc: Dictionary = _base_document([
+		{"id": "sw9", "type": "input_switch", "pos": {"x": 0, "y": 0}, "name": "SW_9"},
+	], [])
+	var cached_graph = CircuitGraphScript.new()
+	assert_eq(cached_graph.from_dict(cached_doc), "", "含 SW_9 的档案可载入")
+	assert_eq(cached_graph.add_component("sw10", "input_switch", Vector2i(2, 0)), "", "载入后新增开关")
+	assert_eq(String(cached_graph.get_component("sw10")["name"]), "SW_10", "载入后序号缓存从 SW_9 续接")
+
+	# 导入含超长后缀名称的文档/作品码：视为自定义名，不更新缓存，不溢出。
+	var overflow_doc: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}, "name": "SW_" + "9".repeat(21)},
+	], [])
+	var overflow_graph = CircuitGraphScript.new()
+	assert_eq(overflow_graph.from_dict(overflow_doc), "", "含 21 位后缀名称的档案可载入")
+	assert_eq(overflow_graph.add_component("sw2", "input_switch", Vector2i(2, 0)), "", "导入后新增开关")
+	assert_eq(String(overflow_graph.get_component("sw2")["name"]), "SW_1", "导入超长后缀不污染序号缓存")
+	done()
+
+
 func _base_document(components: Array = [], wires: Array = []) -> Dictionary:
 	return {
 		"schema_version": 1,

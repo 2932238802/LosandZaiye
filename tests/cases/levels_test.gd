@@ -64,6 +64,21 @@ func test_level_def_loads_two_levels_from_json() -> void:
 	done()
 
 
+## T-045 / AC-002-22：关卡固定元件带 label（A/B/Y）时，元件名称沿用 label。
+func test_fixed_component_names_use_level_labels() -> void:
+	var level = _make_level_from_file(AND_LEVEL_PATH)
+	assert_true(level != null, "L02 关卡可加载")
+	if level == null:
+		done()
+		return
+	var runner = LevelRunnerScript.new()
+	assert_eq(runner.setup(level, null), "", "L02 初始图搭建成功")
+	assert_eq(String(runner.graph.get_component("A")["name"]), "A", "固定开关 A 名称 A")
+	assert_eq(String(runner.graph.get_component("B")["name"]), "B", "固定开关 B 名称 B")
+	assert_eq(String(runner.graph.get_component("Y")["name"]), "Y", "固定灯 Y 名称 Y")
+	done()
+
+
 # ---------------------------------------------------------------------------
 # AC-003-1 / AC-003-4 结构校验：未知元件/端口/表结构拒绝
 # ---------------------------------------------------------------------------

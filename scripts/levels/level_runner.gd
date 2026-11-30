@@ -38,12 +38,15 @@ func reset() -> String:
 	)
 	for raw_component in level.fixed_components:
 		var component: Dictionary = raw_component
+		# 固定元件若带 label（A/B/Y），默认名沿用 label；否则由 CircuitGraph 按类型生成 CODE_n
+		# （T-045 / AC-002-22 / D-036）。
 		var error: String = new_graph.add_component(
 			String(component["id"]),
 			String(component["type"]),
 			component["pos"],
 			0,
-			bool(component.get("state", false))
+			bool(component.get("state", false)),
+			String(component.get("label", ""))
 		)
 		if error != "":
 			return "关卡固定元件搭建失败：%s" % error

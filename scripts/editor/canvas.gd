@@ -857,6 +857,28 @@ func set_component_note(component_id: String, note: String) -> bool:
 	return true
 
 
+## 写入元件名称（T-045 / AC-002-22 / AC-004-8）：失焦/回车入口，一次保存记一步撤销。
+## 名称不变时不产生多余撤销步；校验失败返回 false 且模型不变。名称不影响求值。
+func set_component_name(component_id: String, name_value: String) -> bool:
+	ensure_ready()
+	var component: Variant = _graph.get_component(component_id)
+	if component == null:
+		_last_message = "元件不存在：%s" % component_id
+		return false
+	if String(component.get("name", "")) == name_value:
+		return true
+	var error: String = _graph.set_component_name(component_id, name_value)
+	if error != "":
+		_last_message = error
+		return false
+	_sync_component_name_view(component_id)
+	_commit_undo()
+	_refresh_inspector()
+	_last_message = "已保存名称"
+	queue_redraw()
+	return true
+
+
 ## 旋转元件（T-035 / AC-002-19 / D-026）：delta_steps 为 90° 步数（正=顺时针）。
 ## 端口位置随视图旋转，导线重路由，命中热区读取同一端口坐标；记一步撤销。
 func rotate_component(component_id: String, delta_steps: int) -> bool:
@@ -899,12 +921,15 @@ func clear_selection() -> void:
 	queue_redraw()
 
 
-## 关闭详情栏并先提交未失焦备注（T-035 返工 2：Esc / 关闭 × 不丢输入）。
+## 关闭详情栏并先提交未失焦的名称/备注（T-035 返工 2 / T-045：Esc / 关闭 × 不丢输入）。
 ## 提交仍受详情栏内部「同一元件 + 文本变化 + 未抑制」约束。
 func close_inspector_and_commit() -> void:
 	ensure_ready()
-	if _inspector != null and is_instance_valid(_inspector) and _inspector.has_method("commit_note"):
-		_inspector.commit_note()
+	if _inspector != null and is_instance_valid(_inspector):
+		if _inspector.has_method("commit_fields"):
+			_inspector.commit_fields()
+		elif _inspector.has_method("commit_note"):
+			_inspector.commit_note()
 	clear_selection()
 
 
@@ -1651,6 +1676,8 @@ func _rebuild_component_views() -> void:
 			continue
 		# 载入/撤销快照时恢复旋转（T-035 / AC-002-19）：端口位置随 rotation 重建。
 		view.set_view_rotation(int(component.get("rotation", 0)))
+		# 载入/撤销/新建时同步名称小字（T-045 / AC-002-22）。
+		view.set_display_name(String(component.get("name", "")))
 		var grid_pos: Vector2i = component["pos"]
 		view.position = Vector2(grid_pos) * float(GRID_SIZE)
 		_component_layer.add_child(view)
@@ -1670,6 +1697,15 @@ func _sync_component_state_view(component_id: String) -> void:
 	var definition: Variant = ComponentRegistry.get_def(String(component["type"]))
 	if definition != null and definition.stateful:
 		view.set_level(bool(component.get("state", false)))
+
+
+## 改名后即时刷新元件上方小字（T-045 / AC-002-22）。
+func _sync_component_name_view(component_id: String) -> void:
+	var view: Variant = _views.get(component_id, null)
+	var component: Variant = _graph.get_component(component_id)
+	if view == null or not is_instance_valid(view) or component == null:
+		return
+	view.set_display_name(String(component.get("name", "")))
 
 
 # ---------------------------------------------------------------------------

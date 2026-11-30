@@ -226,6 +226,43 @@ func test_unknown_type_rejected() -> void:
 	done()
 
 
+## T-045 / AC-002-22：名称小字绘制在元件正上方、水平居中、字号 12，不随视图旋转。
+func test_component_display_name_above_body_and_upright() -> void:
+	var view = load(COMPONENT_VIEW_SCENE).instantiate()
+	assert_true(view != null, "元件视图场景可实例化")
+	if view == null:
+		done()
+		return
+
+	view.setup("and_gate")
+	assert_eq(view.get_display_name(), "", "默认无名称")
+	view.set_display_name("AND_1")
+	assert_eq(view.get_display_name(), "AND_1", "名称写入视图")
+	assert_eq(view.get_name_font_size(), 12, "名称小字 12px")
+	view.position = Vector2(0, 96)
+	assert_eq(view.get_name_baseline_y(), -10.0, "常规名称基线在元件顶部上方 10px，避开选中框")
+	var position: Vector2 = view.get_name_draw_position()
+	assert_true(position.y < 0.0, "名称绘制在元件体上方")
+	assert_true(position.x >= 0.0 and position.x <= 64.0, "名称水平位于元件范围内（居中）")
+
+	# 旋转只改端口位置，名称节点与绘制基线不变（不随旋转）。
+	view.set_view_rotation(90)
+	assert_eq(view.rotation, 0.0, "元件节点不整体旋转")
+	assert_eq(view.get_name_draw_position(), position, "旋转后名称绘制位置不变")
+	assert_eq(view.get_display_name(), "AND_1", "旋转后名称保留")
+
+	# 贴近元件层顶部（y=0）时名称下移，避免被画布顶部裁剪。
+	view.position = Vector2(0, 0)
+	assert_eq(view.get_name_baseline_y(), 12.0, "顶部元件名称下移到元件层内")
+	assert_true(view.get_name_draw_position().y >= 0.0, "顶部元件名称绘制 y 不为负")
+
+	# 空名不显示。
+	view.set_display_name("")
+	assert_eq(view.get_display_name(), "", "空名清空显示")
+	view.free()
+	done()
+
+
 func test_palette_entries_and_drag_source() -> void:
 	var packed := load(PALETTE_SCENE) as PackedScene
 	assert_true(packed != null, "元件栏场景可加载")
