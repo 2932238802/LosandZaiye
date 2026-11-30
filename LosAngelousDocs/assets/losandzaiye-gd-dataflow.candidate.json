@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "LosandZaiye GDScript 类与数据流",
-    "subtitle": "节点=脚本/类；箭头=调用、信号或数据读写。重点：电路图 → 求值 → 视图；关卡判定走图副本；存档/作品码经 SaveManager/Codec。",
+    "subtitle": "节点=脚本/类；箭头=调用、信号或数据读写。重点：电路图 → 求值 → 视图；关卡判定走图副本；详情栏备注/旋转经 Canvas；存档/作品码经 SaveManager/Codec。",
     "locale": "zh-CN",
     "output": "LosAngelousDocs/assets/losandzaiye-gd-dataflow.html",
     "quality_profile": "showcase",
@@ -23,8 +23,8 @@
       "type": "backend",
       "label": "CircuitGraph",
       "sublabel": "circuit_graph.gd",
-      "tag": "含 Wire/Port",
-      "row": 1,
+      "tag": "含 Wire/Port · note/rotation",
+      "row": 2,
       "col": 2
     },
     {
@@ -33,7 +33,7 @@
       "label": "CircuitEvaluator",
       "sublabel": "circuit_evaluator.gd",
       "tag": "signal_evaluated",
-      "row": 1,
+      "row": 2,
       "col": 3
     },
     {
@@ -41,7 +41,7 @@
       "type": "backend",
       "label": "ComponentRegistry",
       "sublabel": "component_registry.gd",
-      "row": 1,
+      "row": 2,
       "col": 4,
       "tag": "含 ComponentDef"
     },
@@ -60,7 +60,17 @@
       "label": "ComponentView",
       "sublabel": "component_view.gd",
       "row": 0,
-      "col": 3
+      "col": 3,
+      "tag": "可旋转"
+    },
+    {
+      "id": "inspector",
+      "type": "frontend",
+      "label": "ComponentInspector",
+      "sublabel": "component_inspector.gd",
+      "tag": "元件详情",
+      "row": 1,
+      "col": 4
     },
     {
       "id": "wire_view",
@@ -76,7 +86,7 @@
       "type": "frontend",
       "label": "ComponentPalette",
       "sublabel": "palette.gd",
-      "row": 1,
+      "row": 2,
       "col": 0
     },
     {
@@ -92,7 +102,7 @@
       "type": "backend",
       "label": "EditorUndoStack",
       "sublabel": "undo_stack.gd",
-      "row": 1,
+      "row": 2,
       "col": 1
     },
     {
@@ -100,8 +110,8 @@
       "type": "frontend",
       "label": "LevelPlay",
       "sublabel": "level_play.gd",
-      "tag": "自动判定",
-      "row": 2,
+      "tag": "自动判定/设置菜单",
+      "row": 3,
       "col": 0
     },
     {
@@ -109,7 +119,7 @@
       "type": "backend",
       "label": "LevelRunner",
       "sublabel": "level_runner.gd",
-      "row": 2,
+      "row": 3,
       "col": 1
     },
     {
@@ -117,7 +127,7 @@
       "type": "backend",
       "label": "TruthTableChecker",
       "sublabel": "truth_table_checker.gd",
-      "row": 2,
+      "row": 3,
       "col": 2
     },
     {
@@ -125,7 +135,7 @@
       "type": "backend",
       "label": "LevelDef",
       "sublabel": "level_def.gd",
-      "row": 2,
+      "row": 3,
       "col": 3
     },
     {
@@ -133,7 +143,7 @@
       "type": "backend",
       "label": "LevelCatalog",
       "sublabel": "level_catalog.gd",
-      "row": 2,
+      "row": 3,
       "col": 4
     },
     {
@@ -142,7 +152,7 @@
       "label": "SaveManager",
       "sublabel": "save_manager.gd",
       "tag": "原子写",
-      "row": 3,
+      "row": 4,
       "col": 2
     },
     {
@@ -151,7 +161,7 @@
       "label": "Codec",
       "sublabel": "codec.gd",
       "tag": "作品码",
-      "row": 3,
+      "row": 4,
       "col": 3
     },
     {
@@ -159,7 +169,7 @@
       "type": "backend",
       "label": "Progress",
       "sublabel": "progress.gd",
-      "row": 3,
+      "row": 4,
       "col": 1
     },
     {
@@ -167,7 +177,7 @@
       "type": "backend",
       "label": "LocalShareService",
       "sublabel": "local_share_service.gd",
-      "row": 3,
+      "row": 4,
       "col": 4
     },
     {
@@ -175,7 +185,7 @@
       "type": "backend",
       "label": "AppState",
       "sublabel": "autoload/app_state.gd",
-      "row": 3,
+      "row": 4,
       "col": 0
     },
     {
@@ -183,7 +193,7 @@
       "type": "frontend",
       "label": "Router",
       "sublabel": "router.gd",
-      "row": 4,
+      "row": 5,
       "col": 1
     },
     {
@@ -191,7 +201,7 @@
       "type": "frontend",
       "label": "Menu UI",
       "sublabel": "主菜单/关卡/设置",
-      "row": 4,
+      "row": 5,
       "col": 0
     },
     {
@@ -207,7 +217,7 @@
       "type": "external",
       "label": "Level JSON",
       "sublabel": "resources/levels",
-      "row": 4,
+      "row": 5,
       "col": 2
     },
     {
@@ -215,7 +225,7 @@
       "type": "database",
       "label": "user:// files",
       "sublabel": "progress / saves / autosave",
-      "row": 4,
+      "row": 5,
       "col": 3
     }
   ],
@@ -268,6 +278,20 @@
       "label": "高电平/三类手柄"
     },
     {
+      "id": "canvas-inspector",
+      "from": "canvas",
+      "to": "inspector",
+      "label": "挂载/选择联动",
+      "variant": "emphasis"
+    },
+    {
+      "id": "inspector-canvas",
+      "from": "inspector",
+      "to": "canvas",
+      "label": "备注/旋转",
+      "variant": "dashed"
+    },
+    {
       "id": "canvas-palette",
       "from": "canvas",
       "to": "palette",
@@ -314,13 +338,13 @@
       "id": "level-play-canvas",
       "from": "level_play",
       "to": "canvas",
-      "label": "挂载画布/监听变更"
+      "label": "挂载/监听/Esc"
     },
     {
       "id": "level-play-appstate",
       "from": "level_play",
       "to": "app_state",
-      "label": "pending_*"
+      "label": "pending_*/音量"
     },
     {
       "id": "level-json-def",
@@ -445,7 +469,8 @@
         "EditorCanvas 改 CircuitGraph；graph_changed → CircuitEvaluator 标脏求值",
         "Evaluator 只读图，signal_evaluated 回写 ComponentView / WireView",
         "选中导线：Canvas 经 set_handle_entries 下发三类手柄（端点/弯折/中点）",
-        "拖动/删除弯折点后 simplify_wire_waypoints 折叠共线点（MERGE_SNAP）"
+        "拖动/删除弯折点后 simplify_wire_waypoints 折叠共线点（MERGE_SNAP）",
+        "详情栏 ComponentInspector：选中元件显示只读属性；备注/旋转经 Canvas 校验并记一步撤销，Esc/× 先提交"
       ]
     },
     {
@@ -455,7 +480,8 @@
         "LevelRunner 用 CircuitGraph 副本 + TruthTableChecker",
         "逐行模拟不污染玩家画布；通过后写 Progress",
         "编辑即判定：canvas.graph_changed → LevelPlay 取画布图自动 runner.check()",
-        "自由创造：种子电路载入画布，mark_graduation_seen 做一次性毕业反馈"
+        "自由创造：种子电路载入画布，mark_graduation_seen 做一次性毕业反馈",
+        "关卡内齿轮菜单：设置弹层/音量不切场景；Esc 按弹层→菜单→详情栏逐级关闭"
       ]
     },
     {

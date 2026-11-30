@@ -450,6 +450,93 @@ func test_level_play_scene_loads_level_and_enforces_rules() -> void:
 
 
 # ---------------------------------------------------------------------------
+# T-023 元件栏白名单过滤与可见拒绝（AC-002-13 / AC-003-2）
+# ---------------------------------------------------------------------------
+
+func test_level_palette_filters_by_allowed_and_shows_visible_rejection() -> void:
+	var packed: PackedScene = load(LEVEL_PLAY_SCENE) as PackedScene
+	assert_true(packed != null, "玩法场景可加载")
+	if packed == null:
+		done()
+		return
+	var scene: Node = packed.instantiate()
+	scene.ensure_ready()
+	var palette = scene.get_node_or_null("Palette")
+	var canvas = scene.get_node_or_null("Canvas")
+	var status := scene.get_node_or_null("StatusLabel") as Label
+	assert_true(palette != null and canvas != null and status != null, "玩法场景挂载元件栏/画布/状态栏")
+	if palette == null or canvas == null or status == null:
+		scene.free()
+		done()
+		return
+	palette.ensure_entries()
+	assert_eq(palette.get_entry_count(), 6, "过滤只隐藏条目，不移除 6 项数据")
+
+	# L01：allowed 为空 → 六项全部隐藏 + 「本关只需连线」短提示。
+	assert_eq(scene.load_level_data(_load_json(WIRE_LEVEL_PATH)), "", "加载 L01")
+	assert_eq(palette.get_visible_entry_types().size(), 0, "L01 元件栏无可见条目")
+	for component_type in palette.get_entry_types():
+		var entry = palette.get_entry(component_type)
+		assert_false(entry.visible, "L01 隐藏 %s" % component_type)
+		assert_false(entry.is_enabled(), "L01 禁用 %s" % component_type)
+	assert_true(palette.is_hint_visible(), "L01 显示只需连线提示")
+	assert_eq(palette.get_hint_text(), "本关只需连线", "提示短且明确")
+	assert_false(palette.request_drag("and_gate"), "隐藏条目不可发起拖拽")
+
+	# 兜底：绕过元件栏直接调用也被拒绝，并在玩法 UI 显示可见原因。
+	var rejected: Array[String] = []
+	canvas.placement_rejected.connect(func(message: String) -> void: rejected.append(message))
+	assert_eq(canvas.add_component("and_gate", Vector2i(5, 5)), "", "绕过 UI 拖入不允许元件被拒绝")
+	assert_eq(canvas.get_graph().get_component_count(), 2, "拒绝后画布仍只有预置元件")
+	assert_eq(rejected.size(), 1, "规则拒绝发出 placement_rejected")
+	assert_true(rejected[0].contains("不允许"), "拒绝消息说明原因：%s" % rejected[0])
+	assert_true(status.text.contains("不允许"), "玩法 UI 显示可见原因：%s" % status.text)
+	scene.expire_transient_status(Time.get_ticks_msec() + 10000)
+	assert_eq(status.text, "", "数秒后清除拒绝提示")
+
+	# L02：仅 and_gate 可见，其余隐藏，L01 提示消失。
+	assert_eq(scene.load_level_data(_load_json(AND_LEVEL_PATH)), "", "加载 L02")
+	assert_eq(",".join(palette.get_visible_entry_types()), "and_gate", "L02 只显示与门")
+	assert_false(palette.is_hint_visible(), "L02 不显示 L01 提示")
+	for hidden_type in ["input_switch", "output_lamp", "or_gate", "not_gate", "xor_gate"]:
+		assert_false(palette.get_entry(hidden_type).visible, "L02 隐藏 %s" % hidden_type)
+
+	# L03–L05：只显示对应门。
+	var expected_gates: Dictionary = { "L03": "or_gate", "L04": "not_gate", "L05": "xor_gate" }
+	for level_id in expected_gates.keys():
+		var path: String = LevelRunnerScript.find_level_path(level_id)
+		assert_true(path != "", "%s 关卡文件存在" % level_id)
+		assert_eq(scene.load_level_file(path), "", "加载 %s" % level_id)
+		assert_eq(
+			",".join(palette.get_visible_entry_types()),
+			String(expected_gates[level_id]),
+			"%s 只显示对应门" % level_id
+		)
+
+	# 自由创造：六项全部恢复可见可拖。
+	var dir: String = _make_temp_dir("palette_freeplay")
+	var progress = ProgressScript.new(dir.path_join("progress.json"))
+	for level_id in ["L01", "L02", "L03", "L04", "L05"]:
+		progress.mark_completed(level_id)
+	assert_eq(scene.load_free_play(progress), "", "进入自由创造")
+	assert_eq(palette.get_visible_entry_types().size(), 6, "自由创造恢复六项")
+	assert_false(palette.is_hint_visible(), "自由创造不显示关卡提示")
+	for component_type in palette.get_entry_types():
+		assert_true(palette.get_entry(component_type).visible, "自由创造可见 %s" % component_type)
+		assert_true(palette.get_entry(component_type).is_enabled(), "自由创造可拖 %s" % component_type)
+	assert_true(palette.request_drag("xor_gate"), "自由创造可发起任意类型拖拽")
+	assert_true(canvas.add_component("or_gate", Vector2i(5, 5)) != "", "自由创造可放置任意门")
+
+	# 切换回关卡后过滤状态正确重置。
+	assert_eq(scene.load_level_data(_load_json(AND_LEVEL_PATH)), "", "切回 L02")
+	assert_eq(",".join(palette.get_visible_entry_types()), "and_gate", "切回关卡后恢复白名单过滤")
+
+	scene.free()
+	_cleanup_temp_dirs()
+	done()
+
+
+# ---------------------------------------------------------------------------
 # T-008 正式 5 关内容（AC-003-2、AC-003-3）
 # ---------------------------------------------------------------------------
 

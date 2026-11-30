@@ -31,6 +31,8 @@ const GOAL_ICON_SCALE: Vector2 = Vector2(0.5, 0.5)
 const GOAL_ICON_SIZE: float = 32.0
 const GOAL_ICON_GAP: float = 4.0
 const GOAL_ARROW_WIDTH: float = 20.0
+## T-023：拒绝提示在状态栏停留时长（毫秒），到点自动清除，不打断成功态。
+const STATUS_CLEAR_MS: int = 3000
 
 var runner = LevelRunnerScript.new()
 
@@ -56,11 +58,26 @@ var _check_button: Button = null
 var _next_button: Button = null
 var _reset_button: Button = null
 var _back_button: Button = null
+## 右上角设置菜单（T-035 / AC-006-7）：齿轮按钮 + 「返回主页/设置/关闭」。
+var _gear_button: Button = null
+var _settings_menu: Control = null
+var _menu_home_button: Button = null
+var _menu_settings_button: Button = null
+var _menu_close_button: Button = null
+## 关卡内设置弹层（T-035 返工 P2-3）：不切场景，关闭后保留画布/关卡状态。
+var _settings_overlay: Control = null
+var _settings_volume_slider: HSlider = null
+var _settings_volume_label: Label = null
+var _settings_status_label: Label = null
+var _settings_close_button: Button = null
 ## load_graph/reset 期间置位，避免初始载入瞬间误触发自动判定。
 var _suppress_auto_check: bool = false
 ## 同一关卡会话只反馈一次成功（AC-003-8）。
 var _success_achieved: bool = false
 var _success_feedback_count: int = 0
+## T-023：状态栏短提示（放置被拒绝）的自动清除截止时间。
+var _transient_message: String = ""
+var _transient_until_ms: int = 0
 
 
 func _ready() -> void:
@@ -91,9 +108,24 @@ func ensure_ready() -> void:
 	_next_button = get_node_or_null("NextButton") as Button
 	_reset_button = get_node_or_null("ResetButton") as Button
 	_back_button = get_node_or_null("BackButton") as Button
+	_gear_button = get_node_or_null("GearButton") as Button
+	_settings_menu = get_node_or_null("SettingsMenu") as Control
+	_menu_home_button = get_node_or_null("SettingsMenu/MenuMargin/MenuList/MenuHomeButton") as Button
+	_menu_settings_button = get_node_or_null("SettingsMenu/MenuMargin/MenuList/MenuSettingsButton") as Button
+	_menu_close_button = get_node_or_null("SettingsMenu/MenuMargin/MenuList/MenuCloseButton") as Button
+	_settings_overlay = get_node_or_null("SettingsOverlay") as Control
+	_settings_volume_slider = get_node_or_null("SettingsOverlay/OverlayMargin/OverlayList/VolumeSlider") as HSlider
+	_settings_volume_label = get_node_or_null("SettingsOverlay/OverlayMargin/OverlayList/VolumeLabel") as Label
+	_settings_status_label = get_node_or_null("SettingsOverlay/OverlayMargin/OverlayList/OverlayStatus") as Label
+	_settings_close_button = get_node_or_null("SettingsOverlay/OverlayMargin/OverlayList/OverlayCloseButton") as Button
 
 	if _canvas != null and _palette != null:
 		_canvas.bind_palette(_palette)
+	# T-023 / AC-002-13：画布拒绝放置时，把原因显示到玩法 UI 状态栏。
+	if _canvas != null and _canvas.has_signal("placement_rejected"):
+		var reject_callable := Callable(self, "_on_placement_rejected")
+		if not _canvas.is_connected("placement_rejected", reject_callable):
+			_canvas.connect("placement_rejected", reject_callable)
 	# AC-003-8：图变化即自动判定；检查按钮退出默认流程（保留节点但隐藏）。
 	if _canvas != null and _canvas.has_signal("graph_changed"):
 		_canvas.graph_changed.connect(_on_canvas_graph_changed)
@@ -109,6 +141,24 @@ func ensure_ready() -> void:
 		_next_button.pressed.connect(_on_next_pressed)
 	if _check_button != null:
 		_check_button.visible = false
+	# AC-006-7：右上角齿轮菜单，默认收起。
+	if _gear_button != null:
+		_gear_button.pressed.connect(_on_gear_pressed)
+	if _menu_home_button != null:
+		_menu_home_button.pressed.connect(_on_menu_home_pressed)
+	if _menu_settings_button != null:
+		_menu_settings_button.pressed.connect(_on_menu_settings_pressed)
+	if _menu_close_button != null:
+		_menu_close_button.pressed.connect(_on_menu_close_pressed)
+	if _settings_close_button != null:
+		_settings_close_button.pressed.connect(_on_settings_overlay_close_pressed)
+	if _settings_volume_slider != null:
+		_settings_volume_slider.value_changed.connect(_on_settings_volume_changed)
+	_set_settings_menu_visible(false)
+	_set_settings_overlay_visible(false)
+	if not resized.is_connected(_refresh_canvas_touch_blocks):
+		resized.connect(_refresh_canvas_touch_blocks)
+	_refresh_canvas_touch_blocks()
 	# AC-003-7：长提示/真值表默认隐藏，经顶栏「?」按钮按需查阅。
 	_set_help_visible(false)
 	_set_controls_enabled(false)
@@ -182,6 +232,9 @@ func _start_level(level) -> String:
 		# 判定以玩家正在编辑的画布图为唯一真相（load_graph 会复制一份）。
 		runner.graph = _canvas.get_graph()
 
+	# T-023 / AC-002-13：元件栏只显示本关允许的元件；空白名单（L01）隐藏全部并给短提示。
+	_apply_palette_filter(level.allowed_components)
+
 	# 默认态不显示常驻操作说明（AC-003-7）。
 	_set_status("")
 	_set_controls_enabled(true)
@@ -252,6 +305,20 @@ func _set_autosave_id(save_id: String) -> void:
 		_canvas.set_autosave_id(save_id)
 
 
+## T-023：把关卡白名单应用到元件栏。
+func _apply_palette_filter(allowed_types: Array) -> void:
+	if _palette != null and _palette.has_method("set_allowed_types"):
+		_palette.set_allowed_types(allowed_types)
+
+
+## T-023：自由创造撤销白名单与画布规则，恢复全部元件。
+func _reset_palette_filter() -> void:
+	if _palette != null and _palette.has_method("show_all_types"):
+		_palette.show_all_types()
+	if _canvas != null and _canvas.has_method("clear_level_rules"):
+		_canvas.clear_level_rules()
+
+
 ## 从自动存档进入自由创造；成功返回 true 并切换自由模式 UI。
 func _try_restore_autosave() -> bool:
 	ensure_ready()
@@ -277,6 +344,8 @@ func _try_restore_autosave() -> bool:
 func _apply_free_play_chrome() -> void:
 	_free_play_mode = true
 	_success_achieved = false
+	# T-023：自由创造恢复全部六种元件。
+	_reset_palette_filter()
 	if _title_label != null:
 		_title_label.text = "自由创造"
 	_apply_goal_text("两个都开才亮")
@@ -314,6 +383,8 @@ func load_free_play(progress_ref: Variant = null) -> String:
 	_success_achieved = false
 	_success_feedback_count = 0
 	_set_autosave_id(FREEPLAY_AUTOSAVE_ID)
+	# T-023：自由创造恢复全部六种元件。
+	_reset_palette_filter()
 	runner.level = null
 	runner.graph = null
 
@@ -482,6 +553,189 @@ func _on_back_pressed() -> void:
 		return
 	if is_inside_tree():
 		get_tree().change_scene_to_file("res://scenes/ui/level_select.tscn")
+
+
+# ---------------------------------------------------------------------------
+# 右上角设置菜单（T-035 / AC-006-7）
+# ---------------------------------------------------------------------------
+
+## 齿轮按钮：打开/收起菜单；菜单内「关闭」与 Esc 同样收起。
+func _on_gear_pressed() -> void:
+	_set_settings_menu_visible(not is_settings_menu_visible())
+
+
+func open_settings_menu() -> void:
+	_set_settings_menu_visible(true)
+
+
+func close_settings_menu() -> void:
+	_set_settings_menu_visible(false)
+
+
+func is_settings_menu_visible() -> bool:
+	return _settings_menu != null and _settings_menu.visible
+
+
+func _set_settings_menu_visible(shown: bool) -> void:
+	if _settings_menu != null:
+		_settings_menu.visible = shown
+	if shown:
+		_set_settings_overlay_visible(false)
+	# 组合态避免遮挡：菜单打开时临时隐藏 Fit，关闭后恢复（T-035 返工 2）。
+	if _canvas != null and _canvas.has_method("set_fit_button_visible"):
+		_canvas.set_fit_button_visible(not shown)
+	_refresh_canvas_touch_blocks()
+
+
+# ---------------------------------------------------------------------------
+# 关卡内设置弹层（T-035 返工 P2-3：不切场景，保留画布/关卡会话）
+# ---------------------------------------------------------------------------
+
+func open_settings_overlay() -> void:
+	_set_settings_menu_visible(false)
+	_set_settings_overlay_visible(true)
+
+
+func close_settings_overlay() -> void:
+	_set_settings_overlay_visible(false)
+
+
+func is_settings_overlay_visible() -> bool:
+	return _settings_overlay != null and _settings_overlay.visible
+
+
+func _set_settings_overlay_visible(shown: bool) -> void:
+	if _settings_overlay != null:
+		_settings_overlay.visible = shown
+	if shown:
+		_sync_settings_volume()
+	_refresh_canvas_touch_blocks()
+
+
+func _sync_settings_volume() -> void:
+	var volume: float = 0.8
+	var app = _get_app_state()
+	if app != null and app.has_method("get_volume"):
+		volume = float(app.get_volume())
+	if _settings_volume_slider != null:
+		_settings_volume_slider.set_value_no_signal(volume)
+	_update_settings_volume_label(volume)
+	if _settings_status_label != null:
+		_settings_status_label.text = ""
+
+
+func _on_settings_volume_changed(value: float) -> void:
+	_update_settings_volume_label(value)
+	var app = _get_app_state()
+	if app == null or not app.has_method("set_volume"):
+		if _settings_status_label != null:
+			_settings_status_label.text = "设置暂不可用"
+		return
+	if bool(app.set_volume(value)):
+		if _settings_status_label != null:
+			_settings_status_label.text = ""
+	else:
+		if _settings_status_label != null:
+			_settings_status_label.text = "音量已调整，但保存失败"
+
+
+func _update_settings_volume_label(value: float) -> void:
+	if _settings_volume_label != null:
+		_settings_volume_label.text = "音量：%d%%" % int(round(value * 100.0))
+
+
+func _on_settings_overlay_close_pressed() -> void:
+	close_settings_overlay()
+
+
+## 宿主 UI（齿轮/菜单/设置弹层）在画布上的触摸屏蔽矩形（T-035 返工 P2-1）。
+func _refresh_canvas_touch_blocks() -> void:
+	if _canvas == null or not _canvas.has_method("set_touch_block_rects"):
+		return
+	var rects: Array = []
+	if _gear_button != null:
+		rects.append(_control_rect_in_canvas(_gear_button))
+	if is_settings_menu_visible() and _settings_menu != null:
+		rects.append(_control_rect_in_canvas(_settings_menu))
+	if is_settings_overlay_visible() and _settings_overlay != null:
+		rects.append(_control_rect_in_canvas(_settings_overlay))
+	_canvas.set_touch_block_rects(rects)
+
+
+## 把 LevelPlay 子控件矩形换算到画布局部坐标；脱离场景树时用场景偏移，
+## 在树内用全局坐标（T-035 返工 P2-1 测试与真机共用）。
+func _control_rect_in_canvas(control: Control) -> Rect2:
+	if control == null or _canvas == null:
+		return Rect2()
+	var position: Vector2
+	var size: Vector2
+	if is_inside_tree() and control.is_inside_tree() and _canvas.is_inside_tree():
+		position = control.global_position - _canvas.global_position
+		size = control.size
+	else:
+		position = Vector2(control.offset_left, control.offset_top) - Vector2(_canvas.offset_left, _canvas.offset_top)
+		size = Vector2(control.offset_right - control.offset_left, control.offset_bottom - control.offset_top)
+	return Rect2(position, size)
+
+
+## 「返回主页」：清空待进入关卡、把 Router 栈退回根后回主菜单；无 Router/场景树时安全返回。
+func _on_menu_home_pressed() -> void:
+	close_settings_menu()
+	var app = _get_app_state()
+	if app != null:
+		app.clear_pending_level()
+	var router = _get_router()
+	if router != null:
+		# 回主页视为回到根页面：清掉中间栈，避免主页按返回又回到玩法。
+		while router.can_go_back():
+			router.back()
+		if router.open("main_menu"):
+			return
+	if is_inside_tree():
+		get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
+
+
+## 「设置」：在关卡内打开设置弹层，关闭后保留画布与关卡状态（T-035 返工 P2-3）。
+func _on_menu_settings_pressed() -> void:
+	open_settings_overlay()
+
+
+func _on_menu_close_pressed() -> void:
+	close_settings_menu()
+
+
+## Esc 统一拦截（T-035 返工 P2-2）：设置弹层 > 齿轮菜单 > 详情栏；
+## 关闭面板后消费事件，不让 Router 返回关卡选择、不丢当前会话。
+func handle_escape() -> bool:
+	if is_settings_overlay_visible():
+		close_settings_overlay()
+		return true
+	if is_settings_menu_visible():
+		close_settings_menu()
+		return true
+	if _canvas != null and _canvas.has_method("is_inspector_visible") and _canvas.is_inspector_visible():
+		if _canvas.has_method("close_inspector_and_commit"):
+			_canvas.close_inspector_and_commit()
+		elif _canvas.has_method("clear_selection"):
+			_canvas.clear_selection()
+		return true
+	return false
+
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var key_event: InputEventKey = event
+	if not key_event.pressed or key_event.echo:
+		return
+	if key_event.keycode != KEY_ESCAPE:
+		return
+	if not handle_escape():
+		return
+	if is_inside_tree():
+		var viewport: Viewport = get_viewport()
+		if viewport != null:
+			viewport.set_input_as_handled()
 
 
 ## 顶栏「?」切换帮助面板（图标目标 + 完整提示 + 真值表），再点关闭。
@@ -791,7 +1045,43 @@ func _get_router() -> Node:
 	return get_node_or_null("/root/Router")
 
 
+# ---------------------------------------------------------------------------
+# 可见拒绝提示（T-023 / AC-002-13）
+# ---------------------------------------------------------------------------
+
+func _process(_delta: float) -> void:
+	expire_transient_status(Time.get_ticks_msec())
+
+
+## 画布拒绝放置时显示可见原因；成功态下不覆盖成功反馈。
+func _on_placement_rejected(message: String) -> void:
+	if _success_achieved:
+		return
+	_show_transient_status(message)
+
+
+func _show_transient_status(message: String) -> void:
+	_set_status(message)
+	_transient_message = message
+	_transient_until_ms = Time.get_ticks_msec() + STATUS_CLEAR_MS
+
+
+## 到点清除短提示（主循环与测试共用），不误清成功/其他文案。
+func expire_transient_status(now_ms: int) -> void:
+	if _transient_message == "":
+		return
+	if now_ms < _transient_until_ms:
+		return
+	if _success_achieved:
+		return
+	if _status_label != null and _status_label.text == _transient_message:
+		_status_label.text = ""
+	_transient_message = ""
+
+
 func _set_status(text: String) -> void:
+	if text != _transient_message:
+		_transient_message = ""
 	if _status_label != null:
 		_status_label.text = text
 

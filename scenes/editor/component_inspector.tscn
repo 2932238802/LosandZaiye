@@ -1,0 +1,251 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/editor/component_inspector.gd" id="1_script"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_note_normal"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+bg_color = Color(1, 1, 1, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 0
+corner_radius_top_right = 0
+corner_radius_bottom_right = 0
+corner_radius_bottom_left = 0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_note_focus"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+bg_color = Color(0.9137255, 0.92156863, 0.90588236, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 0
+corner_radius_top_right = 0
+corner_radius_bottom_right = 0
+corner_radius_bottom_left = 0
+
+[node name="ComponentInspector" type="Panel"]
+visible = false
+custom_minimum_size = Vector2(200, 200)
+mouse_filter = 0
+script = ExtResource("1_script")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 4
+
+[node name="Root" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Header" type="HBoxContainer" parent="Margin/Root"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="Margin/Root/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "元件详情"
+vertical_alignment = 1
+
+[node name="CloseButton" type="Button" parent="Margin/Root/Header"]
+layout_mode = 2
+custom_minimum_size = Vector2(44, 44)
+tooltip_text = "关闭详情 (Esc)"
+theme_type_variation = &"SecondaryButton"
+text = "×"
+
+[node name="Scroll" type="ScrollContainer" parent="Margin/Root"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Content" type="VBoxContainer" parent="Margin/Root/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="BasicHeader" type="Label" parent="Margin/Root/Scroll/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
+theme_override_font_sizes/font_size = 12
+text = "基础"
+
+[node name="BasicGrid" type="GridContainer" parent="Margin/Root/Scroll/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 2
+columns = 2
+
+[node name="IdName" type="Label" parent="Margin/Root/Scroll/Content/BasicGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
+theme_override_font_sizes/font_size = 12
+text = "ID"
+
+[node name="IdValue" type="Label" parent="Margin/Root/Scroll/Content/BasicGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "-"
+horizontal_alignment = 2
+autowrap_mode = 3
+
+[node name="TypeName" type="Label" parent="Margin/Root/Scroll/Content/BasicGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
+theme_override_font_sizes/font_size = 12
+text = "类型"
+
+[node name="TypeValue" type="Label" parent="Margin/Root/Scroll/Content/BasicGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "-"
+horizontal_alignment = 2
+
+[node name="PositionName" type="Label" parent="Margin/Root/Scroll/Content/BasicGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
+theme_override_font_sizes/font_size = 12
+text = "位置"
+
+[node name="PositionValue" type="Label" parent="Margin/Root/Scroll/Content/BasicGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "-"
+horizontal_alignment = 2
+
+[node name="RotationName" type="Label" parent="Margin/Root/Scroll/Content/BasicGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
+theme_override_font_sizes/font_size = 12
+text = "旋转"
+
+[node name="RotationValue" type="Label" parent="Margin/Root/Scroll/Content/BasicGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "0°"
+horizontal_alignment = 2
+
+[node name="BasicSeparator" type="HSeparator" parent="Margin/Root/Scroll/Content"]
+layout_mode = 2
+
+[node name="PortHeader" type="Label" parent="Margin/Root/Scroll/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
+theme_override_font_sizes/font_size = 12
+text = "端口"
+
+[node name="PortGrid" type="GridContainer" parent="Margin/Root/Scroll/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 2
+columns = 2
+
+[node name="StateName" type="Label" parent="Margin/Root/Scroll/Content/PortGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
+theme_override_font_sizes/font_size = 12
+text = "状态"
+
+[node name="StateValue" type="Label" parent="Margin/Root/Scroll/Content/PortGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "-"
+horizontal_alignment = 2
+
+[node name="PortsName" type="Label" parent="Margin/Root/Scroll/Content/PortGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
+theme_override_font_sizes/font_size = 12
+text = "端口"
+
+[node name="PortsValue" type="Label" parent="Margin/Root/Scroll/Content/PortGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "-"
+horizontal_alignment = 2
+autowrap_mode = 3
+
+[node name="PortSeparator" type="HSeparator" parent="Margin/Root/Scroll/Content"]
+layout_mode = 2
+
+[node name="NoteHeader" type="Label" parent="Margin/Root/Scroll/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
+theme_override_font_sizes/font_size = 12
+text = "备注"
+
+[node name="NoteEdit" type="LineEdit" parent="Margin/Root/Scroll/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+theme_override_colors/font_color = Color(0.06666667, 0.07450981, 0.08235294, 1)
+theme_override_colors/font_placeholder_color = Color(0.37254903, 0.4, 0.4392157, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_note_normal")
+theme_override_styles/focus = SubResource("StyleBoxFlat_note_focus")
+placeholder_text = "备注（最多 40 字）"
+max_length = 40
+
+[node name="NoteError" type="Label" parent="Margin/Root/Scroll/Content"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8509804, 0.1882353, 0.14509805, 1)
+theme_override_font_sizes/font_size = 12
+text = ""
+autowrap_mode = 3
+
+[node name="RotateRow" type="HBoxContainer" parent="Margin/Root/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RotateCcw" type="Button" parent="Margin/Root/Scroll/Content/RotateRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+tooltip_text = "逆时针旋转 90° (Shift+R)"
+theme_type_variation = &"SecondaryButton"
+text = "↺ 逆转"
+
+[node name="RotateCw" type="Button" parent="Margin/Root/Scroll/Content/RotateRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+tooltip_text = "顺时针旋转 90° (R)"
+theme_type_variation = &"SecondaryButton"
+text = "↻ 顺转"
+
+[node name="HintLabel" type="Label" parent="Margin/Root/Scroll/Content"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
+theme_override_font_sizes/font_size = 12
+text = "R 顺转 · Shift+R 逆转 · Esc 关闭"
+autowrap_mode = 3

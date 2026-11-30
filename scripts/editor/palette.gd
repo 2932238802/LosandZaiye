@@ -24,9 +24,14 @@ const ENTRY_ORDER: Array[String] = [
 ## 保证单列 6 项完整落在元件栏区域内，不再压住下方目标真值表。
 const ENTRY_MIN_SIZE: Vector2 = Vector2(160, 44)
 const ENTRY_SEPARATION: int = 4
+## T-023 / AC-002-13：关卡白名单为空（如 L01 只需连线）时的短提示。
+const EMPTY_FILTER_HINT: String = "本关只需连线"
 
 var _entries: Array = []
 var _built: bool = false
+var _hint_label: Label = null
+## 是否处于关卡白名单过滤状态；默认（编辑器/自由创造）全部可见。
+var _filter_active: bool = false
 
 
 func _ready() -> void:
@@ -45,6 +50,15 @@ func ensure_entries() -> void:
 		entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		add_child(entry)
 		_entries.append(entry)
+	# T-023：空白名单时显示一句短提示，保持 T-031 少文字风格。
+	_hint_label = Label.new()
+	_hint_label.text = EMPTY_FILTER_HINT
+	_hint_label.visible = false
+	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint_label.add_theme_font_size_override("font_size", 14)
+	_hint_label.add_theme_color_override("font_color", PixelStyle.TEXT_SECONDARY)
+	add_child(_hint_label)
 
 
 func get_entry_count() -> int:
@@ -68,9 +82,60 @@ func get_entry(component_type: String) -> Variant:
 	return null
 
 
-## 校验类型后广播拖拽开始；未知类型不广播并返回 false。
+# ---------------------------------------------------------------------------
+# 关卡白名单过滤（T-023 / AC-002-13）
+# ---------------------------------------------------------------------------
+
+## 按关卡 `allowed_components` 只显示/启用白名单内条目；空列表保持 6 项数据但全部隐藏。
+func set_allowed_types(allowed_types: Array) -> void:
+	ensure_entries()
+	_filter_active = true
+	var allowed: Dictionary = {}
+	for component_type in allowed_types:
+		allowed[String(component_type)] = true
+	for entry in _entries:
+		entry.set_enabled(allowed.has(entry.component_type))
+	_hint_label.visible = allowed.is_empty()
+
+
+## 撤销过滤（自由创造/编辑器）：六项全部可见可拖，隐藏提示。
+func show_all_types() -> void:
+	ensure_entries()
+	_filter_active = false
+	for entry in _entries:
+		entry.set_enabled(true)
+	_hint_label.visible = false
+
+
+func get_visible_entry_types() -> Array[String]:
+	ensure_entries()
+	var types: Array[String] = []
+	for entry in _entries:
+		if entry.is_enabled():
+			types.append(entry.component_type)
+	return types
+
+
+func is_filter_active() -> bool:
+	return _filter_active
+
+
+func is_hint_visible() -> bool:
+	ensure_entries()
+	return _hint_label != null and _hint_label.visible
+
+
+func get_hint_text() -> String:
+	ensure_entries()
+	return _hint_label.text if _hint_label != null else ""
+
+
+## 校验类型后广播拖拽开始；未知或当前关卡不允许的类型不广播并返回 false。
 func request_drag(component_type: String) -> bool:
 	if not ComponentRegistry.is_known_type(component_type):
+		return false
+	var entry: Variant = get_entry(component_type)
+	if entry != null and not entry.is_enabled():
 		return false
 	component_drag_started.emit(component_type)
 	return true
@@ -80,6 +145,7 @@ class PaletteEntry extends Control:
 	var component_type: String = ""
 	var _palette = null
 	var _hovered: bool = false
+	var _enabled: bool = true
 
 	func _init(type: String, palette) -> void:
 		component_type = type
@@ -88,6 +154,17 @@ class PaletteEntry extends Control:
 		mouse_default_cursor_shape = Control.CURSOR_DRAG
 		mouse_entered.connect(_on_hover_changed.bind(true))
 		mouse_exited.connect(_on_hover_changed.bind(false))
+
+	## 关卡过滤：隐藏并禁用条目；隐藏项不接收输入，也不能作为拖拽来源。
+	func set_enabled(enabled: bool) -> void:
+		_enabled = enabled
+		visible = enabled
+		mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+		mouse_default_cursor_shape = Control.CURSOR_DRAG if enabled else Control.CURSOR_ARROW
+		queue_redraw()
+
+	func is_enabled() -> bool:
+		return _enabled
 
 	func _on_hover_changed(hovered: bool) -> void:
 		_hovered = hovered

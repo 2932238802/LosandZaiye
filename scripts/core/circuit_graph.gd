@@ -17,6 +17,10 @@ const SCHEMA_VERSION: int = 1
 const DOCUMENT_KIND: String = "circuit"
 const NAME_MAX_LENGTH: int = 40
 const AUTHOR_MAX_LENGTH: int = 24
+## 元件备注（T-035 / AC-004-7）：可选、默认空、长度受限、拒绝控制字符。
+const NOTE_MAX_LENGTH: int = 40
+## 元件旋转四态（T-035 / AC-002-19 / D-026）：只允许 0/90/180/270。
+const ROTATION_VALUES: Array[int] = [0, 90, 180, 270]
 ## 元件占位（T-020 / 03-design §6.2）：64×64 元件在 32px 网格上占 2×2 格，
 ## pos 是左上角格坐标。只做占位查询，不强制 add_component/from_dict 拒绝重叠：
 ## 关卡预置与旧存档允许固定元件占位，编辑器的放置/移动由 Canvas 层调用本类校验。
@@ -59,6 +63,21 @@ static func validate_name(value: String) -> String:
 
 static func validate_author(value: String) -> String:
 	return _validate_display_text(value, "作者名", AUTHOR_MAX_LENGTH)
+
+
+## 备注只限长度与控制字符（T-035 / AC-004-7）；允许中文、空格与常见标点。
+static func validate_note(value: String) -> String:
+	if value.length() > NOTE_MAX_LENGTH:
+		return "备注超过最大长度 %d（实际 %d）" % [NOTE_MAX_LENGTH, value.length()]
+	for index in range(value.length()):
+		var code: int = value.unicode_at(index)
+		if code < 32 or code == 127:
+			return "备注含控制字符（第 %d 个字符，U+%04X）" % [index, code]
+	return ""
+
+
+static func is_valid_rotation(value: int) -> bool:
+	return ROTATION_VALUES.has(value)
 
 
 static func _validate_display_text(value: String, label: String, max_length: int) -> String:
@@ -114,6 +133,8 @@ func add_component(
 		return "元件 id 重复：%s" % component_id
 	if ComponentRegistryScript.get_def(component_type) == null:
 		return "未知元件类型：%s" % component_type
+	if not is_valid_rotation(rotation):
+		return "rotation 必须是 0/90/180/270（实际 %d）" % rotation
 	var grid_pos: Variant = _coerce_grid_pos(pos)
 	if grid_pos == null:
 		return "pos 必须是网格整数坐标"
@@ -123,6 +144,7 @@ func add_component(
 		"pos": grid_pos,
 		"rotation": rotation,
 		"state": state,
+		"note": "",
 	}
 	return ""
 
@@ -164,6 +186,30 @@ func set_component_state(component_id: String, state: Variant) -> bool:
 		return false
 	component["state"] = bool(state)
 	return true
+
+
+## 写入元件备注（T-035 / AC-004-7）；成功返回 ""，校验失败返回原因且不修改原值。
+func set_component_note(component_id: String, note: String) -> String:
+	if not _components.has(component_id):
+		return "元件不存在：%s" % component_id
+	var note_error: String = validate_note(note)
+	if note_error != "":
+		return note_error
+	var component: Dictionary = _components[component_id]
+	component["note"] = note
+	return ""
+
+
+## 设置元件旋转（T-035 / AC-002-19 / D-026）：只接受 0/90/180/270。
+## 成功返回 ""，元件不存在或角度非法返回原因且不修改原值。
+func set_component_rotation(component_id: String, rotation: int) -> String:
+	if not _components.has(component_id):
+		return "元件不存在：%s" % component_id
+	if not is_valid_rotation(rotation):
+		return "rotation 必须是 0/90/180/270（实际 %d）" % rotation
+	var component: Dictionary = _components[component_id]
+	component["rotation"] = rotation
+	return ""
 
 
 func has_component(component_id: String) -> bool:
@@ -475,6 +521,8 @@ func from_dict(data: Variant) -> String:
 			if not _is_integral_number(component["rotation"]):
 				return "%s的 rotation 必须是整数" % context
 			rotation = int(component["rotation"])
+			if not is_valid_rotation(rotation):
+				return "%s的 rotation 必须是 0/90/180/270（实际 %d）" % [context, rotation]
 
 		var state: bool = false
 		if component.has("state"):
@@ -482,12 +530,23 @@ func from_dict(data: Variant) -> String:
 				return "%s的 state 必须是布尔值" % context
 			state = component["state"]
 
+		# note 可选（03-design §2.2 / AC-004-7）：旧档缺失时默认空，存在时按字符串校验。
+		var note: String = ""
+		if component.has("note"):
+			if typeof(component["note"]) != TYPE_STRING:
+				return "%s的 note 必须是字符串" % context
+			note = component["note"]
+			var note_error: String = validate_note(note)
+			if note_error != "":
+				return "%s：%s" % [context, note_error]
+
 		temp_components[component_id] = {
 			"id": component_id,
 			"type": component_type,
 			"pos": Vector2i(int(x_field[1]), int(y_field[1])),
 			"rotation": rotation,
 			"state": state,
+			"note": note,
 		}
 
 	if not document.has("wires"):
@@ -596,6 +655,9 @@ func _component_to_dict(component: Dictionary) -> Dictionary:
 	var definition: Variant = ComponentRegistryScript.get_def(component["type"])
 	if definition != null and definition.stateful:
 		item["state"] = component["state"]
+	var note: String = String(component.get("note", ""))
+	if note != "":
+		item["note"] = note
 	return item
 
 

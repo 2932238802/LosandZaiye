@@ -291,6 +291,17 @@ func test_free_play_graduation_feedback_once_and_seed_circuit() -> void:
 
 	var title := scene.get_node_or_null("Title") as Label
 	assert_true(title != null and title.text.contains("自由创造"), "标题显示自由创造")
+	# T-023：自由创造元件栏恢复全部六项，不残留关卡白名单过滤。
+	var palette = scene.get_node_or_null("Palette")
+	assert_true(palette != null, "自由创造挂载元件栏")
+	if palette != null:
+		palette.ensure_entries()
+		assert_eq(
+			",".join(palette.get_visible_entry_types()),
+			"input_switch,output_lamp,and_gate,or_gate,not_gate,xor_gate",
+			"自由创造元件栏显示全部六项"
+		)
+		assert_false(palette.is_hint_visible(), "自由创造不显示关卡提示")
 	var hint := scene.get_node_or_null("HelpPanel/HelpScroll/HelpContent/Hint") as Label
 	assert_true(hint != null and hint.text.contains("不会失败"), "提示自由模式不计失败")
 	assert_true(hint != null and not hint.visible, "自由模式默认也隐藏长提示")

@@ -392,6 +392,111 @@ func test_wire_waypoints_codec_round_trip() -> void:
 	done()
 
 
+## T-035 / AC-004-7、AC-002-19：元件备注与旋转的数据层、序列化与旧档兼容。
+func test_component_note_and_rotation_round_trip() -> void:
+	var graph = CircuitGraphScript.new("c-note", "备注与旋转", "tester")
+	assert_eq(graph.add_component("sw1", "input_switch", Vector2i(0, 0)), "", "添加开关")
+	assert_eq(graph.get_component("sw1")["note"], "", "备注默认空")
+	assert_eq(graph.get_component("sw1")["rotation"], 0, "旋转默认 0")
+	var add_graph = CircuitGraphScript.new()
+	assert_true(
+		add_graph.add_component("bad", "input_switch", Vector2i(1, 0), 45).contains("0/90/180/270"),
+		"add_component 拒绝非四态 rotation"
+	)
+	assert_eq(add_graph.add_component("rot", "input_switch", Vector2i(1, 0), 90), "", "add_component 接受四态 rotation")
+	assert_eq(int(add_graph.get_component("rot")["rotation"]), 90, "add_component 写入 rotation")
+
+	assert_eq(graph.set_component_note("sw1", "主开关"), "", "写入备注成功")
+	assert_eq(graph.get_component("sw1")["note"], "主开关", "备注写入模型")
+	assert_true(
+		graph.set_component_note("sw1", "a".repeat(CircuitGraphScript.NOTE_MAX_LENGTH + 1)).contains("最大长度"),
+		"超长备注被拒绝"
+	)
+	assert_eq(graph.get_component("sw1")["note"], "主开关", "拒绝后原备注不变")
+	assert_true(graph.set_component_note("sw1", "bad\nnote").contains("控制字符"), "备注拒绝控制字符")
+	assert_true(graph.set_component_note("missing", "x").contains("元件不存在"), "不存在的元件返回原因")
+	assert_eq(
+		graph.set_component_note("sw1", "a".repeat(CircuitGraphScript.NOTE_MAX_LENGTH)),
+		"",
+		"最大长度边界可接受"
+	)
+
+	assert_eq(graph.set_component_rotation("sw1", 90), "", "设置旋转 90")
+	assert_eq(graph.get_component("sw1")["rotation"], 90, "旋转写入模型")
+	assert_true(graph.set_component_rotation("sw1", 45).contains("0/90/180/270"), "非法旋转被拒绝")
+	assert_eq(graph.get_component("sw1")["rotation"], 90, "非法旋转不改原值")
+	assert_true(graph.set_component_rotation("missing", 90).contains("元件不存在"), "旋转不存在的元件失败")
+
+	var document: Dictionary = graph.to_dict()
+	assert_eq(document["components"][0]["rotation"], 90, "to_dict 输出 rotation")
+	assert_eq(document["components"][0]["note"], "a".repeat(CircuitGraphScript.NOTE_MAX_LENGTH), "to_dict 输出 note")
+	var restored = CircuitGraphScript.new()
+	assert_eq(restored.from_dict(JSON.parse_string(JSON.stringify(document))), "", "含备注/旋转可反序列化")
+	assert_eq(
+		restored.get_component("sw1")["note"],
+		"a".repeat(CircuitGraphScript.NOTE_MAX_LENGTH),
+		"备注 JSON round-trip"
+	)
+	assert_eq(restored.get_component("sw1")["rotation"], 90, "旋转 JSON round-trip")
+	assert_eq(JSON.stringify(restored.to_dict()), JSON.stringify(document), "备注/旋转 round-trip 相等")
+
+	# 旧存档无 note/rotation 字段：默认空与 0，不报错。
+	var legacy: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}},
+	], [])
+	var legacy_graph = CircuitGraphScript.new()
+	assert_eq(legacy_graph.from_dict(legacy), "", "旧档无 note/rotation 可读取")
+	assert_eq(legacy_graph.get_component("sw1")["note"], "", "缺失 note 默认为空")
+	assert_eq(legacy_graph.get_component("sw1")["rotation"], 0, "缺失 rotation 默认为 0")
+
+	# 空备注是可选字段：不写入序列化，避免旧档无谓膨胀。
+	var empty_graph = CircuitGraphScript.new()
+	empty_graph.add_component("sw1", "input_switch", Vector2i(0, 0))
+	assert_false(empty_graph.to_dict()["components"][0].has("note"), "空备注不写入可选字段")
+
+	var wrong_note: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}, "note": 5},
+	], [])
+	assert_true(
+		CircuitGraphScript.new().from_dict(wrong_note).contains("note 必须是字符串"),
+		"反序列化拒绝非字符串备注"
+	)
+	var long_note: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}, "note": "a".repeat(41)},
+	], [])
+	assert_true(
+		CircuitGraphScript.new().from_dict(long_note).contains("最大长度"),
+		"反序列化拒绝超长备注"
+	)
+	var bad_rotation: Dictionary = _base_document([
+		{"id": "sw1", "type": "input_switch", "pos": {"x": 0, "y": 0}, "rotation": 45},
+	], [])
+	assert_true(
+		CircuitGraphScript.new().from_dict(bad_rotation).contains("0/90/180/270"),
+		"反序列化拒绝非四态旋转"
+	)
+	done()
+
+
+## T-035：作品码保留 note 与 rotation（AC-004-7 / AC-002-19）。
+func test_component_note_and_rotation_codec_round_trip() -> void:
+	var graph = CircuitGraphScript.new("c-note-code", "作品码备注", "tester")
+	graph.add_component("sw1", "input_switch", Vector2i(0, 0))
+	graph.add_component("lamp1", "output_lamp", Vector2i(2, 1))
+	graph.connect_ports("sw1", "out", "lamp1", "in")
+	assert_eq(graph.set_component_note("lamp1", "输出灯"), "", "写入备注")
+	assert_eq(graph.set_component_rotation("lamp1", 270), "", "写入旋转")
+
+	var encoded: Dictionary = CodecScript.encode_doc(graph)
+	assert_true(bool(encoded["ok"]), "含备注/旋转可生成作品码")
+	var decoded: Dictionary = CodecScript.decode_doc(encoded["code"])
+	assert_true(bool(decoded["ok"]), "含备注/旋转作品码可解码")
+	var lamp: Variant = decoded["doc"].get_component("lamp1")
+	assert_eq(String(lamp["note"]), "输出灯", "作品码保留备注")
+	assert_eq(int(lamp["rotation"]), 270, "作品码保留旋转")
+	done()
+
+
 func _base_document(components: Array = [], wires: Array = []) -> Dictionary:
 	return {
 		"schema_version": 1,

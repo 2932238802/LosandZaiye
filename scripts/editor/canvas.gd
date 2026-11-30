@@ -28,6 +28,7 @@ const WireViewScript = preload("res://scripts/editor/wire_view.gd")
 const SelectionScript = preload("res://scripts/editor/selection.gd")
 const UndoStackScript = preload("res://scripts/editor/undo_stack.gd")
 const ComponentViewScene = preload("res://scenes/editor/component_view.tscn")
+const ComponentInspectorScene = preload("res://scenes/editor/component_inspector.tscn")
 const InputRouterScript = preload("res://scripts/editor/input_router.gd")
 const SaveManagerScript = preload("res://scripts/persistence/save_manager.gd")
 
@@ -46,6 +47,22 @@ const MERGE_EPS: float = 0.001
 const DOUBLE_TAP_MS: int = 350
 const DOUBLE_TAP_SLOP: float = 24.0
 const HANDLE_MODE: String = "wire_handle"
+## 无限平移安全边界（T-034 / AC-002-17 / D-024）：不再按内容包围盒钳制，
+## 仅保留极大范围防止极端值导致浮点精度问题；正常扩展不受此限制。
+const PAN_LIMIT: float = 1000000.0
+## 「适应内容」时内容四周留白（T-034 / AC-002-17）。
+const FIT_PADDING: float = 32.0
+## 「适应内容」按钮尺寸与距画布边缘的留白（T-034）；用于布局与触摸命中同一来源。
+const FIT_BUTTON_SIZE: float = 44.0
+const FIT_BUTTON_MARGIN: float = 12.0
+## 元件详情栏（T-035 / AC-002-18 / D-025）：右侧覆盖画布，宽度约 200px；
+## 顶部让开 Fit 按钮（12+44），底部留 12px。位置与触摸过滤共用 get_inspector_rect()。
+const INSPECTOR_WIDTH: float = 200.0
+const INSPECTOR_MARGIN: float = 12.0
+## 详情栏从画布顶部开始；打开时 Fit 按钮向左让位（见 _layout_fit_button），
+## 因此详情栏可用满高、且不遮挡 Fit。底部留 8px。
+const INSPECTOR_TOP: float = 12.0
+const INSPECTOR_BOTTOM_MARGIN: float = 8.0
 const UNDO_LIMIT: int = 20
 const DOCUMENT_ID: String = "canvas"
 const DOCUMENT_NAME: String = "未命名"
@@ -67,6 +84,13 @@ var _ready_done: bool = false
 var _zoom: float = 1.0
 var _pan: Vector2 = Vector2.ZERO
 var _component_seq: int = 0
+## 「适应内容」图标按钮（T-034 / AC-002-17）：画布内右上角，触屏可点。
+var _fit_button: Button = null
+## 元件详情栏（T-035 / AC-002-18）：画布内右侧覆盖层，选中元件时显示。
+var _inspector: Variant = null
+## 宿主 UI（齿轮菜单/设置弹层）在画布局部坐标中的触摸屏蔽矩形（T-035 返工 P2-1）。
+## 首次按下落在这些矩形内时画布不处理，避免触摸穿透到下方元件/开关。
+var _touch_block_rects: Array[Rect2] = []
 
 var _panning: bool = false
 var _pan_button: int = MOUSE_BUTTON_NONE
@@ -151,6 +175,8 @@ func ensure_ready() -> void:
 		graph_changed.connect(_on_graph_changed)
 	_undo.reset(_snapshot())
 	_apply_world_transform()
+	_create_fit_button()
+	_create_inspector()
 	resized.connect(_on_resized)
 
 
@@ -198,6 +224,82 @@ func get_zoom() -> float:
 
 func get_pan() -> Vector2:
 	return _pan
+
+
+## 「适应内容」按钮（T-034 / AC-002-17）；供测试与宿主场景断言/摆放。
+func get_fit_button() -> Button:
+	ensure_ready()
+	return _fit_button
+
+
+## 「适应内容」按钮当前是否可见（控件随 Canvas 场景生效，关卡/编辑器共用）。
+func is_fit_button_visible() -> bool:
+	return _fit_button != null and is_instance_valid(_fit_button) and _fit_button.visible
+
+
+## 宿主 UI（齿轮菜单）打开时临时隐藏 Fit，避免组合态遮挡（T-035 返工 2）。
+func set_fit_button_visible(shown: bool) -> void:
+	if _fit_button == null or not is_instance_valid(_fit_button):
+		return
+	_fit_button.visible = shown
+	if shown:
+		_layout_fit_button()
+	queue_redraw()
+
+
+## 「适应内容」按钮在画布局部坐标中的矩形（T-034）：触摸命中与按钮锚点布局共用同一
+## 计算，避免依赖尚未完成的 Control 布局导致命中区域漂移。
+func get_fit_button_rect() -> Rect2:
+	var view_size: Vector2 = _viewport_size()
+	var shift: float = INSPECTOR_WIDTH + INSPECTOR_MARGIN if is_inspector_visible() else 0.0
+	var left: float = view_size.x - FIT_BUTTON_MARGIN - FIT_BUTTON_SIZE - shift
+	return Rect2(
+		Vector2(left, FIT_BUTTON_MARGIN),
+		Vector2(FIT_BUTTON_SIZE, FIT_BUTTON_SIZE)
+	)
+
+
+## 元件详情栏（T-035 / AC-002-18）；供测试与宿主查询。
+func get_inspector() -> Variant:
+	ensure_ready()
+	return _inspector
+
+
+func is_inspector_visible() -> bool:
+	return _inspector != null and is_instance_valid(_inspector) and _inspector.visible
+
+
+## 详情栏在画布局部坐标中的矩形（T-035）：布局与触摸命中共用同一计算。
+func get_inspector_rect() -> Rect2:
+	var view_size: Vector2 = _viewport_size()
+	var left: float = view_size.x - INSPECTOR_MARGIN - INSPECTOR_WIDTH
+	var top: float = INSPECTOR_TOP
+	var bottom: float = maxf(top, view_size.y - INSPECTOR_BOTTOM_MARGIN)
+	return Rect2(Vector2(left, top), Vector2(INSPECTOR_WIDTH, bottom - top))
+
+
+## 由宿主场景设置画布上的触摸屏蔽矩形（画布局部坐标，T-035 返工 P2-1）。
+## 典型来源：齿轮菜单、关卡内设置弹层；空数组表示不屏蔽。
+func set_touch_block_rects(rects: Array) -> void:
+	_touch_block_rects.clear()
+	for raw_rect in rects:
+		if typeof(raw_rect) != TYPE_RECT2:
+			continue
+		var rect: Rect2 = raw_rect
+		if rect.size.x > 0.0 and rect.size.y > 0.0:
+			_touch_block_rects.append(rect)
+
+
+func get_touch_block_rects() -> Array:
+	return _touch_block_rects.duplicate()
+
+
+## 画布局部坐标是否落在宿主 UI 屏蔽矩形内。
+func is_touch_blocked(local_position: Vector2) -> bool:
+	for rect in _touch_block_rects:
+		if rect.has_point(local_position):
+			return true
+	return false
 
 
 func get_last_message() -> String:
@@ -536,6 +638,11 @@ func get_active_touch_count() -> int:
 	return _router.get_active_touch_count()
 
 
+## 指定触摸索引是否仍被 InputRouter 跟踪（诊断与测试用，T-034 触摸过滤回归）。
+func is_touch_tracked(index: int) -> bool:
+	return _router.is_touch_tracked(index)
+
+
 ## 复位所有临时指针/拖拽状态但不改已提交的图（T-022 / AC-005-5）。
 ## 未提交的拖动回退到起手格、连线预览清除、触摸索引清空；不记撤销、不求值、无提示。
 ## 切后台时调用，避免系统回收后残留触摸索引把下一次触摸误判为双指。
@@ -604,13 +711,23 @@ func set_level_rules(locked_component_ids: Array, allowed_component_types: Array
 		_allowed_types.append(String(component_type))
 
 
+## 撤销关卡规则（自由创造）：恢复为不限制元件类型、无锁定元件。
+func clear_level_rules() -> void:
+	_level_rules_enabled = false
+	_locked_components.clear()
+	_allowed_types.clear()
+
+
 ## 载入整张电路图（关卡预置/外部快照）并重建视图与撤销基线。
 ## 成功返回 ""；失败返回原因且保持原图不变。
 func load_graph(snapshot: Dictionary) -> String:
 	ensure_ready()
+	# 整图载入/关卡重置：屏蔽备注写回，避免旧详情栏文本污染新图（T-035 返工 P1）。
+	_set_note_save_suppressed(true)
 	var error: String = _graph.from_dict(snapshot)
 	if error != "":
 		_last_message = error
+		_set_note_save_suppressed(false)
 		return error
 	_selection.clear()
 	_connecting = false
@@ -627,6 +744,7 @@ func load_graph(snapshot: Dictionary) -> String:
 	graph_changed.emit()
 	selection_changed.emit()
 	queue_redraw()
+	_set_note_save_suppressed(false)
 	return ""
 
 
@@ -641,7 +759,11 @@ func add_component(component_type: String, grid_pos: Vector2i, record_undo: bool
 		_last_message = "未知元件类型：%s" % component_type
 		return ""
 	if _level_rules_enabled and not _allowed_types.has(component_type):
-		_last_message = "本关不允许放置该元件：%s" % component_type
+		# T-023 / AC-002-13：绕过元件栏直接调用也要拒绝，并让宿主场景显示可见原因。
+		# 不走 _reject_placement 的去抖，保证提示清除后再次尝试仍能看到原因。
+		var message: String = "本关不允许放置该元件：%s" % ComponentRegistry.get_display_name(component_type)
+		_last_message = message
+		placement_rejected.emit(message)
 		return ""
 	if not _graph.can_place_at(grid_pos):
 		_reject_placement("该位置已被占用，无法放置元件")
@@ -729,6 +851,7 @@ func set_component_state(component_id: String, state: bool, record_undo: bool = 
 	else:
 		# 不记撤销时不会发 graph_changed，但下游灯/导线仍须跟着开关变化。
 		_request_evaluation()
+	_refresh_inspector()
 	queue_redraw()
 	return true
 
@@ -751,6 +874,78 @@ func get_component_state(component_id: String) -> bool:
 	if component == null:
 		return false
 	return bool(component.get("state", false))
+
+
+## 写入元件备注（T-035 / AC-002-18 / AC-004-7）：失焦/回车入口，一次保存记一步撤销。
+## 备注不变时不产生多余撤销步；校验失败返回 false 且模型不变。
+func set_component_note(component_id: String, note: String) -> bool:
+	ensure_ready()
+	var component: Variant = _graph.get_component(component_id)
+	if component == null:
+		_last_message = "元件不存在：%s" % component_id
+		return false
+	if String(component.get("note", "")) == note:
+		return true
+	var error: String = _graph.set_component_note(component_id, note)
+	if error != "":
+		_last_message = error
+		return false
+	_commit_undo()
+	_refresh_inspector()
+	_last_message = "已保存备注"
+	queue_redraw()
+	return true
+
+
+## 旋转元件（T-035 / AC-002-19 / D-026）：delta_steps 为 90° 步数（正=顺时针）。
+## 端口位置随视图旋转，导线重路由，命中热区读取同一端口坐标；记一步撤销。
+func rotate_component(component_id: String, delta_steps: int) -> bool:
+	ensure_ready()
+	var component: Variant = _graph.get_component(component_id)
+	if component == null:
+		_last_message = "元件不存在：%s" % component_id
+		return false
+	if delta_steps == 0:
+		return false
+	var current: int = int(component.get("rotation", 0))
+	var next: int = _normalize_rotation(current + delta_steps * 90)
+	if next == current:
+		return false
+	var error: String = _graph.set_component_rotation(component_id, next)
+	if error != "":
+		_last_message = error
+		return false
+	var view: Variant = _views.get(component_id, null)
+	if view != null and is_instance_valid(view):
+		view.set_view_rotation(next)
+	_refresh_wires()
+	_commit_undo()
+	_refresh_inspector()
+	_last_message = "已旋转到 %d°" % next
+	queue_redraw()
+	return true
+
+
+static func _normalize_rotation(value: int) -> int:
+	return ((value % 360) + 360) % 360
+
+
+## 清空选择（T-035：点空白/选导线/Esc 隐藏详情栏共用入口）。
+func clear_selection() -> void:
+	ensure_ready()
+	_selection.clear()
+	_apply_selection_visuals()
+	selection_changed.emit()
+	queue_redraw()
+
+
+## 关闭详情栏并先提交未失焦备注（T-035 返工 2：Esc / 关闭 × 不丢输入）。
+## 提交仍受详情栏内部「同一元件 + 文本变化 + 未抑制」约束。
+func close_inspector_and_commit() -> void:
+	ensure_ready()
+	if _inspector != null and is_instance_valid(_inspector) and _inspector.has_method("commit_note"):
+		_inspector.commit_note()
+	clear_selection()
 
 
 func select_wire(wire_id: String) -> void:
@@ -970,6 +1165,115 @@ func set_pan(new_pan: Vector2) -> void:
 	queue_redraw()
 
 
+## 适应内容（T-034 / AC-002-17 / D-024）：把全部元件包围盒居中框入视口，
+## 四周留 FIT_PADDING；缩放限制在 0.5×–2.0×。空图恢复 zoom=1、pan=0。
+## 内容被平移到任意空白区后，用本方法可一键找回，不依赖平移钳制。
+func fit_content_to_view() -> void:
+	ensure_ready()
+	var view_size: Vector2 = _viewport_size()
+	if _views.is_empty():
+		_zoom = 1.0
+		_pan = Vector2.ZERO
+		_apply_world_transform()
+		queue_redraw()
+		return
+	var content: Rect2 = _get_content_world_rect()
+	var padded: Rect2 = content.grow(FIT_PADDING)
+	var fit_zoom: float = minf(
+		view_size.x / maxf(padded.size.x, 1.0),
+		view_size.y / maxf(padded.size.y, 1.0)
+	)
+	_zoom = clampf(fit_zoom, ZOOM_MIN, ZOOM_MAX)
+	_pan = view_size * 0.5 - content.get_center() * _zoom
+	_clamp_pan()
+	_apply_world_transform()
+	queue_redraw()
+
+
+## 创建画布内右上角的「适应内容」图标按钮（只建一次，幂等）。
+func _create_fit_button() -> void:
+	if _fit_button != null and is_instance_valid(_fit_button):
+		return
+	_fit_button = Button.new()
+	_fit_button.name = "FitButton"
+	_fit_button.text = "⤢"
+	_fit_button.tooltip_text = "适应内容 (F)"
+	_fit_button.theme_type_variation = &"SecondaryButton"
+	# 不抢焦点：键盘 F/Home 始终交给画布处理（AC-002-17）。
+	_fit_button.focus_mode = Control.FOCUS_NONE
+	_fit_button.custom_minimum_size = Vector2(FIT_BUTTON_SIZE, FIT_BUTTON_SIZE)
+	_fit_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_fit_button.pressed.connect(_on_fit_button_pressed)
+	add_child(_fit_button)
+	_layout_fit_button()
+
+
+## 详情栏打开时把 Fit 按钮向左移一个详情栏宽度，避免被覆盖（T-035 返工）。
+func _layout_fit_button() -> void:
+	if _fit_button == null or not is_instance_valid(_fit_button):
+		return
+	var shift: float = INSPECTOR_WIDTH + INSPECTOR_MARGIN if is_inspector_visible() else 0.0
+	_fit_button.offset_left = -FIT_BUTTON_MARGIN - FIT_BUTTON_SIZE - shift
+	_fit_button.offset_top = FIT_BUTTON_MARGIN
+	_fit_button.offset_right = -FIT_BUTTON_MARGIN - shift
+	_fit_button.offset_bottom = FIT_BUTTON_MARGIN + FIT_BUTTON_SIZE
+
+
+func _on_fit_button_pressed() -> void:
+	fit_content_to_view()
+	if is_inside_tree():
+		grab_focus()
+
+
+## 创建画布内右侧元件详情栏（T-035 / AC-002-18）：只建一次，编辑器/关卡共用。
+func _create_inspector() -> void:
+	if _inspector != null and is_instance_valid(_inspector):
+		return
+	_inspector = ComponentInspectorScene.instantiate()
+	if _inspector == null:
+		return
+	_inspector.name = "Inspector"
+	_inspector.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_inspector)
+	_layout_inspector()
+	if _inspector.has_signal("visibility_changed"):
+		var visibility_callable := Callable(self, "_on_inspector_visibility_changed")
+		if not _inspector.is_connected("visibility_changed", visibility_callable):
+			_inspector.connect("visibility_changed", visibility_callable)
+	if _inspector.has_method("bind_canvas"):
+		_inspector.bind_canvas(self)
+	if _inspector.has_method("hide_inspector"):
+		_inspector.hide_inspector()
+	_on_inspector_visibility_changed()
+
+
+## 详情栏显示/隐藏时让 Fit 按钮让位或复位。
+func _on_inspector_visibility_changed() -> void:
+	_layout_fit_button()
+	queue_redraw()
+
+
+## 详情栏位置与尺寸来自 get_inspector_rect()，与触摸过滤共用同一来源。
+func _layout_inspector() -> void:
+	if _inspector == null or not is_instance_valid(_inspector):
+		return
+	var rect: Rect2 = get_inspector_rect()
+	_inspector.position = rect.position
+	_inspector.size = rect.size
+
+
+## 选中元件数据变化时刷新详情栏（备注/旋转/开关状态/位置）。
+func _refresh_inspector() -> void:
+	if _inspector != null and is_instance_valid(_inspector) and _inspector.has_method("refresh"):
+		_inspector.refresh()
+
+
+## 撤销/重做/整图载入/重置期间禁止详情栏把旧备注写回模型（T-035 返工 P1）。
+func _set_note_save_suppressed(value: bool) -> void:
+	if _inspector != null and is_instance_valid(_inspector) and _inspector.has_method("set_suppress_note_save"):
+		_inspector.set_suppress_note_save(value)
+
+
 # ---------------------------------------------------------------------------
 # 元件栏对接
 # ---------------------------------------------------------------------------
@@ -1072,13 +1376,21 @@ func _input(event: InputEvent) -> void:
 
 
 ## 画布外过滤（可测，不依赖场景树）：只有「首次按下」要求落在画布内；
-## 已登记的触摸（在画布内按下）其 move/release 即使移出画布也应处理。
+## 已登记的触摸（在画布内按下）其 move/release 即使移出画布或落到「适应内容」按钮上
+## 也必须继续上报，否则 release 丢失会让 InputRouter 残留 tracked，下一指被误判双指。
 func should_handle_touch(event: InputEvent, local_position: Vector2) -> bool:
-	if Rect2(Vector2.ZERO, size).has_point(local_position):
-		return true
 	if event is InputEventScreenTouch and event.pressed:
-		return false
-	return _router.is_touch_tracked(event.index)
+		# 首次按下：按钮/详情栏/宿主 UI 区域交给控件自己处理，画布不重复消费。
+		if _fit_button != null and is_instance_valid(_fit_button) and _fit_button.visible:
+			if get_fit_button_rect().has_point(local_position):
+				return false
+		if is_inspector_visible() and get_inspector_rect().has_point(local_position):
+			return false
+		if is_touch_blocked(local_position):
+			return false
+		return Rect2(Vector2.ZERO, _viewport_size()).has_point(local_position)
+	# move/release：已登记触摸一律继续上报（不依赖当前位置，避免半途丢失）。
+	return is_touch_tracked(event.index)
 
 
 ## 把已换算到画布局部坐标的触摸交给 InputRouter 并分发（_input 与测试共用）。
@@ -1112,6 +1424,11 @@ func apply_pointer_action(action: Dictionary) -> void:
 ## 滚轮缩放与中/右键平移；左键指针动作由 InputRouter 分发。
 func _handle_mouse_button(event: InputEventMouseButton) -> void:
 	var position: Vector2 = event.position
+	# 详情栏上的滚轮不缩放画布（T-035 返工：ScrollContainer 到边界也不冒泡）。
+	if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		if is_inspector_visible() and get_inspector_rect().has_point(position):
+			accept_event()
+			return
 	match event.button_index:
 		MOUSE_BUTTON_WHEEL_UP:
 			if event.pressed:
@@ -1189,10 +1506,7 @@ func _on_pointer_press(local_position: Vector2) -> void:
 		return
 
 	_pointer_mode = ""
-	_selection.clear()
-	_apply_selection_visuals()
-	selection_changed.emit()
-	queue_redraw()
+	clear_selection()
 
 
 func _on_pointer_move(local_position: Vector2) -> void:
@@ -1364,6 +1678,23 @@ func _handle_key(event: InputEventKey) -> void:
 	if not event.pressed:
 		return
 	var key: int = event.keycode
+	# 详情栏隐藏（T-035 / AC-002-18）：Esc 先提交备注再取消选中并收起详情栏。
+	if key == KEY_ESCAPE:
+		if _selection.is_component() or is_inspector_visible():
+			close_inspector_and_commit()
+			accept_event()
+		return
+	# 旋转快捷键（T-035 / AC-002-19）：R 顺时针 / Shift+R 逆时针。
+	if key == KEY_R and not event.ctrl_pressed and not event.alt_pressed:
+		if _selection.is_component():
+			rotate_component(_selection.get_id(), -1 if event.shift_pressed else 1)
+			accept_event()
+		return
+	# 「适应内容」快捷键（T-034 / AC-002-17）：仅在画布聚焦时处理（_gui_input 已保证）。
+	if (key == KEY_F or key == KEY_HOME) and not event.ctrl_pressed and not event.alt_pressed:
+		fit_content_to_view()
+		accept_event()
+		return
 	if key == KEY_DELETE or key == KEY_BACKSPACE:
 		if delete_selected():
 			accept_event()
@@ -1397,6 +1728,8 @@ func _rebuild_component_views() -> void:
 		if not view.setup(component_type):
 			view.free()
 			continue
+		# 载入/撤销快照时恢复旋转（T-035 / AC-002-19）：端口位置随 rotation 重建。
+		view.set_view_rotation(int(component.get("rotation", 0)))
 		var grid_pos: Vector2i = component["pos"]
 		view.position = Vector2(grid_pos) * float(GRID_SIZE)
 		_component_layer.add_child(view)
@@ -1534,11 +1867,15 @@ func _apply_selection_visuals() -> void:
 
 
 func _apply_snapshot(snapshot: Dictionary) -> bool:
+	# 撤销/重做：屏蔽详情栏旧备注写回（T-035 返工 P1）。
+	_set_note_save_suppressed(true)
 	if snapshot.is_empty():
+		_set_note_save_suppressed(false)
 		return false
 	var error: String = _graph.from_dict(snapshot)
 	if error != "":
 		push_error("画布还原图快照失败：%s" % error)
+		_set_note_save_suppressed(false)
 		return false
 	_selection.clear()
 	_connecting = false
@@ -1552,6 +1889,7 @@ func _apply_snapshot(snapshot: Dictionary) -> bool:
 	_refresh_wires()
 	selection_changed.emit()
 	queue_redraw()
+	_set_note_save_suppressed(false)
 	return true
 
 
@@ -1841,21 +2179,19 @@ func _get_content_world_rect() -> Rect2:
 	return rect
 
 
-## 限制平移，保证内容不会完全移出视口（AC-002-4「内容不出界到无法找回」）。
+## 无限平移（T-034 / AC-002-17 / D-024）：不再按内容包围盒钳制，可平移到任意空白区；
+## 仅限制在 ±PAN_LIMIT 的极大安全范围内防浮点异常。内容移出视口后由
+## fit_content_to_view() 一键找回，而不是强制回弹。
 func _clamp_pan() -> void:
-	if _views.is_empty():
-		return
-	var content: Rect2 = _get_content_world_rect()
-	var view_size: Vector2 = _viewport_size()
-	var scaled_position: Vector2 = content.position * _zoom
-	var scaled_end: Vector2 = content.end * _zoom
-	_pan.x = clampf(_pan.x, -scaled_end.x, view_size.x - scaled_position.x)
-	_pan.y = clampf(_pan.y, -scaled_end.y, view_size.y - scaled_position.y)
+	_pan.x = clampf(_pan.x, -PAN_LIMIT, PAN_LIMIT)
+	_pan.y = clampf(_pan.y, -PAN_LIMIT, PAN_LIMIT)
 
 
 func _on_resized() -> void:
 	_clamp_pan()
 	_apply_world_transform()
+	_layout_inspector()
+	_layout_fit_button()
 	queue_redraw()
 
 

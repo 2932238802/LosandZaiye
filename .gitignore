@@ -16,3 +16,9 @@ desktop.ini
 # 编辑器交换文件
 *.swp
 *~
+
+# 文档用图片导入缓存（非运行时资源）
+LosAngelousDocs/assets/*.import
+
+# 非运行时 mockup 图片导入缓存
+assets/mockups/*.import

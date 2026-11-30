@@ -16,6 +16,7 @@ const EditorScene: PackedScene = preload("res://scenes/editor/editor.tscn")
 const WireViewScript = preload("res://scripts/editor/wire_view.gd")
 const UndoStackScript = preload("res://scripts/editor/undo_stack.gd")
 const ComponentRegistryScript = preload("res://scripts/core/component_registry.gd")
+const CircuitGraphScript = preload("res://scripts/core/circuit_graph.gd")
 const CircuitEvaluatorScript = preload("res://scripts/core/circuit_evaluator.gd")
 const LevelDefScript = preload("res://scripts/levels/level_def.gd")
 const TruthTableCheckerScript = preload("res://scripts/levels/truth_table_checker.gd")
@@ -472,6 +473,33 @@ func test_editor_scene_binds_palette_and_drop_creates_full_component() -> void:
 
 
 # ---------------------------------------------------------------------------
+# 关卡白名单与可见拒绝（T-023 / AC-002-13）
+# ---------------------------------------------------------------------------
+
+func test_add_component_rejects_disallowed_type_with_signal() -> void:
+	var canvas = _new_canvas()
+	canvas.set_level_rules([], [])
+	var messages: Array[String] = []
+	canvas.placement_rejected.connect(func(message: String) -> void: messages.append(message))
+
+	assert_eq(canvas.add_component("and_gate", Vector2i(2, 2)), "", "L01 规则下拒绝与门")
+	assert_eq(canvas.get_graph().get_component_count(), 0, "拒绝后图不变")
+	assert_true(canvas.get_last_message().contains("不允许"), "内部消息含拒绝原因")
+	assert_eq(messages.size(), 1, "规则拒绝发出 placement_rejected")
+	assert_true(messages[0].contains("与"), "信号消息使用可读类型名：%s" % messages[0])
+
+	# 提示清除后再次尝试（相同消息）仍须再次可见，不吃去抖。
+	canvas.add_component("and_gate", Vector2i(2, 2))
+	assert_eq(messages.size(), 2, "连续相同拒绝重复发出信号")
+
+	# 白名单内类型可正常放置。
+	canvas.set_level_rules([], ["and_gate"])
+	assert_true(canvas.add_component("and_gate", Vector2i(2, 2)) != "", "白名单内可放置")
+	canvas.free()
+	done()
+
+
+# ---------------------------------------------------------------------------
 # 求值 → 视图绑定（T-019 / AC-001-1、AC-001-4、AC-002-10、AC-007-2）
 # ---------------------------------------------------------------------------
 
@@ -662,6 +690,197 @@ func test_level_judgment_uses_copy_and_keeps_canvas_views() -> void:
 	assert_true(bool(result.get("ok", false)), "判定在电路副本上通过")
 	assert_true(canvas.get_component_state(switch_id), "判定不改变玩家开关状态")
 	assert_true(canvas.get_component_view(lamp_id).is_high(), "判定不改变玩家画布视图")
+	canvas.free()
+	done()
+
+
+# ---------------------------------------------------------------------------
+# 撤销/重做与整图载入后的视图刷新（T-026 / AC-001-1、AC-002-10）
+# 断言读取视图层：ComponentView 电平/灯状态、WireView 导线高电平与折线、手柄视图点。
+# 目的：若「撤销/重做」「整图载入」只改模型而不刷视图，这些用例必须变红。
+# ---------------------------------------------------------------------------
+
+func _wire_view_of(canvas):
+	canvas.ensure_ready()
+	return canvas.get_node_or_null("World/Wires")
+
+
+func test_undo_redo_refreshes_component_and_wire_views() -> void:
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(10, 2))
+	assert_true(bool(canvas.connect_ports(switch_id, "out", lamp_id, "in")["ok"]), "开关→灯连线成功")
+	var wire_id: String = _wire_id_by_from(canvas, switch_id)
+	assert_true(wire_id != "", "可定位导线")
+	assert_true(canvas.set_wire_waypoints(wire_id, [Vector2i(160, 96)]), "设置弯折点成功")
+	canvas.toggle_component_state(switch_id)
+
+	assert_true(canvas.get_component_view(switch_id).is_high(), "开关打开后视图为高")
+	assert_true(canvas.get_component_view(lamp_id).is_high(), "灯视图为高")
+	assert_true(canvas.get_component_view(lamp_id).is_lamp_lit(), "灯点亮")
+	assert_true(canvas.get_wire_high(wire_id), "导线视图为高电平色")
+	var wire_view: Variant = _wire_view_of(canvas)
+	assert_true(wire_view != null, "可读取导线视图")
+	assert_true(wire_view.get_wire_points(wire_id).has(Vector2(160, 96)), "导线视图含弯折点")
+
+	var eval_before: int = canvas.get_evaluator().get_evaluation_count()
+
+	# 撤销开关切换：回到关闭状态，导线仍在，组件/灯/导线视图立即回落。
+	assert_true(canvas.undo(), "撤销开关切换")
+	assert_true(canvas.get_evaluator().get_evaluation_count() > eval_before, "撤销后触发求值")
+	assert_false(canvas.get_component_view(switch_id).is_high(), "撤销后开关视图回落为低")
+	assert_false(canvas.get_component_view(lamp_id).is_high(), "撤销后灯视图回落为低")
+	assert_false(canvas.get_component_view(lamp_id).is_lamp_lit(), "撤销后灯不再点亮")
+	assert_false(canvas.get_wire_high(wire_id), "撤销后导线视图回落为低电平色")
+	assert_eq(canvas.get_wire_count(), 1, "撤销开关切换不删除导线")
+	assert_eq(canvas.get_wire_waypoints(wire_id)[0], Vector2i(160, 96), "撤销快照保留弯折点")
+	assert_true(wire_view.get_wire_points(wire_id).has(Vector2(160, 96)), "撤销后导线视图仍含弯折点")
+
+	# 撤销会清空选择；重新选中后手柄必须由视图层重建。
+	canvas.select_wire(wire_id)
+	assert_true(canvas.get_wire_handle_view_points().size() > 0, "重新选中后视图收到手柄")
+	var found_waypoint: bool = false
+	for entry in canvas.get_wire_handle_entries(wire_id):
+		if String(entry["kind"]) == "waypoint" and Vector2(entry["position"]) == Vector2(160, 96):
+			found_waypoint = true
+	assert_true(found_waypoint, "弯折点手柄位置正确")
+	# 视图实际收到的带类型手柄：端点 / 弯折点 / 中点各至少一条。
+	var view_entries: Array = wire_view.get_handle_entries()
+	var view_endpoint: bool = false
+	var view_waypoint: bool = false
+	var view_midpoint: bool = false
+	for entry in view_entries:
+		var kind: String = String(entry["kind"])
+		var position: Vector2 = Vector2(entry["position"])
+		if kind == "endpoint" and position == Vector2(128, 96):
+			view_endpoint = true
+		if kind == "waypoint" and position == Vector2(160, 96):
+			view_waypoint = true
+		if kind == "midpoint" and position == Vector2(144, 96):
+			view_midpoint = true
+	assert_true(view_endpoint, "视图手柄含输出端点")
+	assert_true(view_waypoint, "视图手柄含弯折点")
+	assert_true(view_midpoint, "视图手柄含首段中点")
+
+	# 再撤销一步：弯折点被移除，视图折线回到默认直线。
+	assert_true(canvas.undo(), "撤销弯折点")
+	assert_false(wire_view.get_wire_points(wire_id).has(Vector2(160, 96)), "撤销后导线视图不含旧弯折点")
+	assert_eq(canvas.get_wire_waypoints(wire_id).size(), 0, "模型弯折点已清空")
+
+	# 再撤销一步：连线被移除，模型与导线视图都不残留旧导线。
+	assert_true(canvas.undo(), "撤销连线")
+	assert_eq(canvas.get_wire_count(), 0, "撤销连线后无导线")
+	assert_eq(wire_view.get_wire_count(), 0, "导线视图不残留旧导线")
+	assert_false(canvas.get_component_view(lamp_id).is_high(), "撤销连线后灯仍灭")
+
+	# 重做三步：连线 → 弯折点 → 开关打开，视图逐步恢复，最终高电平。
+	assert_true(canvas.redo(), "重做连线")
+	assert_eq(canvas.get_wire_count(), 1, "重做后导线恢复")
+	assert_eq(wire_view.get_wire_count(), 1, "导线视图恢复")
+	assert_false(canvas.get_wire_high(wire_id), "开关仍关闭时导线为低")
+	assert_true(canvas.redo(), "重做弯折点")
+	assert_eq(canvas.get_wire_waypoints(wire_id)[0], Vector2i(160, 96), "重做后弯折点恢复")
+	assert_true(canvas.redo(), "重做开关切换")
+	assert_true(canvas.get_component_view(switch_id).is_high(), "重做后开关视图为高")
+	assert_true(canvas.get_component_view(lamp_id).is_high(), "重做后灯视图为高")
+	assert_true(canvas.get_component_view(lamp_id).is_lamp_lit(), "重做后灯点亮")
+	assert_true(canvas.get_wire_high(wire_id), "重做后导线视图为高电平色")
+	assert_true(wire_view.get_wire_points(wire_id).has(Vector2(160, 96)), "重做后导线视图含弯折点")
+	canvas.free()
+	done()
+
+
+func test_load_graph_replaces_views_without_stale_state_and_keeps_hops_and_waypoints() -> void:
+	var canvas = _new_canvas()
+	var old_switch: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var old_lamp: String = canvas.add_component("output_lamp", Vector2i(10, 2))
+	canvas.connect_ports(old_switch, "out", old_lamp, "in")
+	var old_wire: String = _wire_id_by_from(canvas, old_switch)
+	canvas.toggle_component_state(old_switch)
+	assert_true(canvas.get_wire_high(old_wire), "旧图导线为高电平")
+	var old_ids: Array = canvas.get_component_ids()
+	assert_eq(old_ids.size(), 2, "旧图 2 个元件")
+	var wire_view: Variant = _wire_view_of(canvas)
+	assert_true(wire_view != null, "可读取导线视图")
+
+	# 另一份图：开着的开关 → 灯 A（高），AND → 灯 B（低）的竖线正交跨过水平线；
+	# 水平线带一个弯折点，用于验证载入后 waypoints/手柄/跨桥几何都随视图刷新。
+	var doc_graph = CircuitGraphScript.new("loaded_doc", "载入测试", "")
+	assert_eq(doc_graph.add_component("new_switch", "input_switch", Vector2i(2, 2), 0, true), "", "新图开关")
+	assert_eq(doc_graph.add_component("new_lamp_a", "output_lamp", Vector2i(10, 2)), "", "新图灯 A")
+	assert_eq(doc_graph.add_component("new_gate", "and_gate", Vector2i(6, 6)), "", "新图与门")
+	assert_eq(doc_graph.add_component("new_lamp_b", "output_lamp", Vector2i(8, 0)), "", "新图灯 B")
+	assert_true(
+		bool(doc_graph.connect_ports("new_switch", "out", "new_lamp_a", "in", "new_wire_h")["ok"]),
+		"新图水平线"
+	)
+	assert_true(
+		bool(doc_graph.connect_ports("new_gate", "out", "new_lamp_b", "in", "new_wire_v")["ok"]),
+		"新图竖线"
+	)
+	assert_eq(doc_graph.set_wire_waypoints("new_wire_h", [Vector2i(160, 96)]), "", "新图弯折点")
+
+	var eval_before: int = canvas.get_evaluator().get_evaluation_count()
+	assert_eq(canvas.load_graph(doc_graph.to_dict()), "", "整图载入成功")
+	assert_true(canvas.get_evaluator().get_evaluation_count() > eval_before, "整图载入触发求值")
+
+	# 旧图元件/导线视图不残留（尤其旧灯与旧导线）。
+	assert_eq(canvas.get_component_view(old_switch), null, "旧开关视图已移除")
+	assert_eq(canvas.get_component_view(old_lamp), null, "旧灯视图已移除")
+	var ids: Array = canvas.get_component_ids()
+	assert_eq(ids.size(), 4, "视图只剩新图 4 个元件")
+	for old_id in old_ids:
+		assert_false(ids.has(old_id), "旧元件视图不残留：%s" % old_id)
+	assert_eq(canvas.get_wire_count(), 2, "模型只剩新图 2 条导线")
+	assert_eq(wire_view.get_wire_count(), 2, "导线视图只剩新图 2 条导线")
+	assert_false(canvas.get_wire_high(old_wire), "旧导线不再承载高电平")
+	assert_true(canvas.get_wire_points(old_wire).is_empty(), "旧导线折线已清空（模型）")
+	assert_true(wire_view.get_wire_points(old_wire).is_empty(), "旧导线折线已清空（WireView 视图）")
+
+	# 新图视图电平/灯/导线颜色与新图一致。
+	assert_true(canvas.get_component_view("new_switch").is_high(), "新开关视图为高")
+	assert_true(canvas.get_component_view("new_lamp_a").is_high(), "新灯 A 视图为高")
+	assert_true(canvas.get_component_view("new_lamp_a").is_lamp_lit(), "新灯 A 点亮")
+	assert_false(canvas.get_component_view("new_gate").is_high(), "新与门输入悬空输出低")
+	assert_false(canvas.get_component_view("new_lamp_b").is_high(), "新灯 B 灭")
+	assert_true(canvas.get_wire_high("new_wire_h"), "新高电平导线为高电平色")
+	assert_false(canvas.get_wire_high("new_wire_v"), "新低电平导线为低电平色")
+
+	# 弯折点 + 手柄：载入后未选中无手柄，选中后由视图层重建。
+	assert_eq(canvas.get_wire_waypoints("new_wire_h")[0], Vector2i(160, 96), "载入保留弯折点")
+	assert_eq(canvas.get_wire_handle_view_points().size(), 0, "载入后未选中无残留手柄")
+	canvas.select_wire("new_wire_h")
+	assert_true(canvas.get_wire_handle_view_points().size() > 0, "选中新导线后视图收到手柄")
+	var found_waypoint: bool = false
+	for entry in canvas.get_wire_handle_entries("new_wire_h"):
+		if String(entry["kind"]) == "waypoint" and Vector2(entry["position"]) == Vector2(160, 96):
+			found_waypoint = true
+	assert_true(found_waypoint, "载入后弯折点手柄位置正确")
+	# 视图实际收到的带类型手柄：端点 / 弯折点 / 中点各至少一条。
+	var view_entries: Array = wire_view.get_handle_entries()
+	var view_endpoint: bool = false
+	var view_waypoint: bool = false
+	var view_midpoint: bool = false
+	for entry in view_entries:
+		var kind: String = String(entry["kind"])
+		var position: Vector2 = Vector2(entry["position"])
+		if kind == "endpoint" and position == Vector2(128, 96):
+			view_endpoint = true
+		if kind == "waypoint" and position == Vector2(160, 96):
+			view_waypoint = true
+		if kind == "midpoint" and position == Vector2(144, 96):
+			view_midpoint = true
+	assert_true(view_endpoint, "载入后视图手柄含输出端点")
+	assert_true(view_waypoint, "载入后视图手柄含弯折点")
+	assert_true(view_midpoint, "载入后视图手柄含首段中点")
+
+	# 跨桥：视图层折线（含弯折点）仍构成正交交叉，后绘制竖线可插入跨桥。
+	var horizontal: PackedVector2Array = wire_view.get_wire_points("new_wire_h")
+	var vertical: PackedVector2Array = wire_view.get_wire_points("new_wire_v")
+	assert_true(horizontal.has(Vector2(160, 96)), "视图层水平线含弯折点")
+	var hopped: PackedVector2Array = WireViewScript.compute_hops(vertical, [horizontal])
+	assert_true(hopped.size() > vertical.size(), "载入后跨桥几何仍成立")
+	assert_true(hopped.has(Vector2(256, 108)), "载入后跨桥绕行点正确")
 	canvas.free()
 	done()
 
@@ -1648,6 +1867,224 @@ func test_simplify_does_not_remove_non_collinear_or_near_port_point() -> void:
 	assert_true(canvas.set_wire_waypoints(wire_id, [Vector2i(131, 100)]), "预置贴近端口的非共线点")
 	assert_false(canvas.simplify_wire_waypoints(wire_id), "端口附近非共线点不简化")
 	assert_eq(canvas.get_wire_waypoints(wire_id), [Vector2i(131, 100)], "端口附近非共线点保留")
+	canvas.free()
+	done()
+
+
+# ---------------------------------------------------------------------------
+# 无限平移与适应内容（T-034 / AC-002-17 / D-024）
+# ---------------------------------------------------------------------------
+
+func _key_event(keycode: int) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.pressed = true
+	return event
+
+
+## 把元件世界矩形换算到画布局部坐标（headless 默认 zoom/pan 用 canvas 当前值）。
+func _view_local_rect(canvas, component_id: String) -> Rect2:
+	var view: Variant = canvas.get_component_view(component_id)
+	var zoom: float = canvas.get_zoom()
+	var corner: Vector2 = view.position * zoom + canvas.get_pan()
+	return Rect2(corner, Vector2(64.0, 64.0) * zoom)
+
+
+func test_pan_is_not_clamped_to_content_bounds() -> void:
+	var canvas = _new_canvas()
+	assert_true(canvas.add_component("input_switch", Vector2i(2, 2)) != "", "先放一个元件")
+
+	canvas.set_pan(Vector2(100000, -50000))
+	assert_eq(canvas.get_pan(), Vector2(100000, -50000), "平移到远离内容的空白区不被拉回")
+
+	# 内容完全移出视口（默认视口 960×540）后 pan 仍保持，不回弹。
+	canvas.set_pan(Vector2(-5000, 5000))
+	assert_eq(canvas.get_pan(), Vector2(-5000, 5000), "内容完全移出视口后 pan 保持")
+
+	# 安全范围仍存在，但远大于正常扩展所需。
+	canvas.set_pan(Vector2(2000000, -2000000))
+	assert_eq(canvas.get_pan(), Vector2(1000000, -1000000), "仅 ±1,000,000 安全范围生效")
+	canvas.free()
+	done()
+
+
+func test_far_pan_world_coordinates_and_placement() -> void:
+	var canvas = _new_canvas()
+	var pan := Vector2(100000, -50000)
+	canvas.set_pan(pan)
+
+	var local := Vector2(10, 20)
+	var world: Vector2 = canvas._local_to_world(local)
+	assert_eq(world, local - pan, "远平移下局部坐标正确换算世界坐标")
+
+	# 在平移后的空白区放置元件：世界坐标吸附网格后添加。
+	var grid := Vector2i(int(round(world.x / 32.0)), int(round(world.y / 32.0)))
+	var component_id: String = canvas.add_component("input_switch", grid)
+	assert_true(component_id != "", "远平移后的空白区可放置元件")
+	var view: Variant = canvas.get_component_view(component_id)
+	assert_eq(view.position, Vector2(grid) * 32.0, "元件落在远处世界坐标")
+	canvas.free()
+	done()
+
+
+func test_fit_content_centers_all_components_in_viewport() -> void:
+	var canvas = _new_canvas()
+	var first_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var second_id: String = canvas.add_component("output_lamp", Vector2i(20, 15))
+	assert_true(first_id != "" and second_id != "", "放置两个元件")
+
+	# 先把内容移到很远，验证 Fit 能找回。
+	canvas.set_pan(Vector2(8000, -4000))
+	canvas.fit_content_to_view()
+
+	var zoom: float = canvas.get_zoom()
+	assert_true(zoom >= 0.5 and zoom <= 2.0, "适应后 zoom 在 0.5–2.0 内")
+
+	var view_rect := Rect2(Vector2.ZERO, Vector2(960.0, 540.0))
+	for component_id in [first_id, second_id]:
+		var local_rect: Rect2 = _view_local_rect(canvas, component_id)
+		assert_true(local_rect.position.x >= -0.5 and local_rect.position.y >= -0.5, "元件左/上在视口内")
+		assert_true(local_rect.end.x <= view_rect.end.x + 0.5, "元件右侧在视口内")
+		assert_true(local_rect.end.y <= view_rect.end.y + 0.5, "元件底部在视口内")
+
+	# 内容中心应映射到视口中心。
+	var first_view: Variant = canvas.get_component_view(first_id)
+	var second_view: Variant = canvas.get_component_view(second_id)
+	var min_corner := Vector2(
+		minf(first_view.position.x, second_view.position.x),
+		minf(first_view.position.y, second_view.position.y)
+	)
+	var max_corner := Vector2(
+		maxf(first_view.position.x, second_view.position.x) + 64.0,
+		maxf(first_view.position.y, second_view.position.y) + 64.0
+	)
+	var content_center: Vector2 = (min_corner + max_corner) * 0.5
+	var center_local: Vector2 = content_center * zoom + canvas.get_pan()
+	assert_true(center_local.distance_to(view_rect.size * 0.5) <= 0.5, "内容居中显示")
+	canvas.free()
+	done()
+
+
+func test_fit_content_on_empty_graph_resets_zoom_and_pan() -> void:
+	var canvas = _new_canvas()
+	canvas.set_pan(Vector2(1234, -5678))
+	canvas.set_zoom(2.0)
+	canvas.fit_content_to_view()
+	assert_eq(canvas.get_zoom(), 1.0, "空图适应后 zoom 复位为 1")
+	assert_eq(canvas.get_pan(), Vector2.ZERO, "空图适应后 pan 复位为 0")
+	canvas.free()
+	done()
+
+
+func test_zoom_anchor_stays_under_pointer_at_far_pan() -> void:
+	var canvas = _new_canvas()
+	assert_true(canvas.add_component("input_switch", Vector2i(2, 2)) != "", "放置元件供内容存在")
+	canvas.set_pan(Vector2(100000, -50000))
+	var anchor := Vector2(300, 200)
+	var world_before: Vector2 = canvas._local_to_world(anchor)
+	canvas.set_zoom(1.5, anchor)
+	var world_after: Vector2 = canvas._local_to_world(anchor)
+	assert_true(world_before.distance_to(world_after) < 0.001, "远平移下缩放锚点指针下世界坐标不变")
+	assert_eq(canvas.get_zoom(), 1.5, "缩放生效")
+	canvas.free()
+	done()
+
+
+func test_fit_button_and_shortcuts_trigger_fit() -> void:
+	var canvas = _new_canvas()
+	assert_true(canvas.add_component("input_switch", Vector2i(2, 2)) != "", "放置元件")
+	assert_true(canvas.is_fit_button_visible(), "Fit 按钮可见")
+	var button: Button = canvas.get_fit_button()
+	assert_true(button != null and button.tooltip_text == "适应内容 (F)", "Fit 按钮存在且带提示")
+
+	canvas.set_pan(Vector2(9000, 9000))
+	button.pressed.emit()
+	assert_true(canvas.get_pan() != Vector2(9000, 9000), "点击按钮触发适应内容")
+
+	canvas.set_pan(Vector2(9000, 9000))
+	canvas._handle_key(_key_event(KEY_F))
+	assert_true(canvas.get_pan() != Vector2(9000, 9000), "F 快捷键触发适应内容")
+
+	canvas.set_pan(Vector2(9000, 9000))
+	canvas._handle_key(_key_event(KEY_HOME))
+	assert_true(canvas.get_pan() != Vector2(9000, 9000), "Home 快捷键触发适应内容")
+	canvas.free()
+	done()
+
+
+# --- 右键 / 中键拖拽平移真实事件路径（T-034 / AC-002-17 / 03-design §5） ---
+
+func _mouse_button_event(button_index: int, pressed: bool, position: Vector2) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = button_index
+	event.pressed = pressed
+	event.position = position
+	return event
+
+
+func _mouse_motion_event(position: Vector2) -> InputEventMouseMotion:
+	var event := InputEventMouseMotion.new()
+	event.position = position
+	return event
+
+
+func test_right_drag_pans_canvas_and_release_stops() -> void:
+	var canvas = _new_canvas()
+	canvas._gui_input(_mouse_button_event(MOUSE_BUTTON_RIGHT, true, Vector2(100, 100)))
+	canvas._gui_input(_mouse_motion_event(Vector2(160, 140)))
+	assert_eq(canvas.get_pan(), Vector2(60, 40), "右键拖动平移画布")
+
+	canvas._gui_input(_mouse_button_event(MOUSE_BUTTON_RIGHT, false, Vector2(160, 140)))
+	canvas._gui_input(_mouse_motion_event(Vector2(260, 240)))
+	assert_eq(canvas.get_pan(), Vector2(60, 40), "右键释放后移动不再平移")
+	canvas.free()
+	done()
+
+
+func test_right_drag_does_not_move_or_select_component() -> void:
+	var canvas = _new_canvas()
+	var component_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	assert_true(component_id != "", "先放一个元件")
+	var center := Vector2(96, 96)  # (2,2) 格元件中心
+
+	canvas._gui_input(_mouse_button_event(MOUSE_BUTTON_RIGHT, true, center))
+	canvas._gui_input(_mouse_motion_event(center + Vector2(128, 0)))
+	canvas._gui_input(_mouse_button_event(MOUSE_BUTTON_RIGHT, false, center + Vector2(128, 0)))
+
+	assert_eq(canvas.get_graph().get_component(component_id)["pos"], Vector2i(2, 2), "右键拖动不移动元件")
+	assert_true(canvas.get_selection().is_empty(), "右键拖动不选中元件")
+	assert_eq(canvas.get_pan(), Vector2(128, 0), "右键拖动只平移画布")
+	canvas.free()
+	done()
+
+
+func test_right_drag_can_pan_content_fully_out_of_view() -> void:
+	var canvas = _new_canvas()
+	assert_true(canvas.add_component("input_switch", Vector2i(2, 2)) != "", "先放一个元件")
+	# 远距离右键拖动：无钳制后 pan 不再被内容包围盒拉回。
+	canvas._gui_input(_mouse_button_event(MOUSE_BUTTON_RIGHT, true, Vector2.ZERO))
+	canvas._gui_input(_mouse_motion_event(Vector2(5000, 3000)))
+	assert_eq(canvas.get_pan(), Vector2(5000, 3000), "右键可把内容拖出视口且不被拉回")
+
+	# 一键适应内容找回。
+	canvas.fit_content_to_view()
+	var zoom: float = canvas.get_zoom()
+	var view: Variant = canvas.get_component_view(canvas.get_component_ids()[0])
+	var local: Vector2 = view.position * zoom + canvas.get_pan()
+	assert_true(local.x >= -0.5 and local.y >= -0.5, "适应后内容回到视口内（左/上）")
+	assert_true(local.x + 64.0 * zoom <= 960.5 and local.y + 64.0 * zoom <= 540.5, "适应后内容回到视口内（右/下）")
+	canvas.free()
+	done()
+
+
+func test_middle_drag_still_pans_canvas() -> void:
+	var canvas = _new_canvas()
+	canvas._gui_input(_mouse_button_event(MOUSE_BUTTON_MIDDLE, true, Vector2(50, 50)))
+	canvas._gui_input(_mouse_motion_event(Vector2(90, 70)))
+	assert_eq(canvas.get_pan(), Vector2(40, 20), "中键拖动仍可平移画布")
+	canvas._gui_input(_mouse_button_event(MOUSE_BUTTON_MIDDLE, false, Vector2(90, 70)))
+	canvas._gui_input(_mouse_motion_event(Vector2(150, 120)))
+	assert_eq(canvas.get_pan(), Vector2(40, 20), "中键释放后移动不再平移")
 	canvas.free()
 	done()
 

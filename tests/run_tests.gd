@@ -65,26 +65,33 @@ func _discover_case_scripts() -> Array[String]:
 
 
 func _run_case_script(path: String) -> void:
-	var script: GDScript = load(path) as GDScript
+	# T-032：Godot 对含解析/编译错误的脚本，load() 仍返回非 null 的 invalid GDScript；
+	# 直接 script.new() 会在运行期报错并中断本函数，导致失败未计数（假通过）。
+	# 实测（Godot 4.7.2）：坏脚本 can_instantiate()==false，好脚本为 true，故实例化前先判。
+	var loaded: Variant = load(path)
+	var script: GDScript = loaded as GDScript
 	if script == null:
-		_case_level_failures += 1
-		print("[FAIL] 无法加载用例脚本：%s" % path)
+		_record_case_failure(path, "无法加载用例脚本（load 返回 null 或非 GDScript）")
+		return
+	if not script.can_instantiate():
+		_record_case_failure(path, "无法实例化用例脚本（解析/编译失败，见上方 SCRIPT ERROR）")
 		return
 
-	var case_instance = script.new()
+	var case_instance: Variant = script.new()
 	if case_instance == null:
-		_case_level_failures += 1
-		print("[FAIL] 无法实例化用例脚本：%s" % path)
+		_record_case_failure(path, "实例化返回 null（脚本可能未继承 RefCounted）")
 		return
 	if case_instance.get("assertions") == null or case_instance.get("failures") == null:
-		_case_level_failures += 1
-		print("[FAIL] 用例脚本未继承 tests/test_case.gd：%s" % path)
+		_record_case_failure(path, "用例脚本未继承 tests/test_case.gd")
 		return
 
 	var file_name: String = path.get_file()
 	var test_methods: Array[String] = _collect_test_methods(case_instance)
 	if test_methods.is_empty():
-		print("[WARN] %s 没有 test_* 方法" % file_name)
+		# 被当作用例发现的脚本却没有任何 test_* 方法：它不会执行任何断言，同样不能假绿。
+		_case_files += 1
+		_record_case_failure(path, "未发现 test_* 方法（该用例脚本不会执行任何断言）")
+		return
 
 	_case_files += 1
 	for method_name in test_methods:
@@ -100,6 +107,11 @@ func _run_case_script(path: String) -> void:
 				print("       - %s" % reason)
 			for index in range(result["failures_before"], case_instance.failures.size()):
 				print("       - %s" % case_instance.failures[index])
+
+
+func _record_case_failure(path: String, reason: String) -> void:
+	_case_level_failures += 1
+	print("[FAIL] %s：%s" % [path, reason])
 
 
 func _collect_test_methods(case_instance: Object) -> Array[String]:

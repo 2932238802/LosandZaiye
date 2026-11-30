@@ -6211,7 +6211,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <div class="pulse-dot"></div>
         <h1>LosandZaiye GDScript 类与数据流</h1>
       </div>
-      <p class="subtitle">节点=脚本/类；箭头=调用、信号或数据读写。重点：电路图 → 求值 → 视图；关卡判定走图副本；存档/作品码经 SaveManager/Codec。</p>
+      <p class="subtitle">节点=脚本/类；箭头=调用、信号或数据读写。重点：电路图 → 求值 → 视图；关卡判定走图副本；详情栏备注/旋转经 Canvas；存档/作品码经 SaveManager/Codec。</p>
     </div>
 
 
@@ -6221,9 +6221,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / 图版 04">
-      <svg viewBox="0 0 1040 832" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
+      <svg viewBox="0 0 1040 982" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
         <title id="archify-diagram-title">LosandZaiye GDScript 类与数据流</title>
-        <desc id="archify-diagram-description">节点=脚本/类；箭头=调用、信号或数据读写。重点：电路图 → 求值 → 视图；关卡判定走图副本；存档/作品码经 SaveManager/Codec。</desc>
+        <desc id="archify-diagram-description">节点=脚本/类；箭头=调用、信号或数据读写。重点：电路图 → 求值 → 视图；关卡判定走图副本；详情栏备注/旋转经 Canvas；存档/作品码经 SaveManager/Codec。</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -6272,181 +6272,189 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 580 267 L 659 267 Q 667 267 667 275 L 667 369 Q 667 377 675 377 L 848 377 Q 856 377 856 369 L 856 268 Q 856 260 864 260 L 880 260" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="graph" data-edge-to="registry" data-edge-label="类型表" data-edge-key="0" data-edge-id="graph-registry" data-composition-points="580,267;667,267;667,377;856,377;856,260;880,260" data-composition-crossover="halo" data-composition-independent="true" d="M 580 267 L 659 267 Q 667 267 667 275 L 667 369 Q 667 377 675 377 L 848 377 Q 856 377 856 369 L 856 268 Q 856 260 864 260 L 880 260" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 541 440 L 541 456 Q 541 464 549 464 L 932 464 Q 940 464 940 456 L 940 440" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="graph" data-edge-to="registry" data-edge-label="类型表" data-edge-key="0" data-edge-id="graph-registry" data-composition-points="541,440;541,464;940,464;940,440" data-composition-crossover="halo" data-composition-independent="true" d="M 541 440 L 541 456 Q 541 464 549 464 L 932 464 Q 940 464 940 456 L 940 440" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 686 230 L 686 222 Q 686 214 678 214 L 572 214 Q 564 214 564 222 L 564 230" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="evaluator" data-edge-to="graph" data-edge-label="只读遍历" data-edge-key="1" data-edge-id="evaluator-graph" data-composition-points="686,230;686,214;564,214;564,230" data-composition-crossover="halo" data-composition-independent="true" d="M 686 230 L 686 222 Q 686 214 678 214 L 572 214 Q 564 214 564 222 L 564 230" class="a-dashed" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 670 403 L 580 403" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="evaluator" data-edge-to="graph" data-edge-label="只读遍历" data-edge-key="1" data-edge-id="evaluator-graph" data-composition-points="670,403;580,403" data-composition-crossover="halo" data-composition-independent="true" d="M 670 403 L 580 403" class="a-dashed" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 563.05 140 L 563.05 177 Q 563.05 185 555.05 185 L 528 185 Q 520 185 520 193 L 520 230" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="canvas" data-edge-to="graph" data-edge-label="增删/连线/移动" data-edge-key="2" data-edge-id="canvas-graph" data-composition-points="563.05,140;563.05,185;520,185;520,230" data-composition-crossover="halo" data-composition-independent="true" d="M 563.05 140 L 563.05 177 Q 563.05 185 555.05 185 L 528 185 Q 520 185 520 193 L 520 230" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 503.9 80 L 503.9 39 Q 503.9 31 511.9 31 L 618.6 31 Q 626.6 31 626.6 39 L 626.6 348 Q 626.6 356 618.6 356 L 528 356 Q 520 356 520 364 L 520 380" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="canvas" data-edge-to="graph" data-edge-label="增删/连线/移动" data-edge-key="2" data-edge-id="canvas-graph" data-composition-points="503.9,80;503.9,31;626.6,31;626.6,356;520,356;520,380" data-composition-crossover="halo" data-composition-independent="true" d="M 503.9 80 L 503.9 39 Q 503.9 31 511.9 31 L 618.6 31 Q 626.6 31 626.6 39 L 626.6 348 Q 626.6 356 618.6 356 L 528 356 Q 520 356 520 364 L 520 380" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 504.95 140 L 504.95 156 Q 504.95 164 512.95 164 L 706.95 164 Q 714.95 164 714.95 172 L 714.95 230" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="canvas" data-edge-to="evaluator" data-edge-label="mark_dirty → evaluate" data-edge-key="3" data-edge-id="canvas-evaluator" data-composition-points="504.95,140;504.95,164;714.95,164;714.95,230" data-composition-crossover="halo" data-composition-independent="true" d="M 504.95 140 L 504.95 156 Q 504.95 164 512.95 164 L 706.95 164 Q 714.95 164 714.95 172 L 714.95 230" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 536.1 80 L 536.1 47 Q 536.1 39 528.1 39 L 519.9 39 Q 511.9 39 511.9 47 L 511.9 69 Q 511.9 77 519.9 77 L 659 77 Q 667 77 667 85 L 667 348 Q 667 356 675 356 L 713.95 356 Q 721.95 356 721.95 364 L 721.95 380" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="canvas" data-edge-to="evaluator" data-edge-label="mark_dirty → evaluate" data-edge-key="3" data-edge-id="canvas-evaluator" data-composition-points="536.1,80;536.1,39;511.9,39;511.9,77;667,77;667,356;721.95,356;721.95,380" data-composition-crossover="halo" data-composition-independent="true" d="M 536.1 80 L 536.1 47 Q 536.1 39 528.1 39 L 519.9 39 Q 511.9 39 511.9 47 L 511.9 69 Q 511.9 77 519.9 77 L 659 77 Q 667 77 667 85 L 667 348 Q 667 356 675 356 L 713.95 356 Q 721.95 356 721.95 364 L 721.95 380" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 670 255.33333333333334 L 633 255.33333333333334 Q 625 255.33333333333334 625 247.33333333333334 L 625 132 Q 625 124 617 124 L 580 124" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="evaluator" data-edge-to="canvas" data-edge-label="signal_evaluated" data-edge-key="4" data-edge-id="evaluator-canvas" data-composition-points="670,255.33333333333334;625,255.33333333333334;625,124;580,124" data-composition-crossover="halo" data-composition-independent="true" d="M 670 255.33333333333334 L 633 255.33333333333334 Q 625 255.33333333333334 625 247.33333333333334 L 625 132 Q 625 124 617 124 L 580 124" class="a-dashed" data-animate="edge" style="--step:4" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 737 380 L 737 280 Q 737 272 729 272 L 572 272 Q 564 272 564 264 L 564 140" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="evaluator" data-edge-to="canvas" data-edge-label="signal_evaluated" data-edge-key="4" data-edge-id="evaluator-canvas" data-composition-points="737,380;737,272;564,272;564,140" data-composition-crossover="halo" data-composition-independent="true" d="M 737 380 L 737 280 Q 737 272 729 272 L 572 272 Q 564 272 564 264 L 564 140" class="a-dashed" data-animate="edge" style="--step:4" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
           <path data-graph-role="automatic-crossover-underlay" d="M 520 80 L 520 64 Q 520 56 528 56 L 722 56 Q 730 56 730 64 L 730 80" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
           <path data-edge-from="canvas" data-edge-to="component_view" data-edge-label="电平/选中/振荡" data-edge-key="5" data-edge-id="canvas-component-view" data-composition-points="520,80;520,56;730,56;730,80" data-composition-crossover="halo" data-composition-independent="true" d="M 520 80 L 520 64 Q 520 56 528 56 L 722 56 Q 730 56 730 64 L 730 80" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 580 105.33333333333333 L 659 105.33333333333333 Q 667 105.33333333333333 667 97.33333333333333 L 667 72 Q 667 64 675 64 L 848 64 Q 856 64 856 72 L 856 102 Q 856 110 864 110 L 880 110" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="canvas" data-edge-to="wire_view" data-edge-label="高电平/三类手柄" data-edge-key="6" data-edge-id="canvas-wire-view" data-composition-points="580,105.33333333333333;667,105.33333333333333;667,64;856,64;856,110;880,110" data-composition-crossover="halo" data-composition-independent="true" d="M 580 105.33333333333333 L 659 105.33333333333333 Q 667 105.33333333333333 667 97.33333333333333 L 667 72 Q 667 64 675 64 L 848 64 Q 856 64 856 72 L 856 102 Q 856 110 864 110 L 880 110" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 580 99.61666666666667 L 596 99.61666666666667 Q 604 99.61666666666667 604 107.61666666666667 L 604 135 Q 604 143 612 143 L 848 143 Q 856 143 856 135 L 856 118 Q 856 110 864 110 L 880 110" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="canvas" data-edge-to="wire_view" data-edge-label="高电平/三类手柄" data-edge-key="6" data-edge-id="canvas-wire-view" data-composition-points="580,99.61666666666667;604,99.61666666666667;604,143;856,143;856,110;880,110" data-composition-crossover="halo" data-composition-independent="true" d="M 580 99.61666666666667 L 596 99.61666666666667 Q 604 99.61666666666667 604 107.61666666666667 L 604 135 Q 604 143 612 143 L 848 143 Q 856 143 856 135 L 856 118 Q 856 110 864 110 L 880 110" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:7">
-          <path data-graph-role="automatic-crossover-underlay" d="M 504.95 80 L 504.95 64 Q 504.95 56 496.95 56 L 24 56 Q 16 56 16 64 L 16 252 Q 16 260 24 260 L 40 260" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="canvas" data-edge-to="palette" data-edge-label="bind_palette" data-edge-key="7" data-edge-id="canvas-palette" data-composition-points="504.95,80;504.95,56;16,56;16,260;40,260" data-composition-crossover="halo" data-composition-independent="true" d="M 504.95 80 L 504.95 64 Q 504.95 56 496.95 56 L 24 56 Q 16 56 16 64 L 16 252 Q 16 260 24 260 L 40 260" class="a-default" data-animate="edge" style="--step:7" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 552.2 80 L 552.2 31 Q 552.2 23 560.2 23 L 840 23 Q 848 23 848 31 L 848 243.95 Q 848 251.95 856 251.95 L 880 251.95" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="canvas" data-edge-to="inspector" data-edge-label="挂载/选择联动" data-edge-key="7" data-edge-id="canvas-inspector" data-composition-points="552.2,80;552.2,23;848,23;848,251.95;880,251.95" data-composition-crossover="halo" data-composition-independent="true" d="M 552.2 80 L 552.2 31 Q 552.2 23 560.2 23 L 840 23 Q 848 23 848 31 L 848 243.95 Q 848 251.95 856 251.95 L 880 251.95" class="a-emphasis" data-animate="edge" style="--step:7" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:8">
-          <path data-graph-role="automatic-crossover-underlay" d="M 160 260 L 176 260 Q 184 260 184 252 L 184 172 Q 184 164 192 164 L 481.9 164 Q 489.9 164 489.9 156 L 489.9 140" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="palette" data-edge-to="canvas" data-edge-label="拖入类型" data-edge-key="8" data-edge-id="palette-canvas" data-composition-points="160,260;184,260;184,164;489.9,164;489.9,140" data-composition-crossover="halo" data-composition-independent="true" d="M 160 260 L 176 260 Q 184 260 184 252 L 184 172 Q 184 164 192 164 L 481.9 164 Q 489.9 164 489.9 156 L 489.9 140" class="a-dashed" data-animate="edge" style="--step:8" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 880 267 L 674 267 Q 666 267 666 259 L 666 132 Q 666 124 658 124 L 580 124" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="inspector" data-edge-to="canvas" data-edge-label="备注/旋转" data-edge-key="8" data-edge-id="inspector-canvas" data-composition-points="880,267;666,267;666,124;580,124" data-composition-crossover="halo" data-composition-independent="true" d="M 880 267 L 674 267 Q 666 267 666 259 L 666 132 Q 666 124 658 124 L 580 124" class="a-dashed" data-animate="edge" style="--step:8" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:9">
-          <path data-graph-role="automatic-crossover-underlay" d="M 370 103 L 460 103" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="input_router" data-edge-to="canvas" data-edge-label="指针事件" data-edge-key="9" data-edge-id="input-canvas" data-composition-points="370,103;460,103" data-composition-crossover="halo" data-composition-independent="true" d="M 370 103 L 460 103" class="a-default" data-animate="edge" style="--step:9" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 476 140 L 476 156 Q 476 164 468 164 L 192 164 Q 184 164 184 172 L 184 402 Q 184 410 176 410 L 160 410" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="canvas" data-edge-to="palette" data-edge-label="bind_palette" data-edge-key="9" data-edge-id="canvas-palette" data-composition-points="476,140;476,164;184,164;184,410;160,410" data-composition-crossover="halo" data-composition-independent="true" d="M 476 140 L 476 156 Q 476 164 468 164 L 192 164 Q 184 164 184 172 L 184 402 Q 184 410 176 410 L 160 410" class="a-default" data-animate="edge" style="--step:9" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:10">
-          <path data-graph-role="automatic-crossover-underlay" d="M 520 140 L 520 177 Q 520 185 512 185 L 318 185 Q 310 185 310 193 L 310 230" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="canvas" data-edge-to="undo_stack" data-edge-label="图快照" data-edge-key="10" data-edge-id="canvas-undo" data-composition-points="520,140;520,185;310,185;310,230" data-composition-crossover="halo" data-composition-independent="true" d="M 520 140 L 520 177 Q 520 185 512 185 L 318 185 Q 310 185 310 193 L 310 230" class="a-default" data-animate="edge" style="--step:10" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 107 380 L 107 235 Q 107 227 115 227 L 417.8 227 Q 425.8 227 425.8 219 L 425.8 104 Q 425.8 96 433.8 96 L 460 96" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="palette" data-edge-to="canvas" data-edge-label="拖入类型" data-edge-key="10" data-edge-id="palette-canvas" data-composition-points="107,380;107,227;425.8,227;425.8,96;460,96" data-composition-crossover="halo" data-composition-independent="true" d="M 107 380 L 107 235 Q 107 227 115 227 L 417.8 227 Q 425.8 227 425.8 219 L 425.8 104 Q 425.8 96 433.8 96 L 460 96" class="a-dashed" data-animate="edge" style="--step:10" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:11">
-          <path data-graph-role="automatic-crossover-underlay" d="M 548 140 L 548 219 Q 548 227 556 227 L 609 227 Q 617 227 617 235 L 617 498 Q 617 506 609 506 L 521 506 Q 513 506 513 514 L 513 530" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="canvas" data-edge-to="save_manager" data-edge-label="切后台自动存档" data-edge-key="11" data-edge-id="canvas-save" data-composition-points="548,140;548,227;617,227;617,506;513,506;513,530" data-composition-crossover="halo" data-composition-independent="true" d="M 548 140 L 548 219 Q 548 227 556 227 L 609 227 Q 617 227 617 235 L 617 498 Q 617 506 609 506 L 521 506 Q 513 506 513 514 L 513 530" class="a-default" data-animate="edge" style="--step:11" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 370 110 L 460 110" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="input_router" data-edge-to="canvas" data-edge-label="指针事件" data-edge-key="11" data-edge-id="input-canvas" data-composition-points="370,110;460,110" data-composition-crossover="halo" data-composition-independent="true" d="M 370 110 L 460 110" class="a-default" data-animate="edge" style="--step:11" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:12">
-          <path data-graph-role="automatic-crossover-underlay" d="M 100 380 L 100 318 Q 100 310 108 310 L 638 310 Q 646 310 646 318 L 646 402 Q 646 410 654 410 L 670 410" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="level_play" data-edge-to="level_def" data-edge-label="加载关卡" data-edge-key="12" data-edge-id="level-play-def" data-composition-points="100,380;100,310;646,310;646,410;670,410" data-composition-crossover="halo" data-composition-independent="true" d="M 100 380 L 100 318 Q 100 310 108 310 L 638 310 Q 646 310 646 318 L 646 402 Q 646 410 654 410 L 670 410" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 513.7142857142857 140 L 513.7142857142857 252 Q 513.7142857142857 260 505.71428571428567 260 L 318 260 Q 310 260 310 268 L 310 380" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="canvas" data-edge-to="undo_stack" data-edge-label="图快照" data-edge-key="12" data-edge-id="canvas-undo" data-composition-points="513.7142857142857,140;513.7142857142857,260;310,260;310,380" data-composition-crossover="halo" data-composition-independent="true" d="M 513.7142857142857 140 L 513.7142857142857 252 Q 513.7142857142857 260 505.71428571428567 260 L 318 260 Q 310 260 310 268 L 310 380" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:13">
-          <path data-graph-role="automatic-crossover-underlay" d="M 144 440 L 144 456 Q 144 464 152 464 L 288 464 Q 296 464 296 456 L 296 440" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="level_play" data-edge-to="level_runner" data-edge-label="setup/reset/check" data-edge-key="13" data-edge-id="level-play-runner" data-composition-points="144,440;144,464;296,464;296,440" data-composition-crossover="halo" data-composition-independent="true" d="M 144 440 L 144 456 Q 144 464 152 464 L 288 464 Q 296 464 296 456 L 296 440" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 538.8571428571429 140 L 538.8571428571429 340 Q 538.8571428571429 348 530.8571428571429 348 L 441.8 348 Q 433.8 348 433.8 356 L 433.8 648 Q 433.8 656 441.8 656 L 505 656 Q 513 656 513 664 L 513 680" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="canvas" data-edge-to="save_manager" data-edge-label="切后台自动存档" data-edge-key="13" data-edge-id="canvas-save" data-composition-points="538.8571428571429,140;538.8571428571429,348;433.8,348;433.8,656;513,656;513,680" data-composition-crossover="halo" data-composition-independent="true" d="M 538.8571428571429 140 L 538.8571428571429 340 Q 538.8571428571429 348 530.8571428571429 348 L 441.8 348 Q 433.8 348 433.8 356 L 433.8 648 Q 433.8 656 441.8 656 L 505 656 Q 513 656 513 664 L 513 680" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:14">
-          <path data-graph-role="automatic-crossover-underlay" d="M 114 380 L 114 310 Q 114 302 122 302 L 238.20000000000002 302 Q 246.20000000000002 302 246.20000000000002 294 L 246.20000000000002 164 Q 246.20000000000002 156 254.20000000000002 156 L 428 156 Q 436 156 436 148 L 436 125 Q 436 117 444 117 L 460 117" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="level_play" data-edge-to="canvas" data-edge-label="挂载画布/监听变更" data-edge-key="14" data-edge-id="level-play-canvas" data-composition-points="114,380;114,302;246.20000000000002,302;246.20000000000002,156;436,156;436,117;460,117" data-composition-crossover="halo" data-composition-independent="true" d="M 114 380 L 114 310 Q 114 302 122 302 L 238.20000000000002 302 Q 246.20000000000002 302 246.20000000000002 294 L 246.20000000000002 164 Q 246.20000000000002 156 254.20000000000002 156 L 428 156 Q 436 156 436 148 L 436 125 Q 436 117 444 117 L 460 117" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 160 560 L 210 560 Q 218 560 218 568 L 218 640 Q 218 648 226 648 L 708 648 Q 716 648 716 640 L 716 590" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="level_play" data-edge-to="level_def" data-edge-label="加载关卡" data-edge-key="14" data-edge-id="level-play-def" data-composition-points="160,560;218,560;218,648;716,648;716,590" data-composition-crossover="halo" data-composition-independent="true" d="M 160 560 L 210 560 Q 218 560 218 568 L 218 640 Q 218 648 226 648 L 708 648 Q 716 648 716 640 L 716 590" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:15">
-          <path data-graph-role="automatic-crossover-underlay" d="M 93 440 L 93 530" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="level_play" data-edge-to="app_state" data-edge-label="pending_*" data-edge-key="15" data-edge-id="level-play-appstate" data-composition-points="93,440;93,530" data-composition-crossover="halo" data-composition-independent="true" d="M 93 440 L 93 530" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 114 530 L 114 514 Q 114 506 122 506 L 302 506 Q 310 506 310 514 L 310 530" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="level_play" data-edge-to="level_runner" data-edge-label="setup/reset/check" data-edge-key="15" data-edge-id="level-play-runner" data-composition-points="114,530;114,506;310,506;310,530" data-composition-crossover="halo" data-composition-independent="true" d="M 114 530 L 114 514 Q 114 506 122 506 L 302 506 Q 310 506 310 514 L 310 530" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:16">
-          <path data-graph-role="automatic-crossover-underlay" d="M 520 680 L 520 601 Q 520 593 528 593 L 659 593 Q 667 593 667 585 L 667 472 Q 667 464 675 464 L 722 464 Q 730 464 730 456 L 730 440" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="level_json" data-edge-to="level_def" data-edge-label="JSON" data-edge-key="16" data-edge-id="level-json-def" data-composition-points="520,680;520,593;667,593;667,464;730,464;730,440" data-composition-crossover="halo" data-composition-independent="true" d="M 520 680 L 520 601 Q 520 593 528 593 L 659 593 Q 667 593 667 585 L 667 472 Q 667 464 675 464 L 722 464 Q 730 464 730 456 L 730 440" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 40 560 L 24 560 Q 16 560 16 552 L 16 64 Q 16 56 24 56 L 480.84999999999997 56 Q 488.84999999999997 56 488.84999999999997 64 L 488.84999999999997 80" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="level_play" data-edge-to="canvas" data-edge-label="挂载/监听/Esc" data-edge-key="16" data-edge-id="level-play-canvas" data-composition-points="40,560;16,560;16,56;488.84999999999997,56;488.84999999999997,80" data-composition-crossover="halo" data-composition-independent="true" d="M 40 560 L 24 560 Q 16 560 16 552 L 16 64 Q 16 56 24 56 L 480.84999999999997 56 Q 488.84999999999997 56 488.84999999999997 64 L 488.84999999999997 80" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:17">
-          <path data-graph-role="automatic-crossover-underlay" d="M 370 396 L 407 396 Q 415 396 415 388 L 415 268 Q 415 260 423 260 L 460 260" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="level_runner" data-edge-to="graph" data-edge-label="构建副本" data-edge-key="17" data-edge-id="runner-graph" data-composition-points="370,396;415,396;415,260;460,260" data-composition-crossover="halo" data-composition-independent="true" d="M 370 396 L 407 396 Q 415 396 415 388 L 415 268 Q 415 260 423 260 L 460 260" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 93 590 L 93 680" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="level_play" data-edge-to="app_state" data-edge-label="pending_*/音量" data-edge-key="17" data-edge-id="level-play-appstate" data-composition-points="93,590;93,680" data-composition-crossover="halo" data-composition-independent="true" d="M 93 590 L 93 680" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:18">
-          <path data-graph-role="automatic-crossover-underlay" d="M 370 424 L 460 424" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="level_runner" data-edge-to="checker" data-edge-label="check()" data-edge-key="18" data-edge-id="runner-checker" data-composition-points="370,424;460,424" data-composition-crossover="halo" data-composition-independent="true" d="M 370 424 L 460 424" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 520 830 L 520 751 Q 520 743 528 743 L 646.1999999999999 743 Q 654.1999999999999 743 654.1999999999999 735 L 654.1999999999999 622 Q 654.1999999999999 614 662.1999999999999 614 L 722 614 Q 730 614 730 606 L 730 590" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="level_json" data-edge-to="level_def" data-edge-label="JSON" data-edge-key="18" data-edge-id="level-json-def" data-composition-points="520,830;520,743;654.1999999999999,743;654.1999999999999,614;730,614;730,590" data-composition-crossover="halo" data-composition-independent="true" d="M 520 830 L 520 751 Q 520 743 528 743 L 646.1999999999999 743 Q 654.1999999999999 743 654.1999999999999 735 L 654.1999999999999 622 Q 654.1999999999999 614 662.1999999999999 614 L 722 614 Q 730 614 730 606 L 730 590" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:19">
-          <path data-graph-role="automatic-crossover-underlay" d="M 310 440 L 310 530" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="level_runner" data-edge-to="progress" data-edge-label="mark_completed" data-edge-key="19" data-edge-id="runner-progress" data-composition-points="310,440;310,530" data-composition-crossover="halo" data-composition-independent="true" d="M 310 440 L 310 530" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 370 546 L 407 546 Q 415 546 415 538 L 415 418 Q 415 410 423 410 L 460 410" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="level_runner" data-edge-to="graph" data-edge-label="构建副本" data-edge-key="19" data-edge-id="runner-graph" data-composition-points="370,546;415,546;415,410;460,410" data-composition-crossover="halo" data-composition-independent="true" d="M 370 546 L 407 546 Q 415 546 415 538 L 415 418 Q 415 410 423 410 L 460 410" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:20">
-          <path data-graph-role="automatic-crossover-underlay" d="M 160 424 L 209.3 424 Q 217.3 424 217.3 432 L 217.3 498 Q 217.3 506 225.3 506 L 288 506 Q 296 506 296 514 L 296 530" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="level_play" data-edge-to="progress" data-edge-label="毕业标记" data-edge-key="20" data-edge-id="level-play-progress" data-composition-points="160,424;217.3,424;217.3,506;296,506;296,530" data-composition-crossover="halo" data-composition-independent="true" d="M 160 424 L 209.3 424 Q 217.3 424 217.3 432 L 217.3 498 Q 217.3 506 225.3 506 L 288 506 Q 296 506 296 514 L 296 530" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 370 574 L 460 574" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="level_runner" data-edge-to="checker" data-edge-label="check()" data-edge-key="20" data-edge-id="runner-checker" data-composition-points="370,574;460,574" data-composition-crossover="halo" data-composition-independent="true" d="M 370 574 L 460 574" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:21">
-          <path data-graph-role="automatic-crossover-underlay" d="M 310 380 L 310 317 Q 310 309 318 309 L 932 309 Q 940 309 940 317 L 940 380" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="level_runner" data-edge-to="level_catalog" data-edge-label="解锁判定" data-edge-key="21" data-edge-id="runner-catalog" data-composition-points="310,380;310,309;940,309;940,380" data-composition-crossover="halo" data-composition-independent="true" d="M 310 380 L 310 317 Q 310 309 318 309 L 932 309 Q 940 309 940 317 L 940 380" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 310 590 L 310 680" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="level_runner" data-edge-to="progress" data-edge-label="mark_completed" data-edge-key="21" data-edge-id="runner-progress" data-composition-points="310,590;310,680" data-composition-crossover="halo" data-composition-independent="true" d="M 310 590 L 310 680" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:22">
-          <path data-graph-role="automatic-crossover-underlay" d="M 160 403 L 176 403 Q 184 403 184 395 L 184 364 Q 184 356 192 356 L 918 356 Q 926 356 926 364 L 926 380" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="level_play" data-edge-to="level_catalog" data-edge-label="自由创造解锁" data-edge-key="22" data-edge-id="level-play-catalog" data-composition-points="160,403;184,403;184,356;926,356;926,380" data-composition-crossover="halo" data-composition-independent="true" d="M 160 403 L 176 403 Q 184 403 184 395 L 184 364 Q 184 356 192 356 L 918 356 Q 926 356 926 364 L 926 380" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 160 574 L 197 574 Q 205 574 205 582 L 205 695 Q 205 703 213 703 L 250 703" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="level_play" data-edge-to="progress" data-edge-label="毕业标记" data-edge-key="22" data-edge-id="level-play-progress" data-composition-points="160,574;205,574;205,703;250,703" data-composition-crossover="halo" data-composition-independent="true" d="M 160 574 L 197 574 Q 205 574 205 582 L 205 695 Q 205 703 213 703 L 250 703" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:23">
-          <path data-graph-role="automatic-crossover-underlay" d="M 580 410 L 617 410 Q 625 410 625 402 L 625 282 Q 625 274 633 274 L 670 274" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="checker" data-edge-to="evaluator" data-edge-label="逐行模拟" data-edge-key="23" data-edge-id="checker-evaluator" data-composition-points="580,410;625,410;625,274;670,274" data-composition-crossover="halo" data-composition-independent="true" d="M 580 410 L 617 410 Q 625 410 625 402 L 625 282 Q 625 274 633 274 L 670 274" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 324 530 L 324 514 Q 324 506 332 506 L 932 506 Q 940 506 940 514 L 940 530" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="level_runner" data-edge-to="level_catalog" data-edge-label="解锁判定" data-edge-key="23" data-edge-id="runner-catalog" data-composition-points="324,530;324,506;940,506;940,530" data-composition-crossover="halo" data-composition-independent="true" d="M 324 530 L 324 514 Q 324 506 332 506 L 932 506 Q 940 506 940 514 L 940 530" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:24">
-          <path data-graph-role="automatic-crossover-underlay" d="M 100 680 L 100 590" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="menu_ui" data-edge-to="app_state" data-edge-label="start/free/volume" data-edge-key="24" data-edge-id="menu-appstate" data-composition-points="100,680;100,590" data-composition-crossover="halo" data-composition-independent="true" d="M 100 680 L 100 590" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 160 546 L 202 546 Q 210 546 210 538 L 210 506 Q 210 498 218 498 L 848 498 Q 856 498 856 506 L 856 545 Q 856 553 864 553 L 880 553" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="level_play" data-edge-to="level_catalog" data-edge-label="自由创造解锁" data-edge-key="24" data-edge-id="level-play-catalog" data-composition-points="160,546;210,546;210,498;856,498;856,553;880,553" data-composition-crossover="halo" data-composition-independent="true" d="M 160 546 L 202 546 Q 210 546 210 538 L 210 506 Q 210 498 218 498 L 848 498 Q 856 498 856 506 L 856 545 Q 856 553 864 553 L 880 553" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:25">
-          <path data-graph-role="automatic-crossover-underlay" d="M 160 710 L 250 710" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="menu_ui" data-edge-to="router" data-edge-label="navigate/back" data-edge-key="25" data-edge-id="menu-router" data-composition-points="160,710;250,710" data-composition-crossover="halo" data-composition-independent="true" d="M 160 710 L 250 710" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 580 560 L 617 560 Q 625 560 625 552 L 625 425 Q 625 417 633 417 L 670 417" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="checker" data-edge-to="evaluator" data-edge-label="逐行模拟" data-edge-key="25" data-edge-id="checker-evaluator" data-composition-points="580,560;625,560;625,417;670,417" data-composition-crossover="halo" data-composition-independent="true" d="M 580 560 L 617 560 Q 625 560 625 552 L 625 425 Q 625 417 633 417 L 670 417" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:26">
-          <path data-graph-role="automatic-crossover-underlay" d="M 160 567 L 250 567" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="app_state" data-edge-to="progress" data-edge-label="load/save" data-edge-key="26" data-edge-id="appstate-progress" data-composition-points="160,567;250,567" data-composition-crossover="halo" data-composition-independent="true" d="M 160 567 L 250 567" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 100 830 L 100 740" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="menu_ui" data-edge-to="app_state" data-edge-label="start/free/volume" data-edge-key="26" data-edge-id="menu-appstate" data-composition-points="100,830;100,740" data-composition-crossover="halo" data-composition-independent="true" d="M 100 830 L 100 740" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:27">
-          <path data-graph-role="automatic-crossover-underlay" d="M 107 530 L 107 493 Q 107 485 115 485 L 932 485 Q 940 485 940 477 L 940 440" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="app_state" data-edge-to="level_catalog" data-edge-label="解锁查询" data-edge-key="27" data-edge-id="appstate-catalog" data-composition-points="107,530;107,485;940,485;940,440" data-composition-crossover="halo" data-composition-independent="true" d="M 107 530 L 107 493 Q 107 485 115 485 L 932 485 Q 940 485 940 477 L 940 440" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 160 860 L 250 860" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="menu_ui" data-edge-to="router" data-edge-label="navigate/back" data-edge-key="27" data-edge-id="menu-router" data-composition-points="160,860;250,860" data-composition-crossover="halo" data-composition-independent="true" d="M 160 860 L 250 860" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:28">
-          <path data-graph-role="automatic-crossover-underlay" d="M 476 530 L 476 471 Q 476 463 468 463 L 449.8 463 Q 441.8 463 441.8 455 L 441.8 322 Q 441.8 314 449.8 314 L 468 314 Q 476 314 476 306 L 476 290" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="save_manager" data-edge-to="graph" data-edge-label="to/from dict" data-edge-key="28" data-edge-id="save-graph" data-composition-points="476,530;476,463;441.8,463;441.8,314;476,314;476,290" data-composition-crossover="halo" data-composition-independent="true" d="M 476 530 L 476 471 Q 476 463 468 463 L 449.8 463 Q 441.8 463 441.8 455 L 441.8 322 Q 441.8 314 449.8 314 L 468 314 Q 476 314 476 306 L 476 290" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 160 717 L 250 717" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="app_state" data-edge-to="progress" data-edge-label="load/save" data-edge-key="28" data-edge-id="appstate-progress" data-composition-points="160,717;250,717" data-composition-crossover="halo" data-composition-independent="true" d="M 160 717 L 250 717" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:29">
-          <path data-graph-role="automatic-crossover-underlay" d="M 730 530 L 730 505 Q 730 497 722 497 L 667 497 Q 659 497 659 489 L 659 322 Q 659 314 651 314 L 535 314 Q 527 314 527 306 L 527 290" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="codec" data-edge-to="graph" data-edge-label="encode/decode" data-edge-key="29" data-edge-id="codec-graph" data-composition-points="730,530;730,497;659,497;659,314;527,314;527,290" data-composition-crossover="halo" data-composition-independent="true" d="M 730 530 L 730 505 Q 730 497 722 497 L 667 497 Q 659 497 659 489 L 659 322 Q 659 314 651 314 L 535 314 Q 527 314 527 306 L 527 290" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 107 680 L 107 643 Q 107 635 115 635 L 932 635 Q 940 635 940 627 L 940 590" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="app_state" data-edge-to="level_catalog" data-edge-label="解锁查询" data-edge-key="29" data-edge-id="appstate-catalog" data-composition-points="107,680;107,635;940,635;940,590" data-composition-crossover="halo" data-composition-independent="true" d="M 107 680 L 107 643 Q 107 635 115 635 L 932 635 Q 940 635 940 627 L 940 590" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:30">
-          <path data-graph-role="automatic-crossover-underlay" d="M 880 560 L 790 560" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="local_share" data-edge-to="codec" data-edge-label="publish/fetch" data-edge-key="30" data-edge-id="share-codec" data-composition-points="880,560;790,560" data-composition-crossover="halo" data-composition-independent="true" d="M 880 560 L 790 560" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 527 680 L 527 601 Q 527 593 519 593 L 449.8 593 Q 441.8 593 441.8 585 L 441.8 472 Q 441.8 464 449.8 464 L 468 464 Q 476 464 476 456 L 476 440" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="save_manager" data-edge-to="graph" data-edge-label="to/from dict" data-edge-key="30" data-edge-id="save-graph" data-composition-points="527,680;527,593;441.8,593;441.8,464;476,464;476,440" data-composition-crossover="halo" data-composition-independent="true" d="M 527 680 L 527 601 Q 527 593 519 593 L 449.8 593 Q 441.8 593 441.8 585 L 441.8 472 Q 441.8 464 449.8 464 L 468 464 Q 476 464 476 456 L 476 440" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:31">
-          <path data-graph-role="automatic-crossover-underlay" d="M 370 553 L 460 553" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="progress" data-edge-to="save_manager" data-edge-label="write_atomic_text" data-edge-key="31" data-edge-id="progress-save" data-composition-points="370,553;460,553" data-composition-crossover="halo" data-composition-independent="true" d="M 370 553 L 460 553" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 670 710 L 654 710 Q 646 710 646 702 L 646 535 Q 646 527 638 527 L 535 527 Q 527 527 527 519 L 527 440" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="codec" data-edge-to="graph" data-edge-label="encode/decode" data-edge-key="31" data-edge-id="codec-graph" data-composition-points="670,710;646,710;646,527;527,527;527,440" data-composition-crossover="halo" data-composition-independent="true" d="M 670 710 L 654 710 Q 646 710 646 702 L 646 535 Q 646 527 638 527 L 535 527 Q 527 527 527 519 L 527 440" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:32">
-          <path data-graph-role="automatic-crossover-underlay" d="M 580 560 L 617 560 Q 625 560 625 568 L 625 709 Q 625 717 633 717 L 670 717" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="save_manager" data-edge-to="user_files" data-edge-label="JSON 原子写" data-edge-key="32" data-edge-id="save-files" data-composition-points="580,560;625,560;625,717;670,717" data-composition-crossover="halo" data-composition-independent="true" d="M 580 560 L 617 560 Q 625 560 625 568 L 625 709 Q 625 717 633 717 L 670 717" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 880 710 L 790 710" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="local_share" data-edge-to="codec" data-edge-label="publish/fetch" data-edge-key="32" data-edge-id="share-codec" data-composition-points="880,710;790,710" data-composition-crossover="halo" data-composition-independent="true" d="M 880 710 L 790 710" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:33">
-          <path data-graph-role="automatic-crossover-underlay" d="M 370 567 L 386 567 Q 394 567 394 575 L 394 756 Q 394 764 402 764 L 722 764 Q 730 764 730 756 L 730 740" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="progress" data-edge-to="user_files" data-edge-label="progress.json" data-edge-key="33" data-edge-id="progress-files" data-composition-points="370,567;394,567;394,764;730,764;730,740" data-composition-crossover="halo" data-composition-independent="true" d="M 370 567 L 386 567 Q 394 567 394 575 L 394 756 Q 394 764 402 764 L 722 764 Q 730 764 730 756 L 730 740" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 370 703 L 460 703" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="progress" data-edge-to="save_manager" data-edge-label="write_atomic_text" data-edge-key="33" data-edge-id="progress-save" data-composition-points="370,703;460,703" data-composition-crossover="halo" data-composition-independent="true" d="M 370 703 L 460 703" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:34">
+          <path data-graph-role="automatic-crossover-underlay" d="M 580 710 L 617 710 Q 625 710 625 718 L 625 859 Q 625 867 633 867 L 670 867" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="save_manager" data-edge-to="user_files" data-edge-label="JSON 原子写" data-edge-key="34" data-edge-id="save-files" data-composition-points="580,710;625,710;625,867;670,867" data-composition-crossover="halo" data-composition-independent="true" d="M 580 710 L 617 710 Q 625 710 625 718 L 625 859 Q 625 867 633 867 L 670 867" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:35">
+          <path data-graph-role="automatic-crossover-underlay" d="M 370 717 L 386 717 Q 394 717 394 725 L 394 906 Q 394 914 402 914 L 722 914 Q 730 914 730 906 L 730 890" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="progress" data-edge-to="user_files" data-edge-label="progress.json" data-edge-key="35" data-edge-id="progress-files" data-composition-points="370,717;394,717;394,914;730,914;730,890" data-composition-crossover="halo" data-composition-independent="true" d="M 370 717 L 386 717 Q 394 717 394 725 L 394 906 Q 394 914 402 914 L 722 914 Q 730 914 730 906 L 730 890" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:36">
           <path data-graph-role="automatic-crossover-underlay" d="M 160 110 L 250 110" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="player_input" data-edge-to="input_router" data-edge-label="输入事件" data-edge-key="34" data-edge-id="input-router" data-composition-points="160,110;250,110" data-composition-crossover="halo" data-composition-independent="true" d="M 160 110 L 250 110" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-edge-from="player_input" data-edge-to="input_router" data-edge-label="输入事件" data-edge-key="36" data-edge-id="input-router" data-composition-points="160,110;250,110" data-composition-crossover="halo" data-composition-independent="true" d="M 160 110 L 250 110" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
-        <g id="node-graph" data-node-id="graph" data-node-label="CircuitGraph" tabindex="0" role="button" aria-label="聚焦CircuitGraph，circuit_graph.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="circuit_graph.gd" data-node-tag="含 Wire/Port" data-node-context="架构组件">
-          <title>CircuitGraph · circuit_graph.gd · 架构组件 · 含 Wire/Port</title>
-          <rect x="460" y="230" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="460" y="230" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:0" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(466 236) scale(0.6875)">
+        <g id="node-graph" data-node-id="graph" data-node-label="CircuitGraph" tabindex="0" role="button" aria-label="聚焦CircuitGraph，circuit_graph.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="circuit_graph.gd" data-node-tag="含 Wire/Port · note/rotation" data-node-context="架构组件">
+          <title>CircuitGraph · circuit_graph.gd · 架构组件 · 含 Wire/Port · note/rotation</title>
+          <rect x="460" y="380" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="460" y="380" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:0" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(466 386) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="520" y="258" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">CircuitGraph</text>
-        <text data-detail="context" x="520" y="274" class="t-muted" font-size="9" text-anchor="middle">circuit_graph.gd</text>
-        <text data-detail="fine" x="520" y="282" class="t-backend" font-size="7" text-anchor="middle">含 Wire/Port</text>
+          <text data-node-label="" data-detail-anchor="" x="520" y="408" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">CircuitGraph</text>
+        <text data-detail="context" x="520" y="424" class="t-muted" font-size="9" text-anchor="middle">circuit_graph.gd</text>
+        <text data-detail="fine" x="520" y="432" class="t-backend" font-size="6.6" text-anchor="middle">含 Wire/Port · note/rotation</text>
         </g>
 
         <g id="node-evaluator" data-node-id="evaluator" data-node-label="CircuitEvaluator" tabindex="0" role="button" aria-label="聚焦CircuitEvaluator，circuit_evaluator.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="circuit_evaluator.gd" data-node-tag="signal_evaluated" data-node-context="架构组件">
           <title>CircuitEvaluator · circuit_evaluator.gd · 架构组件 · signal_evaluated</title>
-          <rect x="670" y="230" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="670" y="230" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:1" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(676 236) scale(0.6875)">
+          <rect x="670" y="380" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="670" y="380" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:1" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(676 386) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="730" y="258" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">CircuitEvaluator</text>
-        <text data-detail="context" x="730" y="274" class="t-muted" font-size="9" text-anchor="middle">circuit_evaluator.gd</text>
-        <text data-detail="fine" x="730" y="282" class="t-backend" font-size="7" text-anchor="middle">signal_evaluated</text>
+          <text data-node-label="" data-detail-anchor="" x="730" y="408" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">CircuitEvaluator</text>
+        <text data-detail="context" x="730" y="424" class="t-muted" font-size="9" text-anchor="middle">circuit_evaluator.gd</text>
+        <text data-detail="fine" x="730" y="432" class="t-backend" font-size="7" text-anchor="middle">signal_evaluated</text>
         </g>
 
         <g id="node-registry" data-node-id="registry" data-node-label="ComponentRegistry" tabindex="0" role="button" aria-label="聚焦ComponentRegistry，component_registry.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="component_registry.gd" data-node-tag="含 ComponentDef" data-node-context="架构组件">
           <title>ComponentRegistry · component_registry.gd · 架构组件 · 含 ComponentDef</title>
-          <rect x="880" y="230" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="880" y="230" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:1" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(886 236) scale(0.6875)">
+          <rect x="880" y="380" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="880" y="380" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:1" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(886 386) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="940" y="258" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">ComponentRegistry</text>
-        <text data-detail="context" x="940" y="274" class="t-muted" font-size="8.8" text-anchor="middle">component_registry.gd</text>
-        <text data-detail="fine" x="940" y="282" class="t-backend" font-size="7" text-anchor="middle">含 ComponentDef</text>
+          <text data-node-label="" data-detail-anchor="" x="940" y="408" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">ComponentRegistry</text>
+        <text data-detail="context" x="940" y="424" class="t-muted" font-size="8.8" text-anchor="middle">component_registry.gd</text>
+        <text data-detail="fine" x="940" y="432" class="t-backend" font-size="7" text-anchor="middle">含 ComponentDef</text>
         </g>
 
         <g id="node-canvas" data-node-id="canvas" data-node-label="EditorCanvas" tabindex="0" role="button" aria-label="聚焦EditorCanvas，canvas.gd, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="canvas.gd" data-node-tag="graph_changed" data-node-context="架构组件">
@@ -6464,8 +6472,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="fine" x="520" y="132" class="t-frontend" font-size="7" text-anchor="middle">graph_changed</text>
         </g>
 
-        <g id="node-component_view" data-node-id="component_view" data-node-label="ComponentView" tabindex="0" role="button" aria-label="聚焦ComponentView，component_view.gd, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="component_view.gd" data-node-context="架构组件">
-          <title>ComponentView · component_view.gd · 架构组件</title>
+        <g id="node-component_view" data-node-id="component_view" data-node-label="ComponentView" tabindex="0" role="button" aria-label="聚焦ComponentView，component_view.gd, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="component_view.gd" data-node-tag="可旋转" data-node-context="架构组件">
+          <title>ComponentView · component_view.gd · 架构组件 · 可旋转</title>
           <rect x="670" y="80" width="120" height="60" rx="8" class="c-mask"/>
           <rect x="670" y="80" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:6" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(676 86) scale(0.6875)">
@@ -6475,7 +6483,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="730" y="108" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">ComponentView</text>
-        <text data-detail="context" x="730" y="124" class="t-muted" font-size="10.5" text-anchor="middle">component_view.gd</text>
+        <text data-detail="context" x="730" y="124" class="t-muted" font-size="9" text-anchor="middle">component_view.gd</text>
+        <text data-detail="fine" x="730" y="132" class="t-frontend" font-size="7" text-anchor="middle">可旋转</text>
+        </g>
+
+        <g id="node-inspector" data-node-id="inspector" data-node-label="ComponentInspector" tabindex="0" role="button" aria-label="聚焦ComponentInspector，component_inspector.gd, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="component_inspector.gd" data-node-tag="元件详情" data-node-context="架构组件">
+          <title>ComponentInspector · component_inspector.gd · 架构组件 · 元件详情</title>
+          <rect x="880" y="230" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="880" y="230" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:8" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(886 236) scale(0.6875)">
+            <rect x="2" y="3" width="12" height="10" rx="2"/>
+            <path d="M2 6.5h12"/>
+            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
+            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="940" y="258" class="t-primary" font-size="10.3" font-weight="600" text-anchor="middle">ComponentInspector</text>
+        <text data-detail="context" x="940" y="274" class="t-muted" font-size="8.4" text-anchor="middle">component_inspector.gd</text>
+        <text data-detail="fine" x="940" y="282" class="t-frontend" font-size="7" text-anchor="middle">元件详情</text>
         </g>
 
         <g id="node-wire_view" data-node-id="wire_view" data-node-label="WireView" tabindex="0" role="button" aria-label="聚焦WireView，wire_view.gd, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="wire_view.gd" data-node-tag="三类手柄" data-node-context="架构组件">
@@ -6495,22 +6519,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <g id="node-palette" data-node-id="palette" data-node-label="ComponentPalette" tabindex="0" role="button" aria-label="聚焦ComponentPalette，palette.gd, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="palette.gd" data-node-context="架构组件">
           <title>ComponentPalette · palette.gd · 架构组件</title>
-          <rect x="40" y="230" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="230" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:8" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 236) scale(0.6875)">
+          <rect x="40" y="380" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="40" y="380" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:10" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 386) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="100" y="258" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">ComponentPalette</text>
-        <text data-detail="context" x="100" y="274" class="t-muted" font-size="10.5" text-anchor="middle">palette.gd</text>
+          <text data-node-label="" data-detail-anchor="" x="100" y="408" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">ComponentPalette</text>
+        <text data-detail="context" x="100" y="424" class="t-muted" font-size="10.5" text-anchor="middle">palette.gd</text>
         </g>
 
         <g id="node-input_router" data-node-id="input_router" data-node-label="InputRouter" tabindex="0" role="button" aria-label="聚焦InputRouter，input_router.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="input_router.gd" data-node-context="架构组件">
           <title>InputRouter · input_router.gd · 架构组件</title>
           <rect x="250" y="80" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="250" y="80" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:9" stroke-width="1.5"/>
+          <rect x="250" y="80" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(256 86) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
@@ -6520,157 +6544,157 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <g id="node-undo_stack" data-node-id="undo_stack" data-node-label="EditorUndoStack" tabindex="0" role="button" aria-label="聚焦EditorUndoStack，undo_stack.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="undo_stack.gd" data-node-context="架构组件">
           <title>EditorUndoStack · undo_stack.gd · 架构组件</title>
-          <rect x="250" y="230" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="250" y="230" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(256 236) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="310" y="258" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">EditorUndoStack</text>
-        <text data-detail="context" x="310" y="274" class="t-muted" font-size="10.5" text-anchor="middle">undo_stack.gd</text>
-        </g>
-
-        <g id="node-level_play" data-node-id="level_play" data-node-label="LevelPlay" tabindex="0" role="button" aria-label="聚焦LevelPlay，level_play.gd, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="level_play.gd" data-node-tag="自动判定" data-node-context="架构组件">
-          <title>LevelPlay · level_play.gd · 架构组件 · 自动判定</title>
-          <rect x="40" y="380" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="380" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 386) scale(0.6875)">
-            <rect x="2" y="3" width="12" height="10" rx="2"/>
-            <path d="M2 6.5h12"/>
-            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
-            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="100" y="408" class="t-primary" font-size="13.3" font-weight="600" text-anchor="middle">LevelPlay</text>
-        <text data-detail="context" x="100" y="424" class="t-muted" font-size="9" text-anchor="middle">level_play.gd</text>
-        <text data-detail="fine" x="100" y="432" class="t-frontend" font-size="7" text-anchor="middle">自动判定</text>
-        </g>
-
-        <g id="node-level_runner" data-node-id="level_runner" data-node-label="LevelRunner" tabindex="0" role="button" aria-label="聚焦LevelRunner，level_runner.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="level_runner.gd" data-node-context="架构组件">
-          <title>LevelRunner · level_runner.gd · 架构组件</title>
           <rect x="250" y="380" width="120" height="60" rx="8" class="c-mask"/>
           <rect x="250" y="380" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(256 386) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="310" y="408" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">LevelRunner</text>
-        <text data-detail="context" x="310" y="424" class="t-muted" font-size="10.5" text-anchor="middle">level_runner.gd</text>
+          <text data-node-label="" data-detail-anchor="" x="310" y="408" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">EditorUndoStack</text>
+        <text data-detail="context" x="310" y="424" class="t-muted" font-size="10.5" text-anchor="middle">undo_stack.gd</text>
         </g>
 
-        <g id="node-checker" data-node-id="checker" data-node-label="TruthTableChecker" tabindex="0" role="button" aria-label="聚焦TruthTableChecker，truth_table_checker.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="truth_table_checker.gd" data-node-context="架构组件">
-          <title>TruthTableChecker · truth_table_checker.gd · 架构组件</title>
-          <rect x="460" y="380" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="460" y="380" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(466 386) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+        <g id="node-level_play" data-node-id="level_play" data-node-label="LevelPlay" tabindex="0" role="button" aria-label="聚焦LevelPlay，level_play.gd, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="level_play.gd" data-node-tag="自动判定/设置菜单" data-node-context="架构组件">
+          <title>LevelPlay · level_play.gd · 架构组件 · 自动判定/设置菜单</title>
+          <rect x="40" y="530" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="40" y="530" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 536) scale(0.6875)">
+            <rect x="2" y="3" width="12" height="10" rx="2"/>
+            <path d="M2 6.5h12"/>
+            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
+            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="520" y="408" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">TruthTableChecker</text>
-        <text data-detail="context" x="520" y="424" class="t-muted" font-size="8.4" text-anchor="middle">truth_table_checker.gd</text>
+          <text data-node-label="" data-detail-anchor="" x="100" y="558" class="t-primary" font-size="13.3" font-weight="600" text-anchor="middle">LevelPlay</text>
+        <text data-detail="context" x="100" y="574" class="t-muted" font-size="9" text-anchor="middle">level_play.gd</text>
+        <text data-detail="fine" x="100" y="582" class="t-frontend" font-size="7" text-anchor="middle">自动判定/设置菜单</text>
         </g>
 
-        <g id="node-level_def" data-node-id="level_def" data-node-label="LevelDef" tabindex="0" role="button" aria-label="聚焦LevelDef，level_def.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="level_def.gd" data-node-context="架构组件">
-          <title>LevelDef · level_def.gd · 架构组件</title>
-          <rect x="670" y="380" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="670" y="380" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(676 386) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="730" y="408" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">LevelDef</text>
-        <text data-detail="context" x="730" y="424" class="t-muted" font-size="10.5" text-anchor="middle">level_def.gd</text>
-        </g>
-
-        <g id="node-level_catalog" data-node-id="level_catalog" data-node-label="LevelCatalog" tabindex="0" role="button" aria-label="聚焦LevelCatalog，level_catalog.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="level_catalog.gd" data-node-context="架构组件">
-          <title>LevelCatalog · level_catalog.gd · 架构组件</title>
-          <rect x="880" y="380" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="880" y="380" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(886 386) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="940" y="408" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">LevelCatalog</text>
-        <text data-detail="context" x="940" y="424" class="t-muted" font-size="10.5" text-anchor="middle">level_catalog.gd</text>
-        </g>
-
-        <g id="node-save_manager" data-node-id="save_manager" data-node-label="SaveManager" tabindex="0" role="button" aria-label="聚焦SaveManager，save_manager.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="save_manager.gd" data-node-tag="原子写" data-node-context="架构组件">
-          <title>SaveManager · save_manager.gd · 架构组件 · 原子写</title>
-          <rect x="460" y="530" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="460" y="530" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(466 536) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="520" y="558" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">SaveManager</text>
-        <text data-detail="context" x="520" y="574" class="t-muted" font-size="9" text-anchor="middle">save_manager.gd</text>
-        <text data-detail="fine" x="520" y="582" class="t-backend" font-size="7" text-anchor="middle">原子写</text>
-        </g>
-
-        <g id="node-codec" data-node-id="codec" data-node-label="Codec" tabindex="0" role="button" aria-label="聚焦Codec，codec.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="codec.gd" data-node-tag="作品码" data-node-context="架构组件">
-          <title>Codec · codec.gd · 架构组件 · 作品码</title>
-          <rect x="670" y="530" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="670" y="530" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(676 536) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="730" y="558" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Codec</text>
-        <text data-detail="context" x="730" y="574" class="t-muted" font-size="9" text-anchor="middle">codec.gd</text>
-        <text data-detail="fine" x="730" y="582" class="t-backend" font-size="7" text-anchor="middle">作品码</text>
-        </g>
-
-        <g id="node-progress" data-node-id="progress" data-node-label="Progress" tabindex="0" role="button" aria-label="聚焦Progress，progress.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="progress.gd" data-node-context="架构组件">
-          <title>Progress · progress.gd · 架构组件</title>
+        <g id="node-level_runner" data-node-id="level_runner" data-node-label="LevelRunner" tabindex="0" role="button" aria-label="聚焦LevelRunner，level_runner.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="level_runner.gd" data-node-context="架构组件">
+          <title>LevelRunner · level_runner.gd · 架构组件</title>
           <rect x="250" y="530" width="120" height="60" rx="8" class="c-mask"/>
           <rect x="250" y="530" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(256 536) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="310" y="558" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Progress</text>
-        <text data-detail="context" x="310" y="574" class="t-muted" font-size="10.5" text-anchor="middle">progress.gd</text>
+          <text data-node-label="" data-detail-anchor="" x="310" y="558" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">LevelRunner</text>
+        <text data-detail="context" x="310" y="574" class="t-muted" font-size="10.5" text-anchor="middle">level_runner.gd</text>
         </g>
 
-        <g id="node-local_share" data-node-id="local_share" data-node-label="LocalShareService" tabindex="0" role="button" aria-label="聚焦LocalShareService，local_share_service.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="local_share_service.gd" data-node-context="架构组件">
-          <title>LocalShareService · local_share_service.gd · 架构组件</title>
+        <g id="node-checker" data-node-id="checker" data-node-label="TruthTableChecker" tabindex="0" role="button" aria-label="聚焦TruthTableChecker，truth_table_checker.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="truth_table_checker.gd" data-node-context="架构组件">
+          <title>TruthTableChecker · truth_table_checker.gd · 架构组件</title>
+          <rect x="460" y="530" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="460" y="530" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(466 536) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="520" y="558" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">TruthTableChecker</text>
+        <text data-detail="context" x="520" y="574" class="t-muted" font-size="8.4" text-anchor="middle">truth_table_checker.gd</text>
+        </g>
+
+        <g id="node-level_def" data-node-id="level_def" data-node-label="LevelDef" tabindex="0" role="button" aria-label="聚焦LevelDef，level_def.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="level_def.gd" data-node-context="架构组件">
+          <title>LevelDef · level_def.gd · 架构组件</title>
+          <rect x="670" y="530" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="670" y="530" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(676 536) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="730" y="558" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">LevelDef</text>
+        <text data-detail="context" x="730" y="574" class="t-muted" font-size="10.5" text-anchor="middle">level_def.gd</text>
+        </g>
+
+        <g id="node-level_catalog" data-node-id="level_catalog" data-node-label="LevelCatalog" tabindex="0" role="button" aria-label="聚焦LevelCatalog，level_catalog.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="level_catalog.gd" data-node-context="架构组件">
+          <title>LevelCatalog · level_catalog.gd · 架构组件</title>
           <rect x="880" y="530" width="120" height="60" rx="8" class="c-mask"/>
           <rect x="880" y="530" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(886 536) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="940" y="558" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">LocalShareService</text>
-        <text data-detail="context" x="940" y="574" class="t-muted" font-size="8.4" text-anchor="middle">local_share_service.gd</text>
+          <text data-node-label="" data-detail-anchor="" x="940" y="558" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">LevelCatalog</text>
+        <text data-detail="context" x="940" y="574" class="t-muted" font-size="10.5" text-anchor="middle">level_catalog.gd</text>
+        </g>
+
+        <g id="node-save_manager" data-node-id="save_manager" data-node-label="SaveManager" tabindex="0" role="button" aria-label="聚焦SaveManager，save_manager.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="save_manager.gd" data-node-tag="原子写" data-node-context="架构组件">
+          <title>SaveManager · save_manager.gd · 架构组件 · 原子写</title>
+          <rect x="460" y="680" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="460" y="680" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(466 686) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="520" y="708" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">SaveManager</text>
+        <text data-detail="context" x="520" y="724" class="t-muted" font-size="9" text-anchor="middle">save_manager.gd</text>
+        <text data-detail="fine" x="520" y="732" class="t-backend" font-size="7" text-anchor="middle">原子写</text>
+        </g>
+
+        <g id="node-codec" data-node-id="codec" data-node-label="Codec" tabindex="0" role="button" aria-label="聚焦Codec，codec.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="codec.gd" data-node-tag="作品码" data-node-context="架构组件">
+          <title>Codec · codec.gd · 架构组件 · 作品码</title>
+          <rect x="670" y="680" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="670" y="680" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(676 686) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="730" y="708" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Codec</text>
+        <text data-detail="context" x="730" y="724" class="t-muted" font-size="9" text-anchor="middle">codec.gd</text>
+        <text data-detail="fine" x="730" y="732" class="t-backend" font-size="7" text-anchor="middle">作品码</text>
+        </g>
+
+        <g id="node-progress" data-node-id="progress" data-node-label="Progress" tabindex="0" role="button" aria-label="聚焦Progress，progress.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="progress.gd" data-node-context="架构组件">
+          <title>Progress · progress.gd · 架构组件</title>
+          <rect x="250" y="680" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="250" y="680" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(256 686) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="310" y="708" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Progress</text>
+        <text data-detail="context" x="310" y="724" class="t-muted" font-size="10.5" text-anchor="middle">progress.gd</text>
+        </g>
+
+        <g id="node-local_share" data-node-id="local_share" data-node-label="LocalShareService" tabindex="0" role="button" aria-label="聚焦LocalShareService，local_share_service.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="local_share_service.gd" data-node-context="架构组件">
+          <title>LocalShareService · local_share_service.gd · 架构组件</title>
+          <rect x="880" y="680" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="880" y="680" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(886 686) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="940" y="708" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">LocalShareService</text>
+        <text data-detail="context" x="940" y="724" class="t-muted" font-size="8.4" text-anchor="middle">local_share_service.gd</text>
         </g>
 
         <g id="node-app_state" data-node-id="app_state" data-node-label="AppState" tabindex="0" role="button" aria-label="聚焦AppState，autoload/app_state.gd, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="autoload/app_state.gd" data-node-context="架构组件">
           <title>AppState · autoload/app_state.gd · 架构组件</title>
-          <rect x="40" y="530" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="530" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 536) scale(0.6875)">
+          <rect x="40" y="680" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="40" y="680" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 686) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="100" y="558" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">AppState</text>
-        <text data-detail="context" x="100" y="574" class="t-muted" font-size="8.8" text-anchor="middle">autoload/app_state.gd</text>
+          <text data-node-label="" data-detail-anchor="" x="100" y="708" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">AppState</text>
+        <text data-detail="context" x="100" y="724" class="t-muted" font-size="8.8" text-anchor="middle">autoload/app_state.gd</text>
         </g>
 
         <g id="node-router" data-node-id="router" data-node-label="Router" tabindex="0" role="button" aria-label="聚焦Router，router.gd, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="router.gd" data-node-context="架构组件">
           <title>Router · router.gd · 架构组件</title>
-          <rect x="250" y="680" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="250" y="680" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(256 686) scale(0.6875)">
+          <rect x="250" y="830" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="250" y="830" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(256 836) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="310" y="708" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Router</text>
-        <text data-detail="context" x="310" y="724" class="t-muted" font-size="10.5" text-anchor="middle">router.gd</text>
+          <text data-node-label="" data-detail-anchor="" x="310" y="858" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Router</text>
+        <text data-detail="context" x="310" y="874" class="t-muted" font-size="10.5" text-anchor="middle">router.gd</text>
         </g>
 
         <g id="node-menu_ui" data-node-id="menu_ui" data-node-label="Menu UI" tabindex="0" role="button" aria-label="聚焦Menu UI，主菜单/关卡/设置, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="主菜单/关卡/设置" data-node-context="架构组件">
           <title>Menu UI · 主菜单/关卡/设置 · 架构组件</title>
-          <rect x="40" y="680" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="680" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 686) scale(0.6875)">
+          <rect x="40" y="830" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="40" y="830" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 836) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="100" y="708" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Menu UI</text>
-        <text data-detail="context" x="100" y="724" class="t-muted" font-size="10.5" text-anchor="middle">主菜单/关卡/设置</text>
+          <text data-node-label="" data-detail-anchor="" x="100" y="858" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Menu UI</text>
+        <text data-detail="context" x="100" y="874" class="t-muted" font-size="10.5" text-anchor="middle">主菜单/关卡/设置</text>
         </g>
 
         <g id="node-player_input" data-node-id="player_input" data-node-label="Player Input" tabindex="0" role="button" aria-label="聚焦Player Input，mouse / touch, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="mouse / touch" data-node-context="架构组件">
@@ -6687,166 +6711,174 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <g id="node-level_json" data-node-id="level_json" data-node-label="Level JSON" tabindex="0" role="button" aria-label="聚焦Level JSON，resources/levels, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="resources/levels" data-node-context="架构组件">
           <title>Level JSON · resources/levels · 架构组件</title>
-          <rect x="460" y="680" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="460" y="680" width="120" height="60" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(466 686) scale(0.6875)">
+          <rect x="460" y="830" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="460" y="830" width="120" height="60" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(466 836) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="520" y="708" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">Level JSON</text>
-        <text data-detail="context" x="520" y="724" class="t-muted" font-size="10.5" text-anchor="middle">resources/levels</text>
+          <text data-node-label="" data-detail-anchor="" x="520" y="858" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">Level JSON</text>
+        <text data-detail="context" x="520" y="874" class="t-muted" font-size="10.5" text-anchor="middle">resources/levels</text>
         </g>
 
         <g id="node-user_files" data-node-id="user_files" data-node-label="user:// files" tabindex="0" role="button" aria-label="聚焦user:// files，progress / saves / autosave, 架构组件" aria-pressed="false" data-node-kind="database" data-node-sublabel="progress / saves / autosave" data-node-context="架构组件">
           <title>user:// files · progress / saves / autosave · 架构组件</title>
-          <rect x="670" y="680" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="670" y="680" width="120" height="60" rx="8" class="c-database" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(676 686) scale(0.6875)">
+          <rect x="670" y="830" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="670" y="830" width="120" height="60" rx="8" class="c-database" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(676 836) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="730" y="708" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">user:// files</text>
-        <text data-detail="context" x="730" y="724" class="t-muted" font-size="6.9" text-anchor="middle">progress / saves / autosave</text>
+          <text data-node-label="" data-detail-anchor="" x="730" y="858" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">user:// files</text>
+        <text data-detail="context" x="730" y="874" class="t-muted" font-size="6.9" text-anchor="middle">progress / saves / autosave</text>
         </g>
 
         <!-- Connection labels -->
         <g data-detail="context" data-edge-from="graph" data-edge-to="registry" data-edge-label="类型表" data-edge-key="0" data-edge-id="graph-registry">
-          <rect x="673" y="315" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="692.4" y="325" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">类型表</text>
+          <rect x="721.1" y="444" width="38.8" height="14" rx="3" class="c-mask"/>
+          <text x="740.5" y="454" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">类型表</text>
         </g>
         <g data-detail="context" data-edge-from="evaluator" data-edge-to="graph" data-edge-label="只读遍历" data-edge-key="1" data-edge-id="evaluator-graph">
-          <rect x="631.0093023255802" y="198.7209302325579" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="655.2093023255802" y="208.7209302325579" class="t-edge-dashed" font-size="10" font-weight="500" text-anchor="middle">只读遍历</text>
+          <rect x="600.8" y="383" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="625" y="393" class="t-edge-dashed" font-size="10" font-weight="500" text-anchor="middle">只读遍历</text>
         </g>
         <g data-detail="context" data-edge-from="canvas" data-edge-to="graph" data-edge-label="增删/连线/移动" data-edge-key="2" data-edge-id="canvas-graph">
-          <rect x="436.79999999999995" y="200.5" width="77.2" height="14" rx="3" class="c-mask"/>
-          <text x="475.4" y="210.5" class="t-edge-emphasis" font-size="9.3" font-weight="500" text-anchor="middle">增删/连线/移动</text>
+          <rect x="420.69999999999993" y="36.25" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="459.29999999999995" y="46.25" class="t-edge-emphasis" font-size="9.3" font-weight="500" text-anchor="middle">增删/连线/移动</text>
         </g>
         <g data-detail="context" data-edge-from="canvas" data-edge-to="evaluator" data-edge-label="mark_dirty → evaluate" data-edge-key="3" data-edge-id="canvas-evaluator">
-          <rect x="633.3000000000001" y="144" width="110.8" height="14" rx="3" class="c-mask"/>
-          <text x="688.7" y="154" class="t-edge-emphasis" font-size="8.1" font-weight="500" text-anchor="middle">mark_dirty → evaluate</text>
+          <rect x="673" y="209.5" width="110.8" height="14" rx="3" class="c-mask"/>
+          <text x="728.4" y="219.5" class="t-edge-emphasis" font-size="8.1" font-weight="500" text-anchor="middle">mark_dirty → evaluate</text>
         </g>
         <g data-detail="context" data-edge-from="evaluator" data-edge-to="canvas" data-edge-label="signal_evaluated" data-edge-key="4" data-edge-id="evaluator-canvas">
-          <rect x="581.6" y="169.66666666666669" width="86.8" height="14" rx="3" class="c-mask"/>
-          <text x="625" y="179.66666666666669" class="t-edge-dashed" font-size="10" font-weight="500" textLength="82.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">signal_evaluated</text>
+          <rect x="739.2790697674436" y="275.3636363636365" width="86.8" height="14" rx="3" class="c-mask"/>
+          <text x="782.6790697674436" y="285.3636363636365" class="t-edge-dashed" font-size="10" font-weight="500" textLength="82.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">signal_evaluated</text>
         </g>
         <g data-detail="context" data-edge-from="canvas" data-edge-to="component_view" data-edge-label="电平/选中/振荡" data-edge-key="5" data-edge-id="canvas-component-view">
-          <rect x="586.4" y="36" width="77.2" height="14" rx="3" class="c-mask"/>
-          <text x="625" y="46" class="t-edge-emphasis" font-size="9.3" font-weight="500" text-anchor="middle">电平/选中/振荡</text>
+          <rect x="638.9" y="36" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="677.5" y="46" class="t-edge-emphasis" font-size="9.3" font-weight="500" text-anchor="middle">电平/选中/振荡</text>
         </g>
         <g data-detail="context" data-edge-from="canvas" data-edge-to="wire_view" data-edge-label="高电平/三类手柄" data-edge-key="6" data-edge-id="canvas-wire-view">
-          <rect x="626" y="64.66666666666666" width="82" height="14" rx="3" class="c-mask"/>
-          <text x="667" y="74.66666666666666" class="t-edge-default" font-size="9.3" font-weight="500" text-anchor="middle">高电平/三类手柄</text>
+          <rect x="689" y="153" width="82" height="14" rx="3" class="c-mask"/>
+          <text x="730" y="163" class="t-edge-default" font-size="9.3" font-weight="500" text-anchor="middle">高电平/三类手柄</text>
         </g>
-        <g data-detail="context" data-edge-from="canvas" data-edge-to="palette" data-edge-label="bind_palette" data-edge-key="7" data-edge-id="canvas-palette">
-          <rect x="226.675" y="36" width="67.6" height="14" rx="3" class="c-mask"/>
-          <text x="260.475" y="46" class="t-edge-default" font-size="10" font-weight="500" textLength="63.599999999999994" lengthAdjust="spacingAndGlyphs" text-anchor="middle">bind_palette</text>
+        <g data-detail="context" data-edge-from="canvas" data-edge-to="inspector" data-edge-label="挂载/选择联动" data-edge-key="7" data-edge-id="canvas-inspector">
+          <rect x="663.9" y="3" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="700.1" y="13" class="t-edge-emphasis" font-size="9.5" font-weight="500" text-anchor="middle">挂载/选择联动</text>
         </g>
-        <g data-detail="context" data-edge-from="palette" data-edge-to="canvas" data-edge-label="拖入类型" data-edge-key="8" data-edge-id="palette-canvas">
-          <rect x="159.8" y="192" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="184" y="202" class="t-edge-dashed" font-size="10" font-weight="500" text-anchor="middle">拖入类型</text>
+        <g data-detail="context" data-edge-from="inspector" data-edge-to="canvas" data-edge-label="备注/旋转" data-edge-key="8" data-edge-id="inspector-canvas">
+          <rect x="746.4" y="247" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="773" y="257" class="t-edge-dashed" font-size="9.8" font-weight="500" text-anchor="middle">备注/旋转</text>
         </g>
-        <g data-detail="context" data-edge-from="input_router" data-edge-to="canvas" data-edge-label="指针事件" data-edge-key="9" data-edge-id="input-canvas">
-          <rect x="390.8" y="83" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="415" y="93" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">指针事件</text>
+        <g data-detail="context" data-edge-from="canvas" data-edge-to="palette" data-edge-label="bind_palette" data-edge-key="9" data-edge-id="canvas-palette">
+          <rect x="296.2" y="144" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="330" y="154" class="t-edge-default" font-size="10" font-weight="500" textLength="63.599999999999994" lengthAdjust="spacingAndGlyphs" text-anchor="middle">bind_palette</text>
         </g>
-        <g data-detail="context" data-edge-from="canvas" data-edge-to="undo_stack" data-edge-label="图快照" data-edge-key="10" data-edge-id="canvas-undo">
-          <rect x="395.6" y="195" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="415" y="205" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">图快照</text>
+        <g data-detail="context" data-edge-from="palette" data-edge-to="canvas" data-edge-label="拖入类型" data-edge-key="10" data-edge-id="palette-canvas">
+          <rect x="242.2" y="207" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="266.4" y="217" class="t-edge-dashed" font-size="10" font-weight="500" text-anchor="middle">拖入类型</text>
         </g>
-        <g data-detail="context" data-edge-from="canvas" data-edge-to="save_manager" data-edge-label="切后台自动存档" data-edge-key="11" data-edge-id="canvas-save">
-          <rect x="533.8" y="338" width="77.2" height="14" rx="3" class="c-mask"/>
-          <text x="572.4" y="348" class="t-edge-default" font-size="9.5" font-weight="500" text-anchor="middle">切后台自动存档</text>
+        <g data-detail="context" data-edge-from="input_router" data-edge-to="canvas" data-edge-label="指针事件" data-edge-key="11" data-edge-id="input-canvas">
+          <rect x="390.8" y="72" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="415" y="82" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">指针事件</text>
         </g>
-        <g data-detail="context" data-edge-from="level_play" data-edge-to="level_def" data-edge-label="加载关卡" data-edge-key="12" data-edge-id="level-play-def">
-          <rect x="348.8" y="290" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="373" y="300" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">加载关卡</text>
+        <g data-detail="context" data-edge-from="canvas" data-edge-to="undo_stack" data-edge-label="图快照" data-edge-key="12" data-edge-id="canvas-undo">
+          <rect x="392.45714285714286" y="240" width="38.8" height="14" rx="3" class="c-mask"/>
+          <text x="411.85714285714283" y="250" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">图快照</text>
         </g>
-        <g data-detail="context" data-edge-from="level_play" data-edge-to="level_runner" data-edge-label="setup/reset/check" data-edge-key="13" data-edge-id="level-play-runner">
-          <rect x="118.59080459770107" y="464.97674418604777" width="91.6" height="14" rx="3" class="c-mask"/>
-          <text x="164.39080459770105" y="474.97674418604777" class="t-edge-default" font-size="10" font-weight="500" textLength="87.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">setup/reset/check</text>
+        <g data-detail="context" data-edge-from="canvas" data-edge-to="save_manager" data-edge-label="切后台自动存档" data-edge-key="13" data-edge-id="canvas-save">
+          <rect x="447.7285714285714" y="328" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="486.3285714285714" y="338" class="t-edge-default" font-size="9.5" font-weight="500" text-anchor="middle">切后台自动存档</text>
         </g>
-        <g data-detail="context" data-edge-from="level_play" data-edge-to="canvas" data-edge-label="挂载画布/监听变更" data-edge-key="14" data-edge-id="level-play-canvas">
-          <rect x="120.00000000000001" y="334" width="91.6" height="14" rx="3" class="c-mask"/>
-          <text x="165.8" y="344" class="t-edge-default" font-size="9.3" font-weight="500" text-anchor="middle">挂载画布/监听变更</text>
+        <g data-detail="context" data-edge-from="level_play" data-edge-to="level_def" data-edge-label="加载关卡" data-edge-key="14" data-edge-id="level-play-def">
+          <rect x="224" y="597" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="248.2" y="607" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">加载关卡</text>
         </g>
-        <g data-detail="context" data-edge-from="level_play" data-edge-to="app_state" data-edge-label="pending_*" data-edge-key="15" data-edge-id="level-play-appstate">
-          <rect x="33.80000000000001" y="478" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="60.400000000000006" y="488" class="t-edge-default" font-size="10" font-weight="500" textLength="49.199999999999996" lengthAdjust="spacingAndGlyphs" text-anchor="middle">pending_*</text>
+        <g data-detail="context" data-edge-from="level_play" data-edge-to="level_runner" data-edge-label="setup/reset/check" data-edge-key="15" data-edge-id="level-play-runner">
+          <rect x="166.2" y="478" width="91.6" height="14" rx="3" class="c-mask"/>
+          <text x="212" y="488" class="t-edge-default" font-size="10" font-weight="500" textLength="87.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">setup/reset/check</text>
         </g>
-        <g data-detail="context" data-edge-from="level_json" data-edge-to="level_def" data-edge-label="JSON" data-edge-key="16" data-edge-id="level-json-def">
-          <rect x="578.5" y="573" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="593.5" y="583" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">JSON</text>
+        <g data-detail="context" data-edge-from="level_play" data-edge-to="canvas" data-edge-label="挂载/监听/Esc" data-edge-key="16" data-edge-id="level-play-canvas">
+          <rect x="22" y="301" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="58.2" y="311" class="t-edge-default" font-size="9.2" font-weight="500" text-anchor="middle">挂载/监听/Esc</text>
         </g>
-        <g data-detail="context" data-edge-from="level_runner" data-edge-to="graph" data-edge-label="构建副本" data-edge-key="17" data-edge-id="runner-graph">
-          <rect x="360.6" y="321" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="384.8" y="331" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">构建副本</text>
+        <g data-detail="context" data-edge-from="level_play" data-edge-to="app_state" data-edge-label="pending_*/音量" data-edge-key="17" data-edge-id="level-play-appstate">
+          <rect x="9.799999999999997" y="628" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="48.4" y="638" class="t-edge-default" font-size="8.9" font-weight="500" text-anchor="middle">pending_*/音量</text>
         </g>
-        <g data-detail="context" data-edge-from="level_runner" data-edge-to="checker" data-edge-label="check()" data-edge-key="18" data-edge-id="runner-checker">
-          <rect x="393.2" y="404" width="43.6" height="14" rx="3" class="c-mask"/>
-          <text x="415" y="414" class="t-edge-default" font-size="10" font-weight="500" textLength="39.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">check()</text>
+        <g data-detail="context" data-edge-from="level_json" data-edge-to="level_def" data-edge-label="JSON" data-edge-key="18" data-edge-id="level-json-def">
+          <rect x="484" y="779.5" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="499" y="789.5" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">JSON</text>
         </g>
-        <g data-detail="context" data-edge-from="level_runner" data-edge-to="progress" data-edge-label="mark_completed" data-edge-key="19" data-edge-id="runner-progress">
-          <rect x="316" y="455.5" width="77.2" height="14" rx="3" class="c-mask"/>
-          <text x="354.6" y="465.5" class="t-edge-default" font-size="10" font-weight="500" textLength="73.2" lengthAdjust="spacingAndGlyphs" text-anchor="middle">mark_completed</text>
+        <g data-detail="context" data-edge-from="level_runner" data-edge-to="graph" data-edge-label="构建副本" data-edge-key="19" data-edge-id="runner-graph">
+          <rect x="360.6" y="471" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="384.8" y="481" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">构建副本</text>
         </g>
-        <g data-detail="context" data-edge-from="level_play" data-edge-to="progress" data-edge-label="毕业标记" data-edge-key="20" data-edge-id="level-play-progress">
-          <rect x="164.45000000000002" y="434" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="188.65" y="444" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">毕业标记</text>
+        <g data-detail="context" data-edge-from="level_runner" data-edge-to="checker" data-edge-label="check()" data-edge-key="20" data-edge-id="runner-checker">
+          <rect x="370.7" y="592" width="43.6" height="14" rx="3" class="c-mask"/>
+          <text x="392.5" y="602" class="t-edge-default" font-size="10" font-weight="500" textLength="39.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">check()</text>
         </g>
-        <g data-detail="context" data-edge-from="level_runner" data-edge-to="level_catalog" data-edge-label="解锁判定" data-edge-key="21" data-edge-id="runner-catalog">
-          <rect x="255.60000000000002" y="337.5" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="279.8" y="347.5" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">解锁判定</text>
+        <g data-detail="context" data-edge-from="level_runner" data-edge-to="progress" data-edge-label="mark_completed" data-edge-key="21" data-edge-id="runner-progress">
+          <rect x="226.79999999999998" y="661.75" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="265.4" y="671.75" class="t-edge-default" font-size="10" font-weight="500" textLength="73.2" lengthAdjust="spacingAndGlyphs" text-anchor="middle">mark_completed</text>
         </g>
-        <g data-detail="context" data-edge-from="level_play" data-edge-to="level_catalog" data-edge-label="自由创造解锁" data-edge-key="22" data-edge-id="level-play-catalog">
-          <rect x="150.2" y="359.5" width="67.6" height="14" rx="3" class="c-mask"/>
-          <text x="184" y="369.5" class="t-edge-default" font-size="9.6" font-weight="500" text-anchor="middle">自由创造解锁</text>
+        <g data-detail="context" data-edge-from="level_play" data-edge-to="progress" data-edge-label="毕业标记" data-edge-key="22" data-edge-id="level-play-progress">
+          <rect x="150.60000000000002" y="599.25" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="174.8" y="609.25" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">毕业标记</text>
         </g>
-        <g data-detail="context" data-edge-from="checker" data-edge-to="evaluator" data-edge-label="逐行模拟" data-edge-key="23" data-edge-id="checker-evaluator">
-          <rect x="562.6" y="322" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="586.8000000000001" y="332" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">逐行模拟</text>
+        <g data-detail="context" data-edge-from="level_runner" data-edge-to="level_catalog" data-edge-label="解锁判定" data-edge-key="23" data-edge-id="runner-catalog">
+          <rect x="453.8" y="478" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="478" y="488" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">解锁判定</text>
         </g>
-        <g data-detail="context" data-edge-from="menu_ui" data-edge-to="app_state" data-edge-label="start/free/volume" data-edge-key="24" data-edge-id="menu-appstate">
-          <rect x="54.2" y="660" width="91.6" height="14" rx="3" class="c-mask"/>
-          <text x="100" y="670" class="t-edge-default" font-size="10" font-weight="500" textLength="87.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">start/free/volume</text>
+        <g data-detail="context" data-edge-from="level_play" data-edge-to="level_catalog" data-edge-label="自由创造解锁" data-edge-key="24" data-edge-id="level-play-catalog">
+          <rect x="660.7" y="478" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="694.5" y="488" class="t-edge-default" font-size="9.6" font-weight="500" text-anchor="middle">自由创造解锁</text>
         </g>
-        <g data-detail="context" data-edge-from="menu_ui" data-edge-to="router" data-edge-label="navigate/back" data-edge-key="25" data-edge-id="menu-router">
-          <rect x="168.8" y="690" width="72.4" height="14" rx="3" class="c-mask"/>
-          <text x="205" y="700" class="t-edge-default" font-size="10" font-weight="500" textLength="68.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">navigate/back</text>
+        <g data-detail="context" data-edge-from="checker" data-edge-to="evaluator" data-edge-label="逐行模拟" data-edge-key="25" data-edge-id="checker-evaluator">
+          <rect x="600.8" y="468.5" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="625" y="478.5" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">逐行模拟</text>
         </g>
-        <g data-detail="context" data-edge-from="app_state" data-edge-to="progress" data-edge-label="load/save" data-edge-key="26" data-edge-id="appstate-progress">
-          <rect x="178.4" y="547" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="205" y="557" class="t-edge-default" font-size="10" font-weight="500" textLength="49.199999999999996" lengthAdjust="spacingAndGlyphs" text-anchor="middle">load/save</text>
+        <g data-detail="context" data-edge-from="menu_ui" data-edge-to="app_state" data-edge-label="start/free/volume" data-edge-key="26" data-edge-id="menu-appstate">
+          <rect x="54.2" y="810" width="91.6" height="14" rx="3" class="c-mask"/>
+          <text x="100" y="820" class="t-edge-default" font-size="10" font-weight="500" textLength="87.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">start/free/volume</text>
         </g>
-        <g data-detail="context" data-edge-from="app_state" data-edge-to="level_catalog" data-edge-label="解锁查询" data-edge-key="27" data-edge-id="appstate-catalog">
-          <rect x="112.99999999999999" y="511.75" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="137.2" y="521.75" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">解锁查询</text>
+        <g data-detail="context" data-edge-from="menu_ui" data-edge-to="router" data-edge-label="navigate/back" data-edge-key="27" data-edge-id="menu-router">
+          <rect x="168.8" y="840" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="205" y="850" class="t-edge-default" font-size="10" font-weight="500" textLength="68.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">navigate/back</text>
         </g>
-        <g data-detail="context" data-edge-from="save_manager" data-edge-to="graph" data-edge-label="to/from dict" data-edge-key="28" data-edge-id="save-graph">
-          <rect x="372.95294117647063" y="429.2727272727275" width="67.6" height="14" rx="3" class="c-mask"/>
-          <text x="406.75294117647064" y="439.2727272727275" class="t-edge-default" font-size="10" font-weight="500" textLength="63.599999999999994" lengthAdjust="spacingAndGlyphs" text-anchor="middle">to/from dict</text>
+        <g data-detail="context" data-edge-from="app_state" data-edge-to="progress" data-edge-label="load/save" data-edge-key="28" data-edge-id="appstate-progress">
+          <rect x="178.4" y="727" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="205" y="737" class="t-edge-default" font-size="10" font-weight="500" textLength="49.199999999999996" lengthAdjust="spacingAndGlyphs" text-anchor="middle">load/save</text>
         </g>
-        <g data-detail="context" data-edge-from="codec" data-edge-to="graph" data-edge-label="encode/decode" data-edge-key="29" data-edge-id="codec-graph">
-          <rect x="736" y="506.5" width="72.4" height="14" rx="3" class="c-mask"/>
-          <text x="772.2" y="516.5" class="t-edge-default" font-size="10" font-weight="500" textLength="68.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">encode/decode</text>
+        <g data-detail="context" data-edge-from="app_state" data-edge-to="level_catalog" data-edge-label="解锁查询" data-edge-key="29" data-edge-id="appstate-catalog">
+          <rect x="112.99999999999999" y="650.5" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="137.2" y="660.5" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">解锁查询</text>
         </g>
-        <g data-detail="context" data-edge-from="local_share" data-edge-to="codec" data-edge-label="publish/fetch" data-edge-key="30" data-edge-id="share-codec">
-          <rect x="798.8" y="540" width="72.4" height="14" rx="3" class="c-mask"/>
-          <text x="835" y="550" class="t-edge-default" font-size="10" font-weight="500" textLength="68.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">publish/fetch</text>
+        <g data-detail="context" data-edge-from="save_manager" data-edge-to="graph" data-edge-label="to/from dict" data-edge-key="30" data-edge-id="save-graph">
+          <rect x="440.3696969696971" y="595.0447761194041" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="474.1696969696971" y="605.0447761194041" class="t-edge-default" font-size="10" font-weight="500" textLength="63.599999999999994" lengthAdjust="spacingAndGlyphs" text-anchor="middle">to/from dict</text>
         </g>
-        <g data-detail="context" data-edge-from="progress" data-edge-to="save_manager" data-edge-label="write_atomic_text" data-edge-key="31" data-edge-id="progress-save">
-          <rect x="369.2" y="533" width="91.6" height="14" rx="3" class="c-mask"/>
-          <text x="415" y="543" class="t-edge-default" font-size="10" font-weight="500" textLength="87.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">write_atomic_text</text>
+        <g data-detail="context" data-edge-from="codec" data-edge-to="graph" data-edge-label="encode/decode" data-edge-key="31" data-edge-id="codec-graph">
+          <rect x="567.5999999999999" y="611.5" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="603.8" y="621.5" class="t-edge-default" font-size="10" font-weight="500" textLength="68.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">encode/decode</text>
         </g>
-        <g data-detail="context" data-edge-from="save_manager" data-edge-to="user_files" data-edge-label="JSON 原子写" data-edge-key="32" data-edge-id="save-files">
-          <rect x="593.6" y="618.5" width="62.8" height="14" rx="3" class="c-mask"/>
-          <text x="625" y="628.5" class="t-edge-default" font-size="9.3" font-weight="500" text-anchor="middle">JSON 原子写</text>
+        <g data-detail="context" data-edge-from="local_share" data-edge-to="codec" data-edge-label="publish/fetch" data-edge-key="32" data-edge-id="share-codec">
+          <rect x="798.8" y="690" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="835" y="700" class="t-edge-default" font-size="10" font-weight="500" textLength="68.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">publish/fetch</text>
         </g>
-        <g data-detail="context" data-edge-from="progress" data-edge-to="user_files" data-edge-label="progress.json" data-edge-key="33" data-edge-id="progress-files">
-          <rect x="357.8" y="645.5" width="72.4" height="14" rx="3" class="c-mask"/>
-          <text x="394" y="655.5" class="t-edge-default" font-size="10" font-weight="500" textLength="68.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">progress.json</text>
+        <g data-detail="context" data-edge-from="progress" data-edge-to="save_manager" data-edge-label="write_atomic_text" data-edge-key="33" data-edge-id="progress-save">
+          <rect x="369.2" y="683" width="91.6" height="14" rx="3" class="c-mask"/>
+          <text x="415" y="693" class="t-edge-default" font-size="10" font-weight="500" textLength="87.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">write_atomic_text</text>
         </g>
-        <g data-detail="context" data-edge-from="player_input" data-edge-to="input_router" data-edge-label="输入事件" data-edge-key="34" data-edge-id="input-router">
+        <g data-detail="context" data-edge-from="save_manager" data-edge-to="user_files" data-edge-label="JSON 原子写" data-edge-key="34" data-edge-id="save-files">
+          <rect x="593.6" y="768.5" width="62.8" height="14" rx="3" class="c-mask"/>
+          <text x="625" y="778.5" class="t-edge-default" font-size="9.3" font-weight="500" text-anchor="middle">JSON 原子写</text>
+        </g>
+        <g data-detail="context" data-edge-from="progress" data-edge-to="user_files" data-edge-label="progress.json" data-edge-key="35" data-edge-id="progress-files">
+          <rect x="357.8" y="795.5" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="394" y="805.5" class="t-edge-default" font-size="10" font-weight="500" textLength="68.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">progress.json</text>
+        </g>
+        <g data-detail="context" data-edge-from="player_input" data-edge-to="input_router" data-edge-label="输入事件" data-edge-key="36" data-edge-id="input-router">
           <rect x="180.8" y="90" width="48.4" height="14" rx="3" class="c-mask"/>
           <text x="205" y="100" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">输入事件</text>
         </g>
@@ -6856,22 +6888,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <!-- Legend -->
         <g data-legend="" data-legend-bridge="">
-          <text x="40" y="796" class="t-primary" font-size="12" font-weight="650">图例</text>
-          <g data-legend-semantic-kind="frontend" data-legend-kind="frontend" data-legend-label="前端" data-legend-x="40" data-legend-baseline="816" data-legend-width="68">
-            <rect x="40" y="807" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
-            <text x="62" y="816" class="t-muted" font-size="10" font-weight="500">前端</text>
+          <text x="40" y="946" class="t-primary" font-size="12" font-weight="650">图例</text>
+          <g data-legend-semantic-kind="frontend" data-legend-kind="frontend" data-legend-label="前端" data-legend-x="40" data-legend-baseline="966" data-legend-width="68">
+            <rect x="40" y="957" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
+            <text x="62" y="966" class="t-muted" font-size="10" font-weight="500">前端</text>
           </g>
-          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="后端" data-legend-x="130" data-legend-baseline="816" data-legend-width="68">
-            <rect x="130" y="807" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
-            <text x="152" y="816" class="t-muted" font-size="10" font-weight="500">后端</text>
+          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="后端" data-legend-x="130" data-legend-baseline="966" data-legend-width="68">
+            <rect x="130" y="957" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
+            <text x="152" y="966" class="t-muted" font-size="10" font-weight="500">后端</text>
           </g>
-          <g data-legend-semantic-kind="database" data-legend-kind="database" data-legend-label="数据库" data-legend-x="220" data-legend-baseline="816" data-legend-width="81">
-            <rect x="220" y="807" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
-            <text x="242" y="816" class="t-muted" font-size="10" font-weight="500">数据库</text>
+          <g data-legend-semantic-kind="database" data-legend-kind="database" data-legend-label="数据库" data-legend-x="220" data-legend-baseline="966" data-legend-width="81">
+            <rect x="220" y="957" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
+            <text x="242" y="966" class="t-muted" font-size="10" font-weight="500">数据库</text>
           </g>
-          <g data-legend-semantic-kind="external" data-legend-kind="external" data-legend-label="外部系统" data-legend-x="323" data-legend-baseline="816" data-legend-width="93">
-            <rect x="323" y="807" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
-            <text x="345" y="816" class="t-muted" font-size="10" font-weight="500">外部系统</text>
+          <g data-legend-semantic-kind="external" data-legend-kind="external" data-legend-label="外部系统" data-legend-x="323" data-legend-baseline="966" data-legend-width="93">
+            <rect x="323" y="957" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
+            <text x="345" y="966" class="t-muted" font-size="10" font-weight="500">外部系统</text>
           </g>
         </g>
       </svg>
@@ -7083,6 +7115,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <li>Evaluator 只读图，signal_evaluated 回写 ComponentView / WireView</li>
           <li>选中导线：Canvas 经 set_handle_entries 下发三类手柄（端点/弯折/中点）</li>
           <li>拖动/删除弯折点后 simplify_wire_waypoints 折叠共线点（MERGE_SNAP）</li>
+          <li>详情栏 ComponentInspector：选中元件显示只读属性；备注/旋转经 Canvas 校验并记一步撤销，Esc/× 先提交</li>
         </ul>
       </div>
 
@@ -7096,6 +7129,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <li>逐行模拟不污染玩家画布；通过后写 Progress</li>
           <li>编辑即判定：canvas.graph_changed → LevelPlay 取画布图自动 runner.check()</li>
           <li>自由创造：种子电路载入画布，mark_graduation_seen 做一次性毕业反馈</li>
+          <li>关卡内齿轮菜单：设置弹层/音量不切场景；Esc 按弹层→菜单→详情栏逐级关闭</li>
         </ul>
       </div>
 

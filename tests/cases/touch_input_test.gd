@@ -593,3 +593,59 @@ func test_free_play_entry_restores_autosave() -> void:
 	scene.free()
 	_cleanup_dir(autosave_dir)
 	done()
+
+
+## 「适应内容」按钮触摸过滤（T-034 / AC-002-17）。
+## 关键回归：画布内按下 → 拖到按钮 → 按钮上抬起，release 不得被丢弃，
+## 否则 InputRouter 残留 tracked，下一指被误判为第二指（P2 返工）。
+func test_fit_button_touch_filter_keeps_tracked_release() -> void:
+	var canvas = _new_canvas()
+	# 脱离场景树时根节点为满锚点，直接设 size 会触发引擎告警；先改锚点再设尺寸。
+	canvas.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	canvas.size = Vector2(960.0, 540.0)
+	assert_true(canvas.is_fit_button_visible(), "Fit 按钮可见")
+	var button_rect: Rect2 = canvas.get_fit_button_rect()
+	var view_rect := Rect2(Vector2.ZERO, Vector2(960.0, 540.0))
+	assert_true(view_rect.encloses(button_rect), "按钮命中矩形位于画布内（非场景外假绿）")
+	var inside_button: Vector2 = button_rect.get_center()
+	var start := Vector2(100, 100)
+	assert_false(button_rect.has_point(start), "起手点在按钮外")
+
+	# 1) 按钮上的首次按下交给按钮，画布不处理。
+	assert_false(
+		canvas.should_handle_touch(_touch(0, inside_button, true), inside_button),
+		"按钮上首次按下交给按钮，画布不重复处理"
+	)
+	assert_true(
+		canvas.should_handle_touch(_touch(0, start, true), start),
+		"画布空白处首次按下由画布处理"
+	)
+
+	# 2) 画布内按下 → 拖到按钮 → 按钮上抬起：全部继续上报。
+	canvas.handle_touch_event(_touch(0, start, true), start)
+	assert_true(canvas.is_touch_tracked(0), "画布内按下登记触摸")
+	var drag_on_button: InputEventScreenDrag = _touch_drag(0, inside_button)
+	assert_true(
+		canvas.should_handle_touch(drag_on_button, inside_button),
+		"已登记触摸拖到按钮上仍继续上报"
+	)
+	canvas.handle_touch_event(drag_on_button, inside_button)
+	var release_on_button: InputEventScreenTouch = _touch(0, inside_button, false)
+	assert_true(
+		canvas.should_handle_touch(release_on_button, inside_button),
+		"已登记触摸在按钮上抬起仍继续上报"
+	)
+	canvas.handle_touch_event(release_on_button, inside_button)
+	assert_false(canvas.is_touch_tracked(0), "按钮上抬起后不残留触摸索引")
+	assert_eq(canvas.get_active_touch_count(), 0, "抬起后无活动触摸")
+
+	# 3) 下一指从画布内按下必须是单指，而不是第二指触发 cancel/双指。
+	var next := Vector2(200, 200)
+	assert_true(canvas.should_handle_touch(_touch(1, next, true), next), "下一指画布内按下被处理")
+	canvas.handle_touch_event(_touch(1, next, true), next)
+	assert_eq(canvas.get_active_touch_count(), 1, "下一指从单指开始")
+	assert_false(canvas.get_last_message().contains("取消"), "不误判为双指而取消")
+	canvas.handle_touch_event(_touch(1, next, false), next)
+	assert_eq(canvas.get_active_touch_count(), 0, "下一指抬起后清空")
+	canvas.free()
+	done()

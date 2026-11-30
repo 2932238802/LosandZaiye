@@ -34,6 +34,8 @@ var _port_positions: Dictionary = {}
 var _high: bool = false
 var _selected: bool = false
 var _error: bool = false
+## 视图旋转（T-035 / AC-002-19 / D-026）：0/90/180/270，仅端口位置随动，标签保持正向。
+var _rotation: int = 0
 
 
 ## 按类型初始化视图；未知类型返回 false 并清空端口。
@@ -50,9 +52,29 @@ func setup(type: String) -> bool:
 	_high = false
 	_selected = false
 	_error = false
+	_rotation = 0
 	_rebuild_port_positions()
 	queue_redraw()
 	return true
+
+
+## 设置视图旋转（T-035 / AC-002-19）：0/90/180/270 循环；只重建端口位置，标签仍正向绘制。
+## 命名避开 Node2D 原生 set_rotation/get_rotation，元件节点本身保持 0°。
+func set_view_rotation(value: int) -> void:
+	var normalized: int = _normalize_rotation(value)
+	if _rotation == normalized:
+		return
+	_rotation = normalized
+	_rebuild_port_positions()
+	queue_redraw()
+
+
+func get_view_rotation() -> int:
+	return _rotation
+
+
+static func _normalize_rotation(value: int) -> int:
+	return ((value % 360) + 360) % 360
 
 
 func get_body_size() -> Vector2:
@@ -224,11 +246,22 @@ func _rebuild_port_positions() -> void:
 	var inputs: Array = _def.input_ports
 	for index in range(inputs.size()):
 		var port_name: String = String(inputs[index])
-		_port_positions[port_name] = Vector2(0.0, _port_offset(body_size.y, index, inputs.size()))
+		_port_positions[port_name] = _rotate_about_center(Vector2(0.0, _port_offset(body_size.y, index, inputs.size())))
 	var outputs: Array = _def.output_ports
 	for index in range(outputs.size()):
 		var port_name: String = String(outputs[index])
-		_port_positions[port_name] = Vector2(body_size.x, _port_offset(body_size.y, index, outputs.size()))
+		_port_positions[port_name] = _rotate_about_center(Vector2(body_size.x, _port_offset(body_size.y, index, outputs.size())))
+
+
+## 绕 64×64 中心 (32,32) 按 90° 步进顺时针旋转端口（T-035 / AC-002-19）。
+## 屏幕坐标 y 向下：顺时针 90° 把 (dx,dy) 映射为 (-dy,dx)。方形元件旋转后端口仍落在边上。
+func _rotate_about_center(point: Vector2) -> Vector2:
+	var center: Vector2 = get_body_size() * 0.5
+	var offset: Vector2 = point - center
+	var steps: int = int(_rotation / 90) % 4
+	for _index in range(steps):
+		offset = Vector2(-offset.y, offset.x)
+	return center + offset
 
 
 ## 在边上均匀分布端口并取整，保证 1x 下落在整数像素。
@@ -305,21 +338,31 @@ func _draw_ports() -> void:
 		draw_circle(position, radius, get_level_color())
 
 
-## 端口编号：输入侧贴左边缘、输出侧贴右边缘，作为类型区分的辅助提示。
+## 端口编号：按端口所在边贴边绘制（T-035 返工 P3：旋转后编号随边）。
+## 左/右端口贴左/右边缘；上/下端口居中于端口 x 并收进元件体内。
 func _draw_port_numbers() -> void:
 	var numbers: Dictionary = get_port_numbers()
 	var font: Font = ThemeDB.fallback_font
 	if font == null:
 		return
+	var body_size: Vector2 = get_body_size()
+	var inset: float = 4.0
 	for port_name in _port_positions:
 		var number: String = String(numbers.get(port_name, ""))
 		if number == "":
 			continue
 		var text_size: Vector2 = font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PORT_NUMBER_FONT_SIZE)
 		var port_position: Vector2 = _port_positions[port_name]
-		var x: float = 4.0 if port_position.x <= 0.0 else round(get_body_size().x - 4.0 - text_size.x)
-		var baseline: float = round(port_position.y + float(PORT_NUMBER_FONT_SIZE) * 0.35)
-		draw_string(font, Vector2(x, baseline), number, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PORT_NUMBER_FONT_SIZE, PixelStyle.TEXT_SECONDARY)
+		var draw_position: Vector2
+		if port_position.x <= 0.5:
+			draw_position = Vector2(inset, round(port_position.y + float(PORT_NUMBER_FONT_SIZE) * 0.35))
+		elif port_position.x >= body_size.x - 0.5:
+			draw_position = Vector2(round(body_size.x - inset - text_size.x), round(port_position.y + float(PORT_NUMBER_FONT_SIZE) * 0.35))
+		elif port_position.y <= 0.5:
+			draw_position = Vector2(round(port_position.x - text_size.x * 0.5), inset + float(PORT_NUMBER_FONT_SIZE))
+		else:
+			draw_position = Vector2(round(port_position.x - text_size.x * 0.5), round(body_size.y - inset))
+		draw_string(font, draw_position, number, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PORT_NUMBER_FONT_SIZE, PixelStyle.TEXT_SECONDARY)
 
 
 func _draw_dashed_rect(rect: Rect2, color: Color, width: float) -> void:

@@ -8,6 +8,7 @@ extends "res://tests/test_case.gd"
 const RunSummary = preload("res://tests/run_summary.gd")
 const RunnerJudge = preload("res://tests/runner_judge.gd")
 const FAILURE_CASES_DIR: String = "res://tests/fixtures/runner_pipeline_cases"
+const PARSE_ERROR_CASES_DIR: String = "user://t032_parse_error_cases"
 
 
 static func _method_result(delta_assertions: int, delta_failures: int, done_received: bool) -> Dictionary:
@@ -63,3 +64,52 @@ func test_runner_subprocess_fails_on_structural_failure() -> void:
 	assert_eq(exit_code, 1, "子进程运行结构失败用例时退出码必须为 1")
 	assert_true(stdout.contains("_probe_structural_failure_test.gd"), "子进程应实际执行夹具用例，而非因未发现用例而失败")
 	done()
+
+
+func test_runner_subprocess_fails_on_parse_error_case() -> void:
+	# 端到端（T-032）：临时目录写入含未声明标识符、无法解析的用例脚本；
+	# 子进程运行 run_tests.gd 必须把它计为用例级失败（EXIT=1），并打印文件名与可读原因。
+	# 用 user:// 临时目录而非 tests/cases/，避免把故意坏的 .gd 永久留在工程里。
+	var probe_dir: String = PARSE_ERROR_CASES_DIR
+	_remove_dir_recursive(probe_dir)
+	var make_error: Error = DirAccess.make_dir_recursive_absolute(probe_dir)
+	assert_eq(make_error, OK, "应能创建临时用例目录")
+	var probe_path: String = probe_dir.path_join("_probe_parse_error_test.gd")
+	var file: FileAccess = FileAccess.open(probe_path, FileAccess.WRITE)
+	assert_true(file != null, "应能写入临时坏脚本")
+	if file == null:
+		_remove_dir_recursive(probe_dir)
+		done()
+		return
+	file.store_string("extends \"res://tests/test_case.gd\"\n\nfunc test_never_runs() -> void:\n\tundefined_symbol_that_does_not_exist.call_me()\n")
+	file.close()
+
+	var output: Array = []
+	var args: PackedStringArray = [
+		"--headless",
+		"--path", ProjectSettings.globalize_path("res://"),
+		"--script", "res://tests/run_tests.gd",
+		"--", "--cases-dir=" + probe_dir,
+	]
+	var exit_code: int = OS.execute(OS.get_executable_path(), args, output, true)
+	var stdout: String = str(output[0]) if output.size() > 0 else ""
+	_remove_dir_recursive(probe_dir)
+
+	assert_eq(exit_code, 1, "解析失败的用例脚本必须让运行器退出码为 1")
+	assert_true(stdout.contains("_probe_parse_error_test.gd"), "输出应包含坏脚本文件名，便于定位")
+	assert_true(stdout.contains("[FAIL]"), "输出应标记为失败")
+	assert_false(stdout.contains("结果：全部通过"), "解析失败时不得输出「全部通过」")
+	done()
+
+
+static func _remove_dir_recursive(path: String) -> void:
+	if not DirAccess.dir_exists_absolute(path):
+		return
+	var dir: DirAccess = DirAccess.open(path)
+	if dir == null:
+		return
+	for dir_name in dir.get_directories():
+		_remove_dir_recursive(path.path_join(dir_name))
+	for file_name in dir.get_files():
+		DirAccess.remove_absolute(path.path_join(file_name))
+	DirAccess.remove_absolute(path)
