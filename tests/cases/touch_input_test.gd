@@ -12,6 +12,8 @@ extends "res://tests/test_case.gd"
 ## 真机触屏手感、Android 安装启动与刘海实机观感仍需 T-011 / UAT。
 
 const CanvasScene: PackedScene = preload("res://scenes/editor/canvas.tscn")
+const LevelPlayScene: PackedScene = preload("res://scenes/levels/level_play.tscn")
+const LevelPlayScript = preload("res://scripts/levels/level_play.gd")
 const InputRouterScript = preload("res://scripts/editor/input_router.gd")
 const SafeAreaScript = preload("res://scripts/ui/safe_area.gd")
 const AppStateScript = preload("res://scripts/autoload/app_state.gd")
@@ -268,6 +270,93 @@ func test_canvas_gesture_cancel_restores_preview_and_drag() -> void:
 
 
 # ---------------------------------------------------------------------------
+# 触屏导线手柄（T-028 / AC-002-15）：拖弯折点、双击弯折点删除
+# ---------------------------------------------------------------------------
+
+func _wire_id_from(canvas, component_id: String) -> String:
+	for wire in canvas.get_graph().get_wires():
+		if wire.from_component == component_id:
+			return wire.id
+	return ""
+
+
+func _touch_tap(canvas, point: Vector2) -> void:
+	canvas.handle_touch_event(_touch(0, point, true), point)
+	canvas.handle_touch_event(_touch(0, point, false), point)
+
+
+func _waypoint_canvas():
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(8, 6))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_from(canvas, switch_id)
+	canvas.set_wire_waypoints(wire_id, [Vector2i(200, 150)])
+	canvas.select_wire(wire_id)
+	return [canvas, wire_id]
+
+
+func test_touch_drag_waypoint_handle_moves_pixel_point() -> void:
+	var context: Array = _waypoint_canvas()
+	var canvas = context[0]
+	var wire_id: String = context[1]
+	var start: Vector2 = Vector2(200, 150)
+	var target: Vector2 = Vector2(145, 73)
+
+	canvas.handle_touch_event(_touch(0, start, true), start)
+	canvas.handle_touch_event(_touch_drag(0, target), target)
+	canvas.handle_touch_event(_touch(0, target, false), target)
+
+	var waypoints: Array = canvas.get_wire_waypoints(wire_id)
+	assert_eq(waypoints.size(), 1, "触屏拖弯折点不新增点")
+	assert_eq(waypoints[0], Vector2i(145, 73), "触屏拖弯折点落到整数像素坐标")
+	assert_eq(canvas.get_wire_count(), 1, "触屏拖弯折点不删除导线")
+	canvas.free()
+	done()
+
+
+func test_touch_double_tap_waypoint_deletes_only_waypoint() -> void:
+	var context: Array = _waypoint_canvas()
+	var canvas = context[0]
+	var wire_id: String = context[1]
+	var waypoint_world: Vector2 = Vector2(200, 150)
+
+	_touch_tap(canvas, waypoint_world)
+	_touch_tap(canvas, waypoint_world)
+
+	assert_eq(canvas.get_wire_count(), 1, "双击弯折点不删除整条导线")
+	assert_eq(canvas.get_wire_waypoints(wire_id).size(), 0, "触屏双击弯折点只删除该弯折点")
+	assert_true(canvas.can_undo(), "触屏删除弯折点进入撤销栈")
+	canvas.free()
+	done()
+
+
+func test_touch_drag_waypoint_onto_line_merges() -> void:
+	# 水平直线：开关 (2,3).out=(128,128) → 灯 (10,3).in=(320,128)。
+	var canvas = _new_canvas()
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 3))
+	var lamp_id: String = canvas.add_component("output_lamp", Vector2i(10, 3))
+	canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var wire_id: String = _wire_id_from(canvas, switch_id)
+	assert_true(canvas.set_wire_waypoints(wire_id, [Vector2i(200, 32)]), "预置弯折点")
+	canvas.select_wire(wire_id)
+	var start: Vector2 = Vector2(200, 32)
+	var near_line: Vector2 = Vector2(200, 131)
+
+	canvas.handle_touch_event(_touch(0, start, true), start)
+	canvas.handle_touch_event(_touch_drag(0, near_line), near_line)
+	assert_eq(canvas.get_wire_waypoints(wire_id)[0], Vector2i(200, 128), "触屏拖动中 ≤4px 吸附同一行")
+	canvas.handle_touch_event(_touch(0, near_line, false), near_line)
+
+	assert_eq(canvas.get_wire_waypoints(wire_id).size(), 0, "触屏释放后共线弯折点被合并")
+	assert_eq(canvas.get_wire_points(wire_id).size(), 2, "触屏合并后回到两端口直线")
+	assert_true(canvas.undo(), "可撤销触屏合并")
+	assert_eq(canvas.get_wire_waypoints(wire_id), [Vector2i(200, 32)], "撤销恢复触屏拖动前的 waypoints")
+	canvas.free()
+	done()
+
+
+# ---------------------------------------------------------------------------
 # 切后台存档（AC-005-5）
 # ---------------------------------------------------------------------------
 
@@ -350,4 +439,157 @@ func test_safe_area_rejects_invalid_and_oversized_insets() -> void:
 		{"left": -10, "top": NAN, "right": "bad", "bottom": INF}
 	)
 	assert_eq(sanitized, {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}, "非法 insets 一律归零")
+	done()
+
+
+# ---------------------------------------------------------------------------
+# T-022：安全区挂载、画布外抬起、切后台复位、启动恢复自动存档
+# ---------------------------------------------------------------------------
+
+func test_safe_area_applies_insets_to_scene_root_and_background() -> void:
+	var root := Control.new()
+	root.anchor_right = 1.0
+	root.anchor_bottom = 1.0
+	var background := ColorRect.new()
+	background.name = "Background"
+	root.add_child(background)
+	var safe = SafeAreaScript.new()
+	root.add_child(safe)
+
+	safe.apply_to_parent({"left": 96, "top": 0, "right": 96, "bottom": 0})
+	assert_eq(root.offset_left, 96.0, "安全区把场景根左侧内缩")
+	assert_eq(root.offset_right, -96.0, "安全区把场景根右侧内缩")
+	assert_eq(root.offset_top, 0.0, "无上 insets 不改变场景根顶部")
+	assert_eq(background.offset_left, -96.0, "背景反向扩展覆盖物理左边缘")
+	assert_eq(background.offset_right, 96.0, "背景反向扩展覆盖物理右边缘")
+
+	# 重复应用相同 insets 不重复写入（避免 resized 递归）。
+	safe.apply_to_parent({"left": 96, "top": 0, "right": 96, "bottom": 0})
+	assert_eq(root.offset_left, 96.0, "重复应用保持稳定")
+	root.free()
+	done()
+
+
+func test_ui_and_play_scenes_mount_safe_area() -> void:
+	var paths: Array[String] = [
+		"res://scenes/ui/main_menu.tscn",
+		"res://scenes/ui/level_select.tscn",
+		"res://scenes/ui/settings.tscn",
+		"res://scenes/levels/level_play.tscn",
+	]
+	for path in paths:
+		var packed: PackedScene = load(path) as PackedScene
+		assert_true(packed != null, "%s 可加载" % path)
+		if packed == null:
+			continue
+		var scene: Node = packed.instantiate()
+		var safe: Node = scene.get_node_or_null("SafeArea")
+		assert_true(safe != null, "%s 挂载 SafeArea" % path)
+		if safe != null:
+			assert_eq(safe.get_script(), SafeAreaScript, "%s SafeArea 使用 safe_area.gd" % path)
+		assert_true(scene.get_node_or_null("Background") is Control, "%s 保留全屏 Background 供反扩" % path)
+		scene.free()
+	done()
+
+
+func test_touch_release_outside_canvas_clears_pointer_and_commits() -> void:
+	var canvas = _new_canvas()
+	canvas.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	canvas.size = Vector2(640, 400)
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var view: Variant = canvas.get_component_view(switch_id)
+	var undo_before: int = canvas.get_undo_count()
+	var inside: Vector2 = view.position + Vector2(32, 32)
+	var outside: Vector2 = Vector2(700, 50)
+
+	# 过滤规则：画布内按下与已登记触摸的越界 move/release 接受；未登记的越界按下忽略。
+	assert_true(canvas.should_handle_touch(_touch(0, inside, true), inside), "画布内按下被接受")
+	assert_false(canvas.should_handle_touch(_touch(0, outside, true), outside), "画布外按下被忽略")
+
+	# 真实 press/move/release 分发路径。
+	canvas.handle_touch_event(_touch(0, inside, true), inside)
+	assert_eq(canvas.get_active_touch_count(), 1, "按下登记触摸索引")
+	canvas.handle_touch_event(_touch_drag(0, view.position + Vector2(96, 32)), view.position + Vector2(96, 32))
+	assert_true(canvas.should_handle_touch(_touch(0, outside, false), outside), "已登记触摸在画布外抬起仍被处理")
+	canvas.handle_touch_event(_touch(0, outside, false), outside)
+
+	assert_eq(canvas.get_active_touch_count(), 0, "画布外抬起后不残留触摸索引")
+	assert_eq(canvas.get_undo_count(), undo_before + 1, "画布外抬起仍提交拖动撤销")
+	assert_eq(canvas.get_graph().get_component(switch_id)["pos"], Vector2i(4, 2), "画布外抬起完成拖动")
+
+	# 残留索引会把下一指误判为第二指；清空后应从单指重新开始。
+	canvas.handle_touch_event(_touch(1, Vector2(300, 300), true), Vector2(300, 300))
+	assert_eq(canvas.get_active_touch_count(), 1, "下一次触摸从单指开始")
+	assert_false(canvas.get_last_message().contains("取消"), "不误触发双指取消")
+	canvas.handle_touch_event(_touch(1, Vector2(300, 300), false), Vector2(300, 300))
+	canvas.free()
+	done()
+
+
+func test_app_pause_resets_in_flight_input_and_saves_autosave() -> void:
+	var autosave_dir: String = "user://test_t022_pause_%d" % Time.get_ticks_usec()
+	var canvas = _new_canvas()
+	canvas.set_autosave_dir(autosave_dir)
+	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
+	var view: Variant = canvas.get_component_view(switch_id)
+	var undo_before: int = canvas.get_undo_count()
+
+	canvas.apply_pointer_action({"type": "press", "position": view.position + Vector2(32, 32)})
+	canvas.apply_pointer_action({"type": "move", "position": view.position + Vector2(96, 32)})
+	assert_eq(canvas.get_graph().get_component(switch_id)["pos"], Vector2i(4, 2), "拖动中位置已移动")
+
+	var result: Dictionary = canvas.handle_app_paused(false)
+	assert_true(bool(result["ok"]), "切后台自动存档成功")
+	assert_eq(canvas.get_active_touch_count(), 0, "切后台清空触摸索引")
+	assert_eq(canvas.get_graph().get_component(switch_id)["pos"], Vector2i(2, 2), "未提交拖动回退起手格")
+	assert_eq(canvas.get_undo_count(), undo_before, "回退不新增撤销")
+	assert_true(FileAccess.file_exists(autosave_dir.path_join("canvas.json")), "切后台写入自动存档")
+
+	canvas.free()
+	_cleanup_dir(autosave_dir)
+	done()
+
+
+func test_free_play_start_source_priority() -> void:
+	assert_eq(
+		LevelPlayScript.resolve_start_source("L01", "res://resources/levels/01_wire.json"),
+		"level",
+		"有待加载关卡时关卡优先"
+	)
+	assert_eq(LevelPlayScript.resolve_start_source("L01", ""), "error", "待加载关卡缺失报错")
+	assert_eq(LevelPlayScript.resolve_start_source("", ""), "autosave", "自由模式用自动存档")
+	done()
+
+
+func test_free_play_entry_restores_autosave() -> void:
+	var autosave_dir: String = "user://test_t022_freeplay_%d" % Time.get_ticks_usec()
+	var seed_canvas = _new_canvas()
+	seed_canvas.set_autosave_dir(autosave_dir)
+	seed_canvas.set_autosave_id("freeplay")
+	var switch_id: String = seed_canvas.add_component("input_switch", Vector2i(1, 1))
+	var lamp_id: String = seed_canvas.add_component("output_lamp", Vector2i(5, 1))
+	seed_canvas.connect_ports(switch_id, "out", lamp_id, "in")
+	var save_result: Dictionary = seed_canvas.save_on_app_pause(false)
+	assert_true(bool(save_result["ok"]), "写入自由创造自动存档")
+	assert_true(FileAccess.file_exists(autosave_dir.path_join("freeplay.json")), "固定 id 存档文件名")
+	seed_canvas.free()
+
+	var scene: Node = LevelPlayScene.instantiate()
+	scene.ensure_ready()
+	var canvas = scene.get_node_or_null("Canvas")
+	assert_true(canvas != null, "玩法场景挂载画布")
+	if canvas == null:
+		scene.free()
+		_cleanup_dir(autosave_dir)
+		done()
+		return
+	canvas.set_autosave_dir(autosave_dir)
+	scene.call("_load_pending_level")
+
+	assert_eq(scene.get_start_source(), "autosave", "自由模式以自动存档启动")
+	assert_eq(canvas.get_graph().get_component_count(), 2, "恢复自动存档的元件")
+	assert_eq(canvas.get_graph().get_wire_count(), 1, "恢复自动存档的连线")
+	assert_true(String(canvas.get_last_message()).contains("恢复"), "恢复有可读提示")
+	scene.free()
+	_cleanup_dir(autosave_dir)
 	done()

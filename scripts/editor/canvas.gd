@@ -38,6 +38,11 @@ const CANVAS_PADDING: float = 200.0
 const DEFAULT_VIEW_SIZE: Vector2 = Vector2(960.0, 540.0)
 const WIRE_HIT_RADIUS: float = 8.0
 const HANDLE_HIT_RADIUS: float = 12.0
+## 共线合并吸附容差（T-030 / AC-002-16）：拖动弯折点距相邻锚点所在行/列 ≤4px 时
+## 先吸附到该行/列（拖动中实时预览直线），释放后删除冗余弯折点。
+const MERGE_SNAP: float = 4.0
+## 判定两点重合/锚点对齐的浮点容差（端口坐标为整数，正常应精确相等）。
+const MERGE_EPS: float = 0.001
 const DOUBLE_TAP_MS: int = 350
 const DOUBLE_TAP_SLOP: float = 24.0
 const HANDLE_MODE: String = "wire_handle"
@@ -76,9 +81,12 @@ var _connecting: bool = false
 var _connect_from: Dictionary = {}
 var _connect_start: Vector2 = Vector2.ZERO
 
-## 导线编辑（T-025）：双击/双触删除、中点手柄拖拽弯折。
+## 导线编辑（T-025 / T-028）：双击/双触删除、三类手柄拖拽弯折。
 var _pressed_wire_id: String = ""
 var _last_wire_tap: Dictionary = {}
+## 弯折点手柄独立双击窗口（T-028）：{id, index, time, position}。
+## 与导线双击窗口分开，避免双击弯折点误删整条导线。
+var _last_waypoint_tap: Dictionary = {}
 var _handle_drag: Dictionary = {}
 
 var _palette_type: String = ""
@@ -88,6 +96,9 @@ var _last_message: String = ""
 var _router = InputRouterScript.new()
 var _pointer_mode: String = ""
 var _autosave_dir: String = AUTOSAVE_DIR
+## 自动存档固定 id（T-022）：自由创造等「同一玩法多种种子/清空图」的宿主用它统一
+## 存档文件名，避免 graph.id 随种子/清空变化导致恢复找不到；空串表示沿用 graph.id。
+var _autosave_id: String = ""
 var _last_pause_save: Dictionary = {}
 
 ## 关卡规则（T-007）：仅当关卡显式设置时启用；普通编辑器默认不受限。
@@ -276,21 +287,137 @@ func set_wire_waypoints(wire_id: String, waypoints: Array, record_undo: bool = t
 	return true
 
 
+## 折叠共线弯折点（T-030 / AC-002-16）：删除「prev/cur/next 三点共线且 cur 位于中间」
+## 的冗余弯折点（距相邻锚点行/列 ≤ MERGE_SNAP 视为共线吸附），并去除零长/重复点、
+## 以及与两端口重合的点；连续多个共线点会在同一次调用内迭代折叠。
+## 若折叠后导线可回到两端口默认路由，则清空 waypoints。
+## 只改几何，不改变电气拓扑、不求值；不记录撤销（调用方在拖动/删除结束时统一 commit）。
+## 返回 true 表示 waypoints 有变化。拖动中不要调用（会删掉正在拖的点、手柄消失）。
+func simplify_wire_waypoints(wire_id: String) -> bool:
+	ensure_ready()
+	var wire: Variant = _graph.get_wire(wire_id)
+	if wire == null:
+		return false
+	var original: Array = []
+	for waypoint in wire.waypoints:
+		original.append(Vector2i(waypoint))
+	if original.is_empty():
+		return false
+	var from_point: Vector2 = get_port_world_position(wire.from_component, wire.from_port)
+	var to_point: Vector2 = get_port_world_position(wire.to_component, wire.to_port)
+	# 锚点链：[输出端口, 各弯折点..., 输入端口]，端口固定为端点、不参与删除。
+	var anchors: Array = [from_point]
+	for waypoint in original:
+		anchors.append(Vector2(waypoint))
+	anchors.append(to_point)
+	# 迭代折叠：每次删除一个冗余点后重新检查，保证连续共线点一次折叠完。
+	var collapsed: bool = true
+	while collapsed:
+		collapsed = false
+		var index: int = 1
+		while index < anchors.size() - 1:
+			if _is_redundant_anchor(Vector2(anchors[index - 1]), Vector2(anchors[index]), Vector2(anchors[index + 1])):
+				anchors.remove_at(index)
+				collapsed = true
+			else:
+				index += 1
+	var simplified: Array = []
+	for index in range(1, anchors.size() - 1):
+		var anchor: Vector2 = anchors[index]
+		simplified.append(Vector2i(int(round(anchor.x)), int(round(anchor.y))))
+	if not simplified.is_empty():
+		var simplified_world: Array = []
+		for waypoint in simplified:
+			simplified_world.append(Vector2(waypoint))
+		# 折叠后仍保留的点恰好复现默认路由时，按 AC-002-16 清空回默认。
+		if _route_equals_default(from_point, to_point, simplified_world):
+			simplified = []
+	if _same_waypoint_list(original, simplified):
+		return false
+	var error: String = _graph.set_wire_waypoints(wire_id, simplified)
+	if error != "":
+		_last_message = error
+		return false
+	_refresh_wires()
+	queue_redraw()
+	return true
+
+
+## 判定中间锚点 cur 是否为冗余弯折点（T-030 / AC-002-16）。
+## 共线：prev/next 同一行（或同一列），cur 距该行/列 ≤ MERGE_SNAP 且落在两者之间。
+## 零长/重复点（cur 与 prev 或 next 重合）一律视为冗余。
+func _is_redundant_anchor(prev: Vector2, cur: Vector2, next: Vector2) -> bool:
+	if _points_close(cur, prev) or _points_close(cur, next):
+		return true
+	if absf(prev.y - next.y) <= MERGE_EPS and absf(cur.y - prev.y) <= MERGE_SNAP:
+		if cur.x >= minf(prev.x, next.x) - MERGE_EPS and cur.x <= maxf(prev.x, next.x) + MERGE_EPS:
+			return true
+	if absf(prev.x - next.x) <= MERGE_EPS and absf(cur.x - prev.x) <= MERGE_SNAP:
+		if cur.y >= minf(prev.y, next.y) - MERGE_EPS and cur.y <= maxf(prev.y, next.y) + MERGE_EPS:
+			return true
+	return false
+
+
+func _points_close(a: Vector2, b: Vector2) -> bool:
+	return absf(a.x - b.x) <= MERGE_EPS and absf(a.y - b.y) <= MERGE_EPS
+
+
+## 折叠后的弯折点路由是否与两端口默认路由（无 waypoints）完全一致（T-030 / AC-002-16）。
+func _route_equals_default(from_point: Vector2, to_point: Vector2, waypoint_worlds: Array) -> bool:
+	var default_points: PackedVector2Array = WireViewScript.route_through(from_point, [], to_point)
+	var routed_points: PackedVector2Array = WireViewScript.route_through(from_point, waypoint_worlds, to_point)
+	if default_points.size() != routed_points.size():
+		return false
+	for index in range(default_points.size()):
+		if default_points[index].distance_to(routed_points[index]) > 0.5:
+			return false
+	return true
+
+
+func _same_waypoint_list(a: Array, b: Array) -> bool:
+	if a.size() != b.size():
+		return false
+	for index in range(a.size()):
+		if Vector2i(a[index]) != Vector2i(b[index]):
+			return false
+	return true
+
+
 ## 选中导线各逻辑线段中点手柄（世界坐标，未含跨桥）。
+## 保留 T-025 语义：只返回中点，供 `get_wire_handle_view_points()` 与旧测试使用。
 ## 跨桥是渲染行为，compute_hops 在此之后才加，因此带跨桥时每条逻辑线段仍只有一个手柄。
 func get_wire_handle_points(wire_id: String) -> Array:
 	ensure_ready()
 	var handles: Array = []
+	for entry in get_wire_handle_entries(wire_id):
+		if String(entry["kind"]) == "midpoint":
+			handles.append(Vector2(entry["position"]))
+	return handles
+
+
+## 选中导线的三类手柄（T-028 / AC-002-15）：每项 {kind, position, index}。
+## - endpoint：两端端口位置，index 0=输出端、1=输入端；只标示、不参与拖动。
+## - waypoint：已有弯折点（整数像素坐标转世界坐标），index 为 waypoints 下标。
+## - midpoint：每条逻辑线段中点，index 为 route_segments 下标（插入时据此取 gap）。
+## 顺序：两端点 → 各弯折点 → 各中点。
+func get_wire_handle_entries(wire_id: String) -> Array:
+	ensure_ready()
+	var entries: Array = []
 	var wire: Variant = _graph.get_wire(wire_id)
 	if wire == null:
-		return handles
-	for segment in WireViewScript.route_segments(
-		get_port_world_position(wire.from_component, wire.from_port),
-		_waypoints_to_world(wire.waypoints),
-		get_port_world_position(wire.to_component, wire.to_port)
-	):
-		handles.append((Vector2(segment["from"]) + Vector2(segment["to"])) * 0.5)
-	return handles
+		return entries
+	var from_point: Vector2 = get_port_world_position(wire.from_component, wire.from_port)
+	var to_point: Vector2 = get_port_world_position(wire.to_component, wire.to_port)
+	var waypoint_points: Array = _waypoints_to_world(wire.waypoints)
+	entries.append({"kind": "endpoint", "position": from_point, "index": 0})
+	entries.append({"kind": "endpoint", "position": to_point, "index": 1})
+	for index in range(waypoint_points.size()):
+		entries.append({"kind": "waypoint", "position": Vector2(waypoint_points[index]), "index": index})
+	var segments: Array = WireViewScript.route_segments(from_point, waypoint_points, to_point)
+	for index in range(segments.size()):
+		var midpoint: Vector2 = (Vector2(segments[index]["from"]) + Vector2(segments[index]["to"])) * 0.5
+		entries.append({"kind": "midpoint", "position": midpoint, "index": index})
+	return entries
 
 
 ## 当前导线视图上实际绘制的手柄（世界坐标）；供交互集成测试断言「视图层收到手柄」。
@@ -334,7 +461,7 @@ func save_on_app_pause(save_progress: bool = true) -> Dictionary:
 			result["progress"] = progress_error
 			if progress_error != "":
 				result["ok"] = false
-	var save_result: Dictionary = _autosave_manager().save(_graph)
+	var save_result: Dictionary = _save_autosave()
 	if bool(save_result.get("ok", false)):
 		result["save_id"] = String(save_result.get("save_id", ""))
 	else:
@@ -344,10 +471,22 @@ func save_on_app_pause(save_progress: bool = true) -> Dictionary:
 	return result
 
 
+## 按固定 id（若设置）保存；临时借用 graph.id 让 SaveManager 决定文件名，保存后原样还原。
+func _save_autosave() -> Dictionary:
+	var original_id: String = String(_graph.id)
+	var store_id: String = _effective_autosave_id()
+	if store_id != original_id:
+		_graph.id = store_id
+	var save_result: Dictionary = _autosave_manager().save(_graph)
+	if store_id != original_id:
+		_graph.id = original_id
+	return save_result
+
+
 ## 从切后台自动存档恢复画布；成功返回 true。由玩法场景在启动时调用。
 func restore_autosave() -> bool:
 	ensure_ready()
-	var save_id: String = String(_graph.id) if String(_graph.id) != "" else AUTOSAVE_ID
+	var save_id: String = _effective_autosave_id()
 	var loaded: Dictionary = _autosave_manager().load_doc(save_id)
 	if not bool(loaded.get("ok", false)):
 		_last_message = String(loaded.get("error", "没有可恢复的自动存档"))
@@ -372,8 +511,65 @@ func get_autosave_dir() -> String:
 	return _autosave_dir
 
 
+## 固定自动存档 id（T-022）：空串表示沿用 graph.id。自由创造传固定值以稳定文件名。
+func set_autosave_id(save_id: String) -> void:
+	_autosave_id = save_id
+
+
+func get_autosave_id() -> String:
+	return _autosave_id
+
+
+func _effective_autosave_id() -> String:
+	if _autosave_id != "":
+		return _autosave_id
+	var graph_id: String = String(_graph.id)
+	return graph_id if graph_id != "" else AUTOSAVE_ID
+
+
 func get_last_pause_save() -> Dictionary:
 	return _last_pause_save.duplicate(true)
+
+
+## 当前已登记的触摸索引数量（诊断与测试用）。
+func get_active_touch_count() -> int:
+	return _router.get_active_touch_count()
+
+
+## 复位所有临时指针/拖拽状态但不改已提交的图（T-022 / AC-005-5）。
+## 未提交的拖动回退到起手格、连线预览清除、触摸索引清空；不记撤销、不求值、无提示。
+## 切后台时调用，避免系统回收后残留触摸索引把下一次触摸误判为双指。
+func reset_input_state() -> void:
+	if not _handle_drag.is_empty() and bool(_handle_drag.get("moved", false)):
+		var original: Array = _handle_drag.get("original", [])
+		_graph.set_wire_waypoints(String(_handle_drag["wire"]), original)
+		_refresh_wires()
+	_handle_drag = {}
+	if _connecting:
+		_connecting = false
+		_connect_from = {}
+		_clear_preview()
+	if _drag_id != "":
+		var view: Variant = _views.get(_drag_id, null)
+		if view != null and is_instance_valid(view) and _drag_moved:
+			_graph.move_component(_drag_id, _drag_origin_grid)
+			view.position = Vector2(_drag_origin_grid) * float(GRID_SIZE)
+			_refresh_wires()
+		_drag_id = ""
+		_drag_moved = false
+	_pointer_mode = ""
+	_pressed_wire_id = ""
+	_last_wire_tap = {}
+	_last_waypoint_tap = {}
+	_router.reset()
+	queue_redraw()
+
+
+## 应用切后台的统一入口：先复位输入状态（未提交拖动回退），再自动存档。
+## `save_progress=false` 仅供测试隔离进度文件（与 save_on_app_pause 一致）。
+func handle_app_paused(save_progress: bool = true) -> Dictionary:
+	reset_input_state()
+	return save_on_app_pause(save_progress)
 
 
 func _autosave_manager() -> Variant:
@@ -389,7 +585,7 @@ func _find_app_state() -> Variant:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
-		save_on_app_pause()
+		handle_app_paused()
 
 
 # ---------------------------------------------------------------------------
@@ -423,6 +619,7 @@ func load_graph(snapshot: Dictionary) -> String:
 	_drag_moved = false
 	_handle_drag = {}
 	_last_wire_tap = {}
+	_last_waypoint_tap = {}
 	_clear_preview()
 	_rebuild_component_views()
 	_refresh_wires()
@@ -577,6 +774,7 @@ func delete_wire(wire_id: String) -> bool:
 	if _selection.is_wire() and _selection.get_id() == wire_id:
 		_selection.clear()
 	_last_wire_tap = {}
+	_last_waypoint_tap = {}
 	_handle_drag = {}
 	_refresh_wires()
 	_commit_undo()
@@ -610,19 +808,82 @@ func register_wire_tap(wire_id: String, now_ms: int, world_position: Vector2) ->
 	return false
 
 
+## 删除单个弯折点并合并相邻线段（T-028 / AC-002-15）：记录撤销并刷新导线/手柄。
+## 只改几何，不改电气拓扑，不触发全量求值。成功返回 true。
+func delete_wire_waypoint(wire_id: String, index: int) -> bool:
+	ensure_ready()
+	var wire: Variant = _graph.get_wire(wire_id)
+	if wire == null:
+		return false
+	if index < 0 or index >= wire.waypoints.size():
+		return false
+	var waypoints: Array = []
+	for waypoint_index in range(wire.waypoints.size()):
+		if waypoint_index != index:
+			waypoints.append(wire.waypoints[waypoint_index])
+	var error: String = _graph.set_wire_waypoints(wire_id, waypoints)
+	if error != "":
+		_last_message = error
+		return false
+	# 删除一个弯折点后，若相邻点因此变共线则一并折叠（T-030 / AC-002-16）。
+	simplify_wire_waypoints(wire_id)
+	_last_waypoint_tap = {}
+	_last_wire_tap = {}
+	_handle_drag = {}
+	_refresh_wires()
+	_commit_undo()
+	queue_redraw()
+	_last_message = "已删除弯折点"
+	return true
+
+
+## 记录一次弯折点手柄点击（触屏双击判定，T-028 / AC-002-15）。
+## 同一导线同一下标、距上次点击 ≤ DOUBLE_TAP_MS 且位置接近 → 删除该弯折点，返回 true。
+## 与导线双击窗口独立：中点/导线体双击仍按 AC-002-11 删除整条导线。
+func register_waypoint_tap(wire_id: String, index: int, now_ms: int, world_position: Vector2) -> bool:
+	ensure_ready()
+	if wire_id == "" or index < 0:
+		_last_waypoint_tap = {}
+		return false
+	var previous_id: String = String(_last_waypoint_tap.get("id", ""))
+	var previous_index: int = int(_last_waypoint_tap.get("index", -1))
+	var previous_time: int = int(_last_waypoint_tap.get("time", -1000000))
+	var previous_position: Vector2 = _last_waypoint_tap.get("position", Vector2.ZERO)
+	var is_double: bool = (
+		previous_id == wire_id
+		and previous_index == index
+		and now_ms >= previous_time
+		and now_ms - previous_time <= DOUBLE_TAP_MS
+		and world_position.distance_to(previous_position) <= DOUBLE_TAP_SLOP
+	)
+	if is_double:
+		_last_waypoint_tap = {}
+		return delete_wire_waypoint(wire_id, index)
+	_last_waypoint_tap = {"id": wire_id, "index": index, "time": now_ms, "position": world_position}
+	return false
+
+
 ## 拖拽导线中点手柄：在该逻辑线段插入弯折点；此后继续拖动同一手柄则移动该弯折点。
 ## 返回 true 表示路径已更新。record_undo=false 用于拖动过程中的连续更新。
-func drag_wire_handle(wire_id: String, segment_index: int, grid_pos: Vector2i, record_undo: bool = true) -> bool:
+func drag_wire_handle(wire_id: String, segment_index: int, pixel_pos: Vector2i, record_undo: bool = true) -> bool:
+	return drag_wire_handle_entry(wire_id, "midpoint", segment_index, pixel_pos, record_undo)
+
+
+## 按手柄类型拖动（T-028 / AC-002-15）：waypoint 直接移动；midpoint 首次插入后转为移动。
+## 一次调用只提交一次撤销；record_undo=false 用于拖动过程中的连续更新。
+func drag_wire_handle_entry(wire_id: String, kind: String, index: int, pixel_pos: Vector2i, record_undo: bool = true) -> bool:
 	ensure_ready()
-	if not _begin_handle_drag(wire_id, segment_index):
+	if not _begin_handle_drag(wire_id, kind, index):
 		return false
-	var changed: bool = _apply_handle_drag(grid_pos)
+	var changed: bool = _apply_handle_drag(pixel_pos)
 	var moved: bool = bool(_handle_drag.get("moved", false))
 	_handle_drag = {}
 	if not changed:
 		return false
 	if record_undo:
 		if moved:
+			# 拖动结束后统一折叠共线冗余点，再提交一步撤销（T-030 / AC-002-16）。
+			simplify_wire_waypoints(wire_id)
 			# 弯折点不改变电气拓扑：只提交撤销，不求值（P3-2）。
 			_commit_undo()
 		return true
@@ -764,9 +1025,16 @@ func _gui_input(event: InputEvent) -> void:
 	ensure_ready()
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			# 鼠标双击导线直接删除（T-025 / AC-002-11）。
+			# 鼠标双击（T-025 / T-028）：先查弯折点手柄，有则只删该弯折点；
+			# 否则删除整条导线（中点/导线体仍按 AC-002-11）。
 			if event.pressed and event.double_click:
-				var double_click_wire: String = _find_wire_at(_local_to_world(event.position))
+				var double_world: Vector2 = _local_to_world(event.position)
+				var double_handle: Dictionary = _find_handle_at(double_world)
+				if not double_handle.is_empty() and String(double_handle["kind"]) == "waypoint":
+					delete_wire_waypoint(String(double_handle["wire"]), int(double_handle["index"]))
+					accept_event()
+					return
+				var double_click_wire: String = _find_wire_at(double_world)
 				if double_click_wire != "":
 					delete_wire(double_click_wire)
 					accept_event()
@@ -788,14 +1056,33 @@ func _gui_input(event: InputEvent) -> void:
 ## 触摸走 _input：原始多点触摸可稳定区分单指/双指。
 ## 触摸模拟出的鼠标事件（device == -1）由 InputRouter 忽略，避免单指动作执行两次；
 ## 项目不关闭 emulate_mouse_from_touch，按钮等其它 Control 不受影响。
+##
+## 画布外过滤（T-022 / P2-3）：只有「首次按下」要求在画布内；已登记的触摸
+## （在画布内按下）其 move/release 即使移出画布也要继续上报，否则抬起事件丢失、
+## InputRouter 残留索引，下一次触摸会被误判为第二指并触发取消。
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		return
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
 	var local_position: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
-	if not Rect2(Vector2.ZERO, size).has_point(local_position):
+	if not should_handle_touch(event, local_position):
 		return
+	handle_touch_event(event, local_position)
+
+
+## 画布外过滤（可测，不依赖场景树）：只有「首次按下」要求落在画布内；
+## 已登记的触摸（在画布内按下）其 move/release 即使移出画布也应处理。
+func should_handle_touch(event: InputEvent, local_position: Vector2) -> bool:
+	if Rect2(Vector2.ZERO, size).has_point(local_position):
+		return true
+	if event is InputEventScreenTouch and event.pressed:
+		return false
+	return _router.is_touch_tracked(event.index)
+
+
+## 把已换算到画布局部坐标的触摸交给 InputRouter 并分发（_input 与测试共用）。
+func handle_touch_event(event: InputEvent, local_position: Vector2) -> void:
 	_dispatch_pointer_actions(_router.handle_touch_event(event, local_position))
 
 
@@ -850,7 +1137,7 @@ func _on_pointer_press(local_position: Vector2) -> void:
 		grab_focus()
 	_pressed_wire_id = ""
 	var world_point: Vector2 = _local_to_world(local_position)
-	# 起手命中优先级：端口 > 元件体 > 导线中点手柄 > 导线 > 空白（03-design §5）。
+	# 起手命中优先级：端口 > 元件体 > 导线手柄（弯折点 > 中点） > 导线 > 空白（03-design §5）。
 	var port: Dictionary = _find_port_at(world_point, 0)
 	var component_id: String = "" if not port.is_empty() else _find_component_at(world_point)
 	if port.is_empty() and component_id == "":
@@ -858,14 +1145,21 @@ func _on_pointer_press(local_position: Vector2) -> void:
 		if not handle.is_empty():
 			_pointer_mode = HANDLE_MODE
 			_router.set_start_intent("wire")
-			_begin_handle_drag(String(handle["wire"]), int(handle["segment"]))
+			var handle_kind: String = String(handle["kind"])
+			# 弯折点手柄双击窗口独立于导线；中点仍走导线双击（AC-002-11）。
+			if handle_kind == "waypoint":
+				_last_wire_tap = {}
+			else:
+				_last_waypoint_tap = {}
+			_begin_handle_drag(String(handle["wire"]), handle_kind, int(handle["index"]))
 			return
 	var wire_id: String = "" if (not port.is_empty() or component_id != "") else _find_wire_at(world_point)
 	var start_kind: String = InputRouterScript.press_priority(
 		not port.is_empty(), component_id != "", wire_id != ""
 	)
-	# P2-2：非导线起手（端口/元件/空白）清空双击/双触窗口，
+	# 非手柄起手：清空弯折点双击窗口。P2-2：非导线起手再清空导线双击窗口，
 	# 避免「导线→空白→导线」在阈值内被误判为双击而删除。
+	_last_waypoint_tap = {}
 	if start_kind != "wire":
 		_last_wire_tap = {}
 	_pointer_mode = InputRouterScript.classify_press(start_kind)
@@ -903,7 +1197,8 @@ func _on_pointer_press(local_position: Vector2) -> void:
 
 func _on_pointer_move(local_position: Vector2) -> void:
 	if not _handle_drag.is_empty():
-		if _apply_handle_drag(_grid_of_world(_local_to_world(local_position))):
+		# 弯折点使用整数像素坐标（T-028 / AC-002-15），不吸附 32px 网格。
+		if _apply_handle_drag(_pixel_of_world(_local_to_world(local_position))):
 			queue_redraw()
 		return
 	if _connecting:
@@ -917,16 +1212,25 @@ func _on_pointer_release(local_position: Vector2, gesture: String = "") -> void:
 	if _pointer_mode == HANDLE_MODE or not _handle_drag.is_empty():
 		var moved: bool = bool(_handle_drag.get("moved", false))
 		var handle_wire_id: String = String(_handle_drag.get("wire", ""))
+		var handle_kind: String = String(_handle_drag.get("kind", ""))
+		var origin_index: int = int(_handle_drag.get("origin_index", -1))
 		_handle_drag = {}
 		_pointer_mode = ""
 		if moved:
+			# 共线合并（T-030 / AC-002-16）：释放时折叠冗余弯折点，再提交一步撤销；
+			# 撤销恢复的是拖动前快照（含 `_handle_drag["original"]` 的全部 waypoints）。
+			simplify_wire_waypoints(handle_wire_id)
 			# 弯折点不改变电气拓扑：只提交撤销，不求值（P3-2）。
 			_commit_undo()
 			return
-		# P1-2：手柄按下未拖动也参与双击/双触判定，
-		# 使逻辑线段中点（手柄所在处）同样能双触删除导线。
+		# P1-2：手柄按下未拖动也参与双击/双触判定。
+		# T-028：弯折点登记独立双击窗口（只删该点）；中点仍登记导线双击（AC-002-11）。
 		if handle_wire_id != "":
-			register_wire_tap(handle_wire_id, Time.get_ticks_msec(), _local_to_world(local_position))
+			var release_world: Vector2 = _local_to_world(local_position)
+			if handle_kind == "waypoint":
+				register_waypoint_tap(handle_wire_id, origin_index, Time.get_ticks_msec(), release_world)
+			else:
+				register_wire_tap(handle_wire_id, Time.get_ticks_msec(), release_world)
 		return
 	if _connecting:
 		var world_point: Vector2 = _local_to_world(local_position)
@@ -1029,6 +1333,11 @@ func _grid_of_world(world_position: Vector2) -> Vector2i:
 		int(round(world_position.x / float(GRID_SIZE))),
 		int(round(world_position.y / float(GRID_SIZE)))
 	)
+
+
+## 世界坐标 → 整数像素（T-028）：弯折点不吸附 32px 网格，只四舍五入到整数像素。
+func _pixel_of_world(world_position: Vector2) -> Vector2i:
+	return Vector2i(int(round(world_position.x)), int(round(world_position.y)))
 
 
 func _drag_component_to(local_position: Vector2) -> void:
@@ -1177,16 +1486,22 @@ func _refresh_wires() -> void:
 		_refresh_handles()
 
 
-## 选中状态变化与导线刷新共用的手柄同步点（P1-1）：选中导线时按逻辑线段写入中点手柄，
-## 其它情况清空，避免「选中后视图无手柄」或「取消选中残留旧手柄」。
+## 选中状态变化与导线刷新共用的手柄同步点（P1-1 / T-028）：
+## 选中导线时写入三类带类型手柄（端点 / 弯折点 / 中点），其它情况清空，
+## 避免「选中后视图无手柄」或「取消选中残留旧手柄」。
+## 同时写入仅中点位置的 `_handles`，保持 `get_handles()` / `get_wire_handle_view_points()` 旧语义。
 func _refresh_handles() -> void:
 	if _wire_view == null or not is_instance_valid(_wire_view):
 		return
-	var handles: PackedVector2Array = PackedVector2Array()
+	var entries: Array = []
+	var midpoints: PackedVector2Array = PackedVector2Array()
 	if _selection.is_wire():
-		for point in get_wire_handle_points(_selection.get_id()):
-			handles.append(point)
-	_wire_view.set_handles(handles)
+		entries = get_wire_handle_entries(_selection.get_id())
+		for entry in entries:
+			if String(entry["kind"]) == "midpoint":
+				midpoints.append(Vector2(entry["position"]))
+	_wire_view.set_handle_entries(entries)
+	_wire_view.set_handles(midpoints)
 
 
 ## 导线折线（含 waypoints 正交重排，未含跨桥）。
@@ -1198,11 +1513,12 @@ func _route_wire_points(wire) -> PackedVector2Array:
 	)
 
 
-## 网格弯折点 → 世界坐标（与元件/端口同一画布世界坐标系）。
+## 弯折点 → 世界坐标（T-028 / AC-002-15）：waypoints 直接存整数像素坐标，不再乘网格。
+## 元件仍按 32px 网格，只有弯折点使用整数像素。
 func _waypoints_to_world(waypoints: Array) -> Array:
 	var result: Array = []
 	for waypoint in waypoints:
-		result.append(Vector2(waypoint) * float(GRID_SIZE))
+		result.append(Vector2(waypoint))
 	return result
 
 
@@ -1230,6 +1546,7 @@ func _apply_snapshot(snapshot: Dictionary) -> bool:
 	_drag_id = ""
 	_handle_drag = {}
 	_last_wire_tap = {}
+	_last_waypoint_tap = {}
 	_clear_preview()
 	_rebuild_component_views()
 	_refresh_wires()
@@ -1328,51 +1645,80 @@ func _find_wire_at(world_point: Vector2) -> String:
 	return ""
 
 
-## 选中导线的中点手柄命中：返回 {wire, segment} 或空字典。
+## 选中导线的手柄命中（T-028 / AC-002-15）：返回 {wire, kind, index} 或空字典。
+## 优先级：弯折点 > 中点 > 导线体；端点手柄只标示，不参与拖动命中。
+## 弯折点优先于中点，即使中点更近也选弯折点。
 func _find_handle_at(world_point: Vector2) -> Dictionary:
 	if not _selection.is_wire():
 		return {}
 	var wire_id: String = _selection.get_id()
-	var handles: Array = get_wire_handle_points(wire_id)
-	for index in range(handles.size()):
-		if world_point.distance_to(Vector2(handles[index])) <= HANDLE_HIT_RADIUS:
-			return {"wire": wire_id, "segment": index}
-	return {}
+	var best_waypoint: Dictionary = {}
+	var best_waypoint_distance: float = INF
+	var best_midpoint: Dictionary = {}
+	var best_midpoint_distance: float = INF
+	for entry in get_wire_handle_entries(wire_id):
+		var kind: String = String(entry["kind"])
+		if kind == "endpoint":
+			continue
+		var distance: float = world_point.distance_to(Vector2(entry["position"]))
+		if distance > HANDLE_HIT_RADIUS:
+			continue
+		if kind == "waypoint" and distance < best_waypoint_distance:
+			best_waypoint_distance = distance
+			best_waypoint = {"wire": wire_id, "kind": "waypoint", "index": int(entry["index"])}
+		elif kind == "midpoint" and distance < best_midpoint_distance:
+			best_midpoint_distance = distance
+			best_midpoint = {"wire": wire_id, "kind": "midpoint", "index": int(entry["index"])}
+	if not best_waypoint.is_empty():
+		return best_waypoint
+	return best_midpoint
 
 
-## 记录手柄拖动起点：判断该线段是「移动已有弯折点」还是「插入新弯折点」。
-func _begin_handle_drag(wire_id: String, segment_index: int) -> bool:
+## 记录手柄拖动起点（T-028）：按手柄类型决定移动已有弯折点还是插入新弯折点。
+## - kind == "waypoint"：mode=move，index=对应 waypoints 下标。
+## - kind == "midpoint"：mode=insert，index=该线段所属锚点区间 gap（插入下标）。
+func _begin_handle_drag(wire_id: String, kind: String, handle_index: int) -> bool:
 	ensure_ready()
 	var wire: Variant = _graph.get_wire(wire_id)
 	if wire == null:
 		return false
-	var segments: Array = WireViewScript.route_segments(
-		get_port_world_position(wire.from_component, wire.from_port),
-		_waypoints_to_world(wire.waypoints),
-		get_port_world_position(wire.to_component, wire.to_port)
-	)
-	if segment_index < 0 or segment_index >= segments.size():
-		return false
-	var gap: int = int(segments[segment_index]["gap"])
-	# gap g 的起点锚点是第 g-1 个弯折点（g>=1）：拖动该线段视为移动该弯折点；
-	# 否则在该区间插入新弯折点（列表下标 = g）。
-	var mode: String = "move" if gap >= 1 else "insert"
-	var waypoint_index: int = gap - 1 if gap >= 1 else gap
 	var original: Array = []
 	for waypoint in wire.waypoints:
 		original.append(waypoint)
+	var mode: String = ""
+	var index: int = handle_index
+	if kind == "waypoint":
+		if handle_index < 0 or handle_index >= wire.waypoints.size():
+			return false
+		mode = "move"
+	elif kind == "midpoint":
+		var segments: Array = WireViewScript.route_segments(
+			get_port_world_position(wire.from_component, wire.from_port),
+			_waypoints_to_world(wire.waypoints),
+			get_port_world_position(wire.to_component, wire.to_port)
+		)
+		if handle_index < 0 or handle_index >= segments.size():
+			return false
+		mode = "insert"
+		index = int(segments[handle_index]["gap"])
+	else:
+		return false
 	_handle_drag = {
 		"wire": wire_id,
+		"kind": kind,
+		"origin_index": handle_index,
 		"mode": mode,
-		"index": waypoint_index,
+		"index": index,
 		"moved": false,
 		"original": original,
 	}
 	return true
 
 
-## 应用手柄拖动到网格位置；返回路径是否变化。首次插入后转为移动同一弯折点。
-func _apply_handle_drag(grid_pos: Vector2i) -> bool:
+## 应用手柄拖动到整数像素位置（T-028 / AC-002-15、T-030 / AC-002-16）：返回路径是否变化。
+## 首次 insert 后转为 move 同一 index，让同一手柄继续跟手，不叠加第二个点。
+## 拖动中只做 ≤MERGE_SNAP 吸附预览（不删点，保证手柄不消失）；释放时再统一简化。
+func _apply_handle_drag(pixel_pos: Vector2i) -> bool:
 	if _handle_drag.is_empty():
 		return false
 	var wire_id: String = String(_handle_drag.get("wire", ""))
@@ -1384,17 +1730,21 @@ func _apply_handle_drag(grid_pos: Vector2i) -> bool:
 	for waypoint in wire.waypoints:
 		waypoints.append(waypoint)
 	var index: int = int(_handle_drag.get("index", 0))
-	if String(_handle_drag.get("mode", "")) == "insert":
+	var inserting: bool = String(_handle_drag.get("mode", "")) == "insert"
+	if inserting:
 		index = clampi(index, 0, waypoints.size())
-		waypoints.insert(index, grid_pos)
+		waypoints.insert(index, pixel_pos)
 		_handle_drag["mode"] = "move"
 		_handle_drag["index"] = index
 	else:
 		if index < 0 or index >= waypoints.size():
 			return false
-		if waypoints[index] == grid_pos:
+	# 吸附：拖动点距相邻锚点所在行/列 ≤4px 时先贴到该行/列，实时预览为直线（AC-002-16）。
+	var snapped: Vector2i = _snap_handle_pixel(wire, waypoints, index, pixel_pos)
+	if not inserting:
+		if waypoints[index] == snapped:
 			return false
-		waypoints[index] = grid_pos
+	waypoints[index] = snapped
 	var error: String = _graph.set_wire_waypoints(wire_id, waypoints)
 	if error != "":
 		_last_message = error
@@ -1403,6 +1753,33 @@ func _apply_handle_drag(grid_pos: Vector2i) -> bool:
 	_refresh_wires()
 	queue_redraw()
 	return true
+
+
+## 拖动中的共线吸附（T-030 / AC-002-16）：仅当被拖点相邻的两个锚点已在同一行/列，
+## 且拖动点距该行/列 ≤ MERGE_SNAP、水平/垂直落在两锚点之间（含容差）时，贴到该行/列。
+## 只吸附当前拖动点，保持手柄跟手；不删除任何点。
+func _snap_handle_pixel(wire: Variant, waypoints: Array, index: int, pixel_pos: Vector2i) -> Vector2i:
+	if index < 0 or index >= waypoints.size():
+		return pixel_pos
+	var from_point: Vector2 = get_port_world_position(wire.from_component, wire.from_port)
+	var to_point: Vector2 = get_port_world_position(wire.to_component, wire.to_port)
+	var chain: Array = [from_point]
+	for waypoint in waypoints:
+		chain.append(Vector2(waypoint))
+	chain.append(to_point)
+	var chain_index: int = index + 1
+	if chain_index < 1 or chain_index > chain.size() - 2:
+		return pixel_pos
+	var prev: Vector2 = chain[chain_index - 1]
+	var next: Vector2 = chain[chain_index + 1]
+	var result: Vector2i = pixel_pos
+	if absf(prev.y - next.y) <= MERGE_EPS and absf(float(pixel_pos.y) - prev.y) <= MERGE_SNAP:
+		if float(pixel_pos.x) >= minf(prev.x, next.x) - MERGE_SNAP and float(pixel_pos.x) <= maxf(prev.x, next.x) + MERGE_SNAP:
+			result.y = int(round(prev.y))
+	if absf(prev.x - next.x) <= MERGE_EPS and absf(float(pixel_pos.x) - prev.x) <= MERGE_SNAP:
+		if float(pixel_pos.y) >= minf(prev.y, next.y) - MERGE_SNAP and float(pixel_pos.y) <= maxf(prev.y, next.y) + MERGE_SNAP:
+			result.x = int(round(prev.x))
+	return result
 
 
 func _validate_connection(from_component: String, from_port: String, to_component: String, to_port: String) -> String:

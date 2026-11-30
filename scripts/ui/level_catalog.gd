@@ -8,19 +8,32 @@ extends RefCounted
 const LEVEL_IDS: Array[String] = ["L01", "L02", "L03", "L04", "L05"]
 const LEVEL_TITLES: Array[String] = ["点亮灯泡", "与门", "或门", "非门", "异或门"]
 
+## 可选挑战关（T-024）：L05 后的「半加器」顶点关。
+## 不加入 LEVEL_IDS，因此不影响 5 关解锁条件与自由创造判定；通关 5 关教学后可选。
+const OPTIONAL_LEVEL_IDS: Array[String] = ["L06"]
+const OPTIONAL_LEVEL_TITLES: Array[String] = ["半加器（可选）"]
 
-## 关卡总数。
+
+## 关卡总数（仅教学关）。
 static func count() -> int:
 	return LEVEL_IDS.size()
 
 
-## 是否为已知关卡 id。
+## 是否为已知关卡 id（含可选挑战关）。
 static func has_level(level_id: String) -> bool:
-	return LEVEL_IDS.has(level_id)
+	return LEVEL_IDS.has(level_id) or OPTIONAL_LEVEL_IDS.has(level_id)
+
+
+## 是否为可选挑战关（不参与 5 关解锁链）。
+static func is_optional_level(level_id: String) -> bool:
+	return OPTIONAL_LEVEL_IDS.has(level_id)
 
 
 ## 解锁规则：第 1 关始终解锁；其余关卡需上一关已通关；已通关一定视为解锁。
+## 可选挑战关需 5 关教学全部通关（与自由创造同一门槛）。
 static func is_unlocked(level_id: String, completed_levels: Array) -> bool:
+	if is_optional_level(level_id):
+		return is_free_play_unlocked(completed_levels)
 	var index: int = LEVEL_IDS.find(level_id)
 	if index < 0:
 		return false
@@ -48,6 +61,22 @@ static func entries(completed_levels: Array) -> Array[Dictionary]:
 			"title": LEVEL_TITLES[index],
 			"completed": completed_levels.has(level_id),
 			"unlocked": is_unlocked(level_id, completed_levels),
+		})
+	return result
+
+
+## 可选挑战关列表视图（字段同 entries）；order 接在 5 关教学之后。
+static func optional_entries(completed_levels: Array) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for index in range(OPTIONAL_LEVEL_IDS.size()):
+		var level_id: String = OPTIONAL_LEVEL_IDS[index]
+		result.append({
+			"id": level_id,
+			"order": LEVEL_IDS.size() + index + 1,
+			"title": OPTIONAL_LEVEL_TITLES[index],
+			"completed": completed_levels.has(level_id),
+			"unlocked": is_unlocked(level_id, completed_levels),
+			"optional": true,
 		})
 	return result
 

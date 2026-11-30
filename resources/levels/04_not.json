@@ -3,7 +3,7 @@
   "id": "L04",
   "order": 4,
   "title": "非门：把信号反过来",
-  "hint": "把 A 接到「非」门的输入，再把「非」的输出接到灯 Y；A 关闭时灯亮，A 打开时灯灭。",
+  "hint": "先放门，再接线：把 A 接到「非」门的输入，再把「非」的输出接到灯 Y；A 关闭时灯亮，A 打开时灯灭。",
   "allowed_components": ["not_gate"],
   "fixed_components": [
     { "id": "A", "type": "input_switch", "pos": { "x": 1, "y": 3 }, "label": "A", "state": false },

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "L06",
+  "order": 6,
+  "title": "半加器：两个开关做加法",
+  "hint": "先放门，再接线：用「异或」得到 S（和），用「与」得到 C（进位）；只有 A、B 都打开时 C 亮，只有一个打开时 S 亮。",
+  "allowed_components": ["and_gate", "xor_gate"],
+  "fixed_components": [
+    { "id": "A", "type": "input_switch", "pos": { "x": 1, "y": 1 }, "label": "A", "state": false },
+    { "id": "B", "type": "input_switch", "pos": { "x": 1, "y": 4 }, "label": "B", "state": false },
+    { "id": "S", "type": "output_lamp", "pos": { "x": 9, "y": 1 }, "label": "S" },
+    { "id": "C", "type": "output_lamp", "pos": { "x": 9, "y": 4 }, "label": "C" }
+  ],
+  "goal": {
+    "type": "truth_table",
+    "inputs": [
+      { "component": "A", "key": "A" },
+      { "component": "B", "key": "B" }
+    ],
+    "outputs": [
+      { "component": "S", "key": "S" },
+      { "component": "C", "key": "C" }
+    ],
+    "table": [
+      { "A": false, "B": false, "S": false, "C": false },
+      { "A": false, "B": true, "S": true, "C": false },
+      { "A": true, "B": false, "S": true, "C": false },
+      { "A": true, "B": true, "S": false, "C": true }
+    ]
+  }
+}

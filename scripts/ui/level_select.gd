@@ -26,6 +26,13 @@ func _rebuild() -> void:
 		var button: Button = build_level_button(entry)
 		button.pressed.connect(_on_level_pressed.bind(String(entry["id"])))
 		_list.add_child(button)
+	# 可选挑战关（T-024）：5 关教学全部通关后出现，不替代 5 关主线。
+	for entry in LevelCatalog.optional_entries(completed):
+		if not bool(entry["unlocked"]):
+			continue
+		var bonus_button: Button = build_level_button(entry)
+		bonus_button.pressed.connect(_on_level_pressed.bind(String(entry["id"])))
+		_list.add_child(bonus_button)
 
 
 ## 构建单个关卡按钮（静态以便 headless 用例直接校验展示与锁定态）。

@@ -19,6 +19,8 @@ var last_load_notice: String = ""
 var last_save_error: String = ""
 ## 关卡选择页选中的关卡 id；空串表示「自由创造」。
 var pending_level_id: String = ""
+## 是否请求进入自由创造（T-024）；与空 pending_level_id 配合区分「自由模式」与「直接启动玩第一关」。
+var pending_free_play: bool = false
 
 
 func _ready() -> void:
@@ -88,17 +90,20 @@ func request_level(level_id: String) -> bool:
 	if not LevelCatalogScript.has_level(level_id):
 		return false
 	pending_level_id = level_id
+	pending_free_play = false
 	return true
 
 
 ## 选中自由创造。
 func request_free_play() -> void:
 	pending_level_id = ""
+	pending_free_play = true
 
 
 ## 清空待进入目标（玩法场景消费后调用）。
 func clear_pending_level() -> void:
 	pending_level_id = ""
+	pending_free_play = false
 
 
 ## 把当前音量应用到 Master 总线；0 用 -80dB 代替 -inf。

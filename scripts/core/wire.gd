@@ -3,7 +3,8 @@ extends RefCounted
 
 ## 导线数据：两端各指向「元件 + 端口」（03-design §2.2 wires[]）。
 ## 方向合法性、单输入端口约束与 id 唯一性由 CircuitGraph 校验。
-## waypoints（T-025 / AC-002-12）：玩家拖拽出的弯折点，网格坐标；空数组表示默认三段路由。
+## waypoints（T-025 / T-028 / AC-002-12、AC-002-15）：玩家拖拽出的弯折点，
+## 整数像素坐标（不强制 32px 网格，见 03-design §2.2）；空数组表示默认三段路由。
 
 var id: String = ""
 var from_component: String = ""

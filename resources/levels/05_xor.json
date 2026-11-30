@@ -3,7 +3,7 @@
   "id": "L05",
   "order": 5,
   "title": "异或门：只有一个按下才亮",
-  "hint": "把 A、B 分别接到「异或」门的两个输入，再把「异或」的输出接到灯 Y；两个开关状态不同时灯亮，相同时灯灭。",
+  "hint": "先放门，再接线：把 A、B 分别接到「异或」门的两个输入，再把「异或」的输出接到灯 Y；两个开关状态不同时灯亮，相同时灯灭。",
   "allowed_components": ["xor_gate"],
   "fixed_components": [
     { "id": "A", "type": "input_switch", "pos": { "x": 1, "y": 1 }, "label": "A", "state": false },

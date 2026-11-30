@@ -295,7 +295,8 @@ func remove_wire(wire_id: String) -> String:
 	return ""
 
 
-## 设置导线弯折点（T-025 / AC-002-12）。waypoints 为网格整数坐标（Vector2i 或整数 Vector2），
+## 设置导线弯折点（T-025 / T-028 / AC-002-12、AC-002-15）。
+## waypoints 为整数像素坐标（Vector2i 或整数 Vector2），不要求 32px 网格；
 ## 空数组表示恢复默认三段路由。成功返回 ""，失败返回原因且不修改原导线。
 func set_wire_waypoints(wire_id: String, waypoints: Array) -> String:
 	if not _wires.has(wire_id):
@@ -304,7 +305,7 @@ func set_wire_waypoints(wire_id: String, waypoints: Array) -> String:
 	for index in range(waypoints.size()):
 		var grid_point: Variant = _coerce_grid_pos(waypoints[index])
 		if grid_point == null:
-			return "导线 %s 的 waypoints[%d] 必须是网格整数坐标" % [wire_id, index]
+			return "导线 %s 的 waypoints[%d] 必须是整数像素坐标" % [wire_id, index]
 		coerced.append(grid_point)
 	_wires[wire_id].waypoints = coerced
 	return ""
@@ -544,7 +545,7 @@ func from_dict(data: Variant) -> String:
 			)
 		occupied_inputs[input_key] = wire_id
 
-		# waypoints 可选（03-design §2.2）：缺失或空数组按默认三段路由；存在时逐点校验网格整数。
+		# waypoints 可选（03-design §2.2）：缺失或空数组按默认三段路由；存在时逐点校验整数像素。
 		var wire_waypoints: Array[Vector2i] = []
 		if wire_data.has("waypoints"):
 			if typeof(wire_data["waypoints"]) != TYPE_ARRAY:

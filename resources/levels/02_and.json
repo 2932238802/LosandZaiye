@@ -3,7 +3,7 @@
   "id": "L02",
   "order": 2,
   "title": "与门：两个都按下才亮",
-  "hint": "把 A、B 分别接到「与」门的两个输入，再把「与」的输出接到灯 Y；只有 A、B 都打开时灯才亮。",
+  "hint": "先放门，再接线：把 A、B 分别接到「与」门的两个输入，再把「与」的输出接到灯 Y；只有 A、B 都打开时灯才亮。",
   "allowed_components": ["and_gate"],
   "fixed_components": [
     { "id": "A", "type": "input_switch", "pos": { "x": 1, "y": 1 }, "label": "A", "state": false },

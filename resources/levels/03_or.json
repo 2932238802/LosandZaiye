@@ -3,7 +3,7 @@
   "id": "L03",
   "order": 3,
   "title": "或门：任意一个按下就亮",
-  "hint": "把 A、B 分别接到「或」门的两个输入，再把「或」的输出接到灯 Y；A、B 任意一个打开灯就亮。",
+  "hint": "先放门，再接线：把 A、B 分别接到「或」门的两个输入，再把「或」的输出接到灯 Y；A、B 任意一个打开灯就亮。",
   "allowed_components": ["or_gate"],
   "fixed_components": [
     { "id": "A", "type": "input_switch", "pos": { "x": 1, "y": 1 }, "label": "A", "state": false },

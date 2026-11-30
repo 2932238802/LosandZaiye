@@ -1,23 +1,33 @@
 class_name SafeArea
-extends MarginContainer
+extends Control
 
-## 安全区适配（T-006 / CR-001 / R-005 / AC-005-3）。
+## 安全区适配（T-006 / T-022 / CR-001 / R-005 / AC-005-3）。
 ## 16:9 与 20:9 横屏设备（刘海/圆角/手势条）下，把关键 UI 收进安全矩形。
 ##
 ## 单一事实来源：03-design §7（Android 横屏）；矩形计算是纯函数，便于 headless 断言。
-## 运行时：把本节点作为 UI 根容器，`_ready` 与尺寸变化时从 DisplayServer 读取安全区并
-## 转换成四边 margin；桌面/无刘海设备 insets 为 0，不影响现有布局。
+##
+## 两种用法：
+## 1. 作为 MarginContainer 包装（`apply_insets`）：适合子节点由容器管理的布局。
+## 2. 作为场景内的挂载节点（T-022 的菜单/关卡场景）：这些场景的 UI 用绝对 offset /
+##    anchor 摆放，若用 Container 包裹会被强制拉满、破坏布局。因此本节点挂为场景根
+##    的子节点，`_ready` 与尺寸变化时把 DisplayServer 安全区换算成四边 insets，
+##    直接收缩父级全屏 Control 的 offsets，并让同名 `Background` 反向扩展铺满物理
+##    屏幕，保证关键 UI 避开刘海且不出现未绘制的窄条。桌面/无刘海设备 insets 为 0，
+##    不改变现有布局与节点路径。
 
 const DEFAULT_INSETS: Dictionary = {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
 
+## 最近一次应用到父级的 insets，避免设置 offsets 触发的 resized 造成重复应用。
+var _last_applied: Dictionary = {}
+
 
 func _ready() -> void:
-	_apply_display_insets()
+	apply_to_parent(display_insets())
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
-		_apply_display_insets()
+		apply_to_parent(display_insets())
 
 
 ## 安全矩形：viewport 内扣除四边 insets；insets 非法时按 0 处理，且不会产生负尺寸。
@@ -61,6 +71,40 @@ static func apply_insets(container: MarginContainer, insets: Dictionary) -> void
 	container.add_theme_constant_override("margin_bottom", int(round(float(safe["bottom"]))))
 
 
+## 把 insets 应用到铺满窗口的 Control：左/上内缩、右/下反向内缩。
+## 仅适用于 anchors 全屏（left/top=0，right/bottom=1）的场景根。
+static func apply_safe_offsets(control: Control, insets: Dictionary) -> void:
+	var safe: Dictionary = sanitize_insets(insets)
+	control.offset_left = float(safe["left"])
+	control.offset_top = float(safe["top"])
+	control.offset_right = -float(safe["right"])
+	control.offset_bottom = -float(safe["bottom"])
+
+
+## 让全屏背景反向扩展，覆盖到物理屏幕边缘（安全区外不出现未绘制窄条）。
+static func expand_background(background: Control, insets: Dictionary) -> void:
+	var safe: Dictionary = sanitize_insets(insets)
+	background.offset_left = -float(safe["left"])
+	background.offset_top = -float(safe["top"])
+	background.offset_right = float(safe["right"])
+	background.offset_bottom = float(safe["bottom"])
+
+
+## 把 insets 应用到父级场景根（及其 `Background` 子节点）。供场景挂载与测试调用。
+func apply_to_parent(insets: Dictionary) -> void:
+	var parent: Control = get_parent() as Control
+	if parent == null:
+		return
+	var safe: Dictionary = sanitize_insets(insets)
+	if _last_applied == safe:
+		return
+	_last_applied = safe
+	apply_safe_offsets(parent, safe)
+	var background: Control = parent.get_node_or_null("Background") as Control
+	if background != null:
+		expand_background(background, safe)
+
+
 ## 归一化：负数、非有限值、缺失键一律按 0。
 static func sanitize_insets(insets: Dictionary) -> Dictionary:
 	var result: Dictionary = {}
@@ -72,7 +116,3 @@ static func sanitize_insets(insets: Dictionary) -> Dictionary:
 		var number: float = float(value)
 		result[key] = number if is_finite(number) and number > 0.0 else 0.0
 	return result
-
-
-func _apply_display_insets() -> void:
-	apply_insets(self, display_insets())

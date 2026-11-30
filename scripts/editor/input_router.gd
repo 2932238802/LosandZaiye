@@ -112,6 +112,13 @@ func get_active_touch_count() -> int:
 	return _touches.size()
 
 
+## 该触摸索引是否已登记（按下发生在画布内）。
+## 画布用它区分「首次按下」（可被画布外过滤）与「已登记的拖动/抬起」
+## （即使移出画布也要继续上报，避免索引残留误判为第二指）。
+func is_touch_tracked(index: int) -> bool:
+	return _touches.has(index)
+
+
 func is_gesture_active() -> bool:
 	return _gesture_active
 

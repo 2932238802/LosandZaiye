@@ -171,3 +171,25 @@ static func is_free_play_unlocked(progress_ref: Variant) -> bool:
 	if progress_ref == null:
 		return false
 	return LevelCatalogScript.is_free_play_unlocked(progress_ref.get_completed_levels())
+
+
+# ---------------------------------------------------------------------------
+# 自由模式种子电路（T-024 / 03-design §9.4）
+# ---------------------------------------------------------------------------
+
+## 半成品种子：A/B 开关 + 与门 + 灯，A→与门 a、与门→灯已接，B 留空。
+## 玩家补上 B→与门 b 即达成首个可选目标「两个开关都开灯才亮」。
+static func make_sandbox_seed_graph() -> Variant:
+	var graph: Variant = CircuitGraphScript.new("sandbox_seed", "自由创造", "")
+	graph.add_component("A", "input_switch", Vector2i(2, 2))
+	graph.add_component("B", "input_switch", Vector2i(2, 5))
+	graph.add_component("G", "and_gate", Vector2i(5, 3))
+	graph.add_component("Y", "output_lamp", Vector2i(8, 3))
+	graph.connect_ports("A", "out", "G", "a")
+	graph.connect_ports("G", "out", "Y", "in")
+	return graph
+
+
+## 空白沙盒图（「清空」用）；仍是合法电路文档，可直接交给 Canvas.load_graph。
+static func make_empty_sandbox_graph() -> Variant:
+	return CircuitGraphScript.new("sandbox", "自由创造", "")

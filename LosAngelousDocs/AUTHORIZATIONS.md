@@ -60,6 +60,21 @@ escalate_when:
 
 <!-- auth:rows -->
 
+## AUTH-20261129-010
+
+- 时间：2026-11-29 20:26:46 +0800
+- CR/T：CR-001 / T-022/T-024
+- 动作：commit（main，仅 T-022/T-024 交付物）
+- 级别：A1c
+- 策略条款：06-authorization §1.1 A1c（Review 在 G3 后批准，单分支 main）
+- 证据：本报告 G3 有条件通过；冒烟 EXIT=0；全量 12 文件/1822 断言/0 失败/EXIT=0；四场景无头 EXIT=0；独立探针 33 检查/0 失败/EXIT=0；check-docs g3 0 ERROR
+- 批准：review-agent
+- 范围：scripts/ui/safe_area.gd、scripts/editor/input_router.gd、scripts/editor/canvas.gd、scripts/levels/level_play.gd、scripts/levels/level_runner.gd、scripts/autoload/app_state.gd、scripts/persistence/progress.gd、scripts/ui/level_catalog.gd、scripts/ui/level_select.gd；scenes/ui/main_menu.tscn、level_select.tscn、settings.tscn、scenes/levels/level_play.tscn；resources/levels/01_wire..05_xor.json、06_half_adder.json；tests/cases/touch_input_test.gd、levels_test.gd、ui_flow_test.gd；04-tasks.md、CHANGELOG.md、reports/dev-2026-11-29-T-022.md、reports/dev-2026-11-29-T-024.md、reports/review-2026-11-29-T-022-T-024.md、reports/review-index.md、WORKLOG.md、AUTHORIZATIONS.md；不含 01-requirements.md、03-design.md、AGENTS.md、CLAUDE.md、assets/ 删除、.vscode/
+- 有效期：随 CR 结束
+- 撤销：否
+- 幂等键：CR-001:T-022/T-024:commit:A1c
+
+
 ## AUTH-20261129-009
 
 - 时间：2026-11-29 20:03:50 +0800
@@ -203,3 +218,17 @@ escalate_when:
 
 <!-- 每次 A1c/A2 追加一条，格式见协议第 4 节；优先用 finish-report.sh 自动写入 -->
 <!-- A1w 不写这里，记 WORKLOG；G3 接受也记 WORKLOG -->
+
+## AUTH-20261130-011
+
+- 时间：2026-11-30 11:06:57 +0800
+- CR/T：CR-001 / PG-5b、T-027、T-028、T-029、T-030、T-031
+- 动作：commit（main，提交全部已 G3 通过的交付物；不含 `.vscode/`）
+- 级别：A1c
+- 策略条款：06-authorization §1.1 A1c（Review 在 G3 后批准，单分支 main）
+- 证据：G3 报告 `review-2026-11-29-T-022-T-024.md`、`review-2026-11-29-T-027.md`、`review-2026-11-30-T-028.md`、`review-2026-11-30-T-029.md`、`review-2026-11-30-T-030.md`、`review-2026-11-30-T-031.md`；全量 12 文件 / 2139 断言 / 0 失败 / EXIT=0；冒烟 EXIT=0；check-docs g3 0 ERROR
+- 批准：review-agent（各 G3）；用户 2026-11-30 确认「提交已验收批次」
+- 范围：`scripts/`、`scenes/`、`resources/`、`tests/` 中上述任务交付物；`LosAngelousDocs/` 下需求/设计/决策/任务/状态/日志/报告/assets；`AGENTS.md`、`CLAUDE.md`；不含 `.vscode/`
+- 有效期：随 CR-001 结束
+- 撤销：否
+- 幂等键：CR-001:batch-20261130:commit:A1c

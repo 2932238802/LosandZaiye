@@ -48,6 +48,7 @@ L 重活（跨模块/数据/权限/发布）→ 先出 2–3 方案与回滚 →
 - 批次内自检：并行任务逐个返回时 `--gate g2` 可因 Doc 尚未同步而短暂为红；Doc 必须在每个任务返回后立即同步该行；**派发下一批前 g2 必须 0 ERROR**。
 - G3 评审期间冻结工作区：Review 只看评审基线；Doc/Dev 不得并发修改被评审文件；设计/文档改动等评审结束或单独提交，并在报告注明。
 - 玩法/关卡/数值/体验设计：先加载 `game-design` 路由 Skill，再按任务加载对应能力卡；体验目标不清晰不堆功能。
+- 提交前同步：每次 commit 前更新任务总览/STATUS/相关文档，并由**独立 Dev Agent** 增量生成 GDScript 类数据流图（Archify architecture，candidate 与 HTML 一致）；该 Agent 只读代码、只写 `LosAngelousDocs/assets/`，不改主线代码；过期图示删除，只保留最新。
 
 ## 雷区
 

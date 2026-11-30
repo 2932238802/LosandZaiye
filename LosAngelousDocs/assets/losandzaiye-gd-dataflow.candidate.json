@@ -67,6 +67,7 @@
       "type": "frontend",
       "label": "WireView",
       "sublabel": "wire_view.gd",
+      "tag": "三类手柄",
       "row": 0,
       "col": 4
     },
@@ -99,6 +100,7 @@
       "type": "frontend",
       "label": "LevelPlay",
       "sublabel": "level_play.gd",
+      "tag": "自动判定",
       "row": 2,
       "col": 0
     },
@@ -263,7 +265,7 @@
       "id": "canvas-wire-view",
       "from": "canvas",
       "to": "wire_view",
-      "label": "高电平/手柄"
+      "label": "高电平/三类手柄"
     },
     {
       "id": "canvas-palette",
@@ -312,13 +314,13 @@
       "id": "level-play-canvas",
       "from": "level_play",
       "to": "canvas",
-      "label": "挂载画布"
+      "label": "挂载画布/监听变更"
     },
     {
       "id": "level-play-appstate",
       "from": "level_play",
       "to": "app_state",
-      "label": "pending_level"
+      "label": "pending_*"
     },
     {
       "id": "level-json-def",
@@ -345,10 +347,22 @@
       "label": "mark_completed"
     },
     {
+      "id": "level-play-progress",
+      "from": "level_play",
+      "to": "progress",
+      "label": "毕业标记"
+    },
+    {
       "id": "runner-catalog",
       "from": "level_runner",
       "to": "level_catalog",
       "label": "解锁判定"
+    },
+    {
+      "id": "level-play-catalog",
+      "from": "level_play",
+      "to": "level_catalog",
+      "label": "自由创造解锁"
     },
     {
       "id": "checker-evaluator",
@@ -429,7 +443,9 @@
       "title": "核心数据流",
       "items": [
         "EditorCanvas 改 CircuitGraph；graph_changed → CircuitEvaluator 标脏求值",
-        "Evaluator 只读图，signal_evaluated 回写 ComponentView / WireView"
+        "Evaluator 只读图，signal_evaluated 回写 ComponentView / WireView",
+        "选中导线：Canvas 经 set_handle_entries 下发三类手柄（端点/弯折/中点）",
+        "拖动/删除弯折点后 simplify_wire_waypoints 折叠共线点（MERGE_SNAP）"
       ]
     },
     {
@@ -437,7 +453,9 @@
       "title": "关卡判定",
       "items": [
         "LevelRunner 用 CircuitGraph 副本 + TruthTableChecker",
-        "逐行模拟不污染玩家画布；通过后写 Progress"
+        "逐行模拟不污染玩家画布；通过后写 Progress",
+        "编辑即判定：canvas.graph_changed → LevelPlay 取画布图自动 runner.check()",
+        "自由创造：种子电路载入画布，mark_graduation_seen 做一次性毕业反馈"
       ]
     },
     {
@@ -445,7 +463,8 @@
       "title": "持久化",
       "items": [
         "SaveManager 原子写 user://；Codec 负责作品码",
-        "Progress 复用 SaveManager.write_atomic_text"
+        "Progress 复用 SaveManager.write_atomic_text",
+        "切后台：Canvas 经 AppState.save_progress 存进度并自动存档画布"
       ]
     }
   ]

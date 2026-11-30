@@ -20,7 +20,10 @@ const ENTRY_ORDER: Array[String] = [
 	"not_gate",
 	"xor_gate",
 ]
-const ENTRY_MIN_SIZE: Vector2 = Vector2(160, 48)
+## T-029 / AC-006-6：6 项 ×44px + 5×4px = 284px ≤ 场景 Palette 的 292px 高，
+## 保证单列 6 项完整落在元件栏区域内，不再压住下方目标真值表。
+const ENTRY_MIN_SIZE: Vector2 = Vector2(160, 44)
+const ENTRY_SEPARATION: int = 4
 
 var _entries: Array = []
 var _built: bool = false
@@ -35,7 +38,7 @@ func ensure_entries() -> void:
 	if _built:
 		return
 	_built = true
-	add_theme_constant_override("separation", 8)
+	add_theme_constant_override("separation", ENTRY_SEPARATION)
 	for component_type in ENTRY_ORDER:
 		var entry := PaletteEntry.new(component_type, self)
 		entry.custom_minimum_size = ENTRY_MIN_SIZE

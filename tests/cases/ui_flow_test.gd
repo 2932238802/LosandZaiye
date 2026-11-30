@@ -14,6 +14,7 @@ const ProgressScript = preload("res://scripts/persistence/progress.gd")
 const MAIN_MENU_SCENE: String = "res://scenes/ui/main_menu.tscn"
 const LEVEL_SELECT_SCENE: String = "res://scenes/ui/level_select.tscn"
 const SETTINGS_SCENE: String = "res://scenes/ui/settings.tscn"
+const LEVEL_PLAY_SCENE: String = "res://scenes/levels/level_play.tscn"
 
 var _temp_dirs: Array[String] = []
 
@@ -217,6 +218,155 @@ func test_level_select_lists_five_levels() -> void:
 		assert_true(buttons[index].disabled, "第 %d 关置灰（未解锁）" % (index + 1))
 	for button in buttons:
 		button.free()
+	done()
+
+
+# ---------------------------------------------------------------------------
+# T-024 可选半加器、自由模式毕业反馈与沙盒种子
+# ---------------------------------------------------------------------------
+
+func test_optional_half_adder_unlocks_after_five_levels() -> void:
+	assert_eq(LevelCatalogScript.count(), 5, "5 关教学数量不变")
+	var before: Array[Dictionary] = LevelCatalogScript.optional_entries(
+		["L01", "L02", "L03", "L04"]
+	)
+	assert_eq(before.size(), 1, "一个可选挑战入口")
+	assert_eq(String(before[0]["id"]), "L06", "可选入口为 L06")
+	assert_eq(int(before[0]["order"]), 6, "可选入口排在 5 关之后")
+	assert_false(bool(before[0]["unlocked"]), "4/5 关时半加器锁定")
+
+	var after: Array[Dictionary] = LevelCatalogScript.optional_entries(
+		["L01", "L02", "L03", "L04", "L05"]
+	)
+	assert_true(bool(after[0]["unlocked"]), "5 关教学后半加器解锁")
+	var button: Button = LevelSelectScript.build_level_button(after[0])
+	assert_true(button.text.contains("半加器"), "可选按钮显示半加器：%s" % button.text)
+	assert_false(button.disabled, "解锁后可点击")
+	button.free()
+
+	assert_true(
+		LevelCatalogScript.is_free_play_unlocked(["L01", "L02", "L03", "L04", "L05"]),
+		"5 关教学仍解锁自由创造"
+	)
+	assert_false(
+		LevelCatalogScript.is_free_play_unlocked(["L01", "L02", "L03", "L04", "L06"]),
+		"L06 不能替代 L05，不进入 5 关解锁条件"
+	)
+	done()
+
+
+func test_app_state_free_play_request_distinguishes_level() -> void:
+	var app = AppStateScript.new()
+	assert_true(app.request_level("L02"), "请求教学关 L02")
+	assert_eq(app.pending_level_id, "L02", "记录待进入关卡")
+	assert_false(app.pending_free_play, "请求教学关时不是自由模式")
+	assert_true(app.request_level("L06"), "可选关也可请求")
+	assert_eq(app.pending_level_id, "L06", "记录可选关")
+	assert_false(app.request_level("L99"), "未知关卡仍被拒绝")
+
+	app.request_free_play()
+	assert_eq(app.pending_level_id, "", "自由模式清空待进入关卡")
+	assert_true(app.pending_free_play, "自由模式标志置位")
+	app.clear_pending_level()
+	assert_false(app.pending_free_play, "消费后清空自由模式标志")
+	app.free()
+	done()
+
+
+func test_free_play_graduation_feedback_once_and_seed_circuit() -> void:
+	var dir: String = _make_temp_dir("ui_freeplay")
+	var progress = ProgressScript.new(dir.path_join("progress.json"))
+	for level_id in ["L01", "L02", "L03", "L04", "L05"]:
+		assert_true(progress.mark_completed(level_id), "标记 %s 通关" % level_id)
+
+	var packed: PackedScene = load(LEVEL_PLAY_SCENE) as PackedScene
+	assert_true(packed != null, "玩法场景可加载")
+	if packed == null:
+		_cleanup_temp_dirs()
+		done()
+		return
+	var scene: Node = packed.instantiate()
+	scene.ensure_ready()
+	assert_eq(scene.load_free_play(progress), "", "5 关全通后进入自由创造")
+
+	var title := scene.get_node_or_null("Title") as Label
+	assert_true(title != null and title.text.contains("自由创造"), "标题显示自由创造")
+	var hint := scene.get_node_or_null("HelpPanel/HelpScroll/HelpContent/Hint") as Label
+	assert_true(hint != null and hint.text.contains("不会失败"), "提示自由模式不计失败")
+	assert_true(hint != null and not hint.visible, "自由模式默认也隐藏长提示")
+	var phrase := scene.get_node_or_null("GoalPhrase") as Label
+	assert_true(phrase != null and not phrase.visible, "自由模式默认不显示目标短语")
+	var goal := scene.get_node_or_null("HelpPanel/HelpScroll/HelpContent/GoalLabel") as Label
+	assert_true(goal != null and goal.text.contains("两个开关"), "可选目标内容完整")
+	assert_true(goal != null and not goal.visible, "自由模式可选目标默认隐藏")
+	var goal_button := scene.get_node_or_null("GoalButton") as Button
+	assert_true(goal_button != null and goal_button.text == "?", "自由模式帮助按钮显示为 ?")
+	if goal != null and goal_button != null:
+		goal_button.pressed.emit()
+		assert_true(goal.visible, "自由模式点击帮助按钮可查阅可选目标")
+		goal_button.pressed.emit()
+		assert_false(goal.visible, "自由模式再次点击收起可选目标")
+
+	var status := scene.get_node_or_null("StatusLabel") as Label
+	assert_true(status != null and status.text.contains("装机完成"), "首次进入显示毕业反馈")
+	assert_true(progress.is_graduation_seen(), "毕业标志已记录")
+	assert_eq(progress.save(), "", "毕业标志写入进度")
+	var reopened = ProgressScript.new(progress.path)
+	assert_eq(reopened.load(), "", "重启后读取进度无错误")
+	assert_true(reopened.is_graduation_seen(), "毕业标志重启后保留")
+
+	var canvas = scene.get_node_or_null("Canvas")
+	assert_true(canvas != null, "挂载画布")
+	if canvas != null:
+		assert_eq(canvas.get_graph().get_component_count(), 4, "预放种子电路 4 个元件")
+		assert_eq(canvas.get_graph().get_wire_count(), 2, "种子半成品只接两根线")
+		assert_true(canvas.get_graph().has_component("A"), "种子含开关 A")
+		assert_true(canvas.get_graph().has_component("B"), "种子含开关 B")
+		assert_eq(String(canvas.get_graph().get_component("G")["type"]), "and_gate", "种子含与门")
+
+	# AC-003-8：自由模式不自动判定；补全与门目标也不触发成功反馈。
+	assert_eq(scene.get_success_count(), 0, "自由模式初始不判定")
+	assert_true(bool(canvas.connect_ports("B", "out", "G", "b")["ok"]), "自由模式补接 B")
+	assert_eq(scene.get_success_count(), 0, "自由模式图变化不触发成功反馈")
+	assert_false(scene.is_level_success(), "自由模式无成功态")
+	var next_button := scene.get_node_or_null("NextButton") as Button
+	assert_true(next_button != null and not next_button.visible, "自由模式不显示下一关")
+	assert_false(status.text.contains("灯亮了"), "自由模式不显示通关反馈")
+
+	var check := scene.get_node_or_null("CheckButton") as Button
+	assert_true(check != null and not check.visible, "自由模式隐藏检查按钮")
+	var reset := scene.get_node_or_null("ResetButton") as Button
+	assert_true(reset != null and reset.text == "清空", "重置按钮改为清空")
+
+	scene.call("_on_reset_pressed")
+	if canvas != null:
+		assert_eq(canvas.get_graph().get_component_count(), 0, "一键清空画布")
+		assert_eq(canvas.get_graph().get_wire_count(), 0, "清空后无导线")
+	assert_true(status.text.contains("清空"), "清空有提示")
+
+	assert_eq(scene.load_free_play(progress), "", "再次进入自由创造")
+	assert_false(status.text.contains("装机完成"), "毕业反馈只显示一次")
+	assert_true(status.text.contains("与"), "之后显示沙盒引导提示")
+
+	scene.free()
+	_cleanup_temp_dirs()
+	done()
+
+
+func test_free_play_requires_five_levels() -> void:
+	var dir: String = _make_temp_dir("ui_freeplay_locked")
+	var progress = ProgressScript.new(dir.path_join("progress.json"))
+	progress.mark_completed("L01")
+
+	var packed: PackedScene = load(LEVEL_PLAY_SCENE) as PackedScene
+	var scene: Node = packed.instantiate()
+	scene.ensure_ready()
+	assert_eq(scene.load_free_play(progress), "自由创造尚未解锁", "未通关 5 关时进入自由模式被拒绝")
+	var status := scene.get_node_or_null("StatusLabel") as Label
+	assert_true(status != null and status.text.contains("尚未解锁"), "显示未解锁提示")
+	assert_false(progress.is_graduation_seen(), "未解锁不触发毕业反馈")
+	scene.free()
+	_cleanup_temp_dirs()
 	done()
 
 

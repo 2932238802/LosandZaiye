@@ -12,10 +12,13 @@ extends Node2D
 const PixelStyle = preload("res://scripts/ui/pixel_style.gd")
 
 const GRID_SIZE: int = PixelStyle.GRID_SIZE
-const HOP_RADIUS: float = 8.0
+## 跨桥尺寸（T-027 / AC-002-14）：960×540 实机截图中 8px 桥过低不可辨，调至 12px。
+## 桥间距要求见 03-design §2.4（连续跨桥 ≥ 32px，12px 半径仍满足）。
+const HOP_RADIUS: float = 12.0
 const HOP_MARGIN: float = 12.0
 const WIRE_WIDTH: float = 4.0
-const HALO_WIDTH: float = 12.0
+## 导线两侧各 6px 背景色 casing（16 - 4 = 12，均分两侧），与 03-design §2.4 一致。
+const HALO_WIDTH: float = 16.0
 const SELECTION_WIDTH: float = 6.0
 const SELECTION_DASH: float = 6.0
 const HANDLE_SIZE: float = 10.0
@@ -24,6 +27,9 @@ const EPSILON: float = 0.01
 var _wires: Array = []
 var _selected_id: String = ""
 var _handles: PackedVector2Array = PackedVector2Array()
+## 带类型的手柄（T-028 / AC-002-15）：每项 {kind, position, index}。
+## kind 取 "endpoint"（只标示）/ "waypoint"（可直接拖动）/ "midpoint"（插入新弯折点）。
+var _handle_entries: Array = []
 
 
 ## 设置导线折线。每项：{id: String, points: PackedVector2Array, high: bool}。
@@ -80,6 +86,22 @@ func get_handles() -> PackedVector2Array:
 	return _handles
 
 
+## 设置带类型手柄（端点 / 弯折点 / 中点），供按类型绘制与命中（T-028）。
+func set_handle_entries(entries: Array) -> void:
+	_handle_entries.clear()
+	for entry in entries:
+		_handle_entries.append({
+			"kind": String(entry.get("kind", "")),
+			"position": Vector2(entry.get("position", Vector2.ZERO)),
+			"index": int(entry.get("index", -1)),
+		})
+	queue_redraw()
+
+
+func get_handle_entries() -> Array:
+	return _handle_entries.duplicate(true)
+
+
 func _draw() -> void:
 	for index in range(_wires.size()):
 		var base: PackedVector2Array = _wires[index]["points"]
@@ -98,13 +120,42 @@ func _draw() -> void:
 	_draw_handles()
 
 
-## draw.io 风格中点手柄：背景色方块 + 选中色描边，保证在导线与跨桥上仍可辨识。
+## draw.io 风格三类手柄（T-028 / AC-002-15），按类型绘制不同形状，保证视觉可区分：
+## - 端点：空心小方，只标示连接位置（v1 不可拖动重接）。
+## - 弯折点：实心方 + 背景色白心，表示可直接拖动。
+## - 中点：空心圆，拖动插入新弯折点。
+## 未提供带类型手柄时回退到旧的中点方块，保持 T-025 行为。
 func _draw_handles() -> void:
+	if not _handle_entries.is_empty():
+		for entry in _handle_entries:
+			_draw_handle(String(entry["kind"]), Vector2(entry["position"]))
+		return
 	var half: Vector2 = Vector2(HANDLE_SIZE, HANDLE_SIZE) * 0.5
 	for point in _handles:
 		var rect: Rect2 = Rect2(point - half, Vector2.ONE * HANDLE_SIZE)
 		draw_rect(rect, PixelStyle.CANVAS_BG, true)
 		draw_rect(rect, PixelStyle.SELECTION, false, 2.0)
+
+
+## 单个手柄的绘制。尺寸略大于命中半径的一半，触屏上三类形状仍可区分。
+func _draw_handle(kind: String, point: Vector2) -> void:
+	match kind:
+		"endpoint":
+			# 16×16 空心方框：大于 8px 端口，端口盖住中心后仍能看到一圈方框，
+			# 明确「这里是端点、不可拖动重接」。
+			var endpoint_half: Vector2 = Vector2(8.0, 8.0)
+			var endpoint_rect: Rect2 = Rect2(point - endpoint_half, endpoint_half * 2.0)
+			draw_rect(endpoint_rect, PixelStyle.CANVAS_BG, true)
+			draw_rect(endpoint_rect, PixelStyle.SELECTION, false, 2.0)
+		"waypoint":
+			var waypoint_half: Vector2 = Vector2(6.0, 6.0)
+			draw_rect(Rect2(point - waypoint_half, waypoint_half * 2.0), PixelStyle.SELECTION, true)
+			draw_rect(Rect2(point - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), PixelStyle.CANVAS_BG, true)
+		"midpoint":
+			draw_circle(point, 6.0, PixelStyle.CANVAS_BG)
+			draw_arc(point, 6.0, 0.0, TAU, 24, PixelStyle.SELECTION, 2.0, true)
+		_:
+			pass
 
 
 func _draw_dashed_polyline(points: PackedVector2Array, color: Color, width: float, dash: float) -> void:
@@ -134,6 +185,14 @@ static func route_segments(from_point: Vector2, waypoint_points: Array, to_point
 		anchors.append(waypoint)
 	anchors.append(to_point)
 
+	# 单个弯折点且 x 与输入端口（≈）对齐、又落在来向另一侧时：
+	# 简单的「横—竖—横」让格会与入口横段重叠，改走「越过弯折点」的干净绕行，
+	# 朝来源侧让格，既不穿入目标元件，也不重复描线（T-028 返工 1）。
+	if waypoint_points.size() == 1:
+		var only_waypoint: Vector2 = Vector2(waypoint_points[0])
+		if _needs_aligned_detour(from_point, only_waypoint, to_point):
+			return _aligned_waypoint_detour(from_point, only_waypoint, to_point)
+
 	var current: Vector2 = anchors[0]
 	for anchor_index in range(1, anchors.size()):
 		var target: Vector2 = anchors[anchor_index]
@@ -141,12 +200,29 @@ static func route_segments(from_point: Vector2, waypoint_points: Array, to_point
 		if current.is_equal_approx(target):
 			# 重合锚点（相邻弯折点相同）不产生零长线段与手柄。
 			continue
+		var last_pair: bool = anchor_index == anchors.size() - 1
+		if last_pair and _last_segment_reverses(segments, current, target):
+			# 末段若直接「先竖后横」，竖线会和上一段重合（上去再下来），
+			# 视觉上同一段被画两遍。改为「横—竖—横」在另一 x 处折返，
+			# 只保留必要拐角且不重复描线（T-028 用户实测痛点 2）。
+			var source_x: float = Vector2(anchors[anchor_index - 2]).x
+			var jog_x: float = _step_x(current.x, target.x, source_x)
+			var jog_start: Vector2 = Vector2(jog_x, current.y)
+			var jog_end: Vector2 = Vector2(jog_x, target.y)
+			if not current.is_equal_approx(jog_start):
+				segments.append({"from": current, "to": jog_start, "gap": gap})
+			if not jog_start.is_equal_approx(jog_end):
+				segments.append({"from": jog_start, "to": jog_end, "gap": gap})
+			if not jog_end.is_equal_approx(target):
+				segments.append({"from": jog_end, "to": target, "gap": gap})
+			current = target
+			continue
 		if _same(current.x, target.x) or _same(current.y, target.y):
 			segments.append({"from": current, "to": target, "gap": gap})
 		else:
 			# 末段用「先竖后横」，保证水平进入输入端口；其余段先横后竖，水平离开输出端口。
 			var corner: Vector2
-			if anchor_index == anchors.size() - 1:
+			if last_pair:
 				corner = Vector2(current.x, target.y)
 			else:
 				corner = Vector2(target.x, current.y)
@@ -154,6 +230,90 @@ static func route_segments(from_point: Vector2, waypoint_points: Array, to_point
 				segments.append({"from": current, "to": corner, "gap": gap})
 			segments.append({"from": corner, "to": target, "gap": gap})
 		current = target
+	return segments
+
+
+## 末段起点若会与上一段竖线反向重合（上去再下来），判定为「折返」。
+## 只在上一段是竖线且目标 y 位于来向的另一侧时成立，此时直接「先竖后横」会重复描线。
+static func _last_segment_reverses(segments: Array, current: Vector2, target: Vector2) -> bool:
+	if segments.is_empty():
+		return false
+	var previous_from: Vector2 = segments[segments.size() - 1]["from"]
+	if not _same(previous_from.x, current.x):
+		return false
+	var arrive: float = signf(current.y - previous_from.y)
+	var leave: float = signf(target.y - current.y)
+	return arrive != 0.0 and leave != 0.0 and arrive * leave < 0.0
+
+
+## 折返段另起竖线的 x。
+## 对齐（≈）时：v1 所有输入端口都在元件左侧（component_view.gd:224-231），
+## 安全让格侧恒为 target_x - GRID_SIZE，与来源在左/右无关（T-028 返工 2）。
+## 非对齐时取区间中点；太窄时朝来源侧让 1px。
+static func _step_x(current_x: float, target_x: float, source_x: float) -> float:
+	if _same(current_x, target_x):
+		return target_x - float(GRID_SIZE)
+	var middle: float = round((current_x + target_x) * 0.5)
+	if not _same(middle, current_x) and not _same(middle, target_x):
+		return middle
+	var source_side: float = signf(source_x - current_x)
+	if source_side == 0.0:
+		source_side = signf(target_x - current_x)
+	return current_x + source_side
+
+
+## 单个弯折点与输入端口 x 对齐（允许 ±1px）、且位于来向另一侧（会折返）时，需要绕行。
+static func _needs_aligned_detour(from_point: Vector2, waypoint: Vector2, to_point: Vector2) -> bool:
+	if absf(waypoint.x - to_point.x) > 1.0:
+		return false
+	if _same(waypoint.y, to_point.y):
+		return false
+	# 来向是横线（同一 y）时不会折返，按普通路由处理。
+	if _same(from_point.y, waypoint.y):
+		return false
+	var arrive: float = signf(waypoint.y - from_point.y)
+	var leave: float = signf(to_point.y - waypoint.y)
+	return arrive * leave < 0.0
+
+
+## 干净绕行：越过弯折点后从输入端口安全侧（左侧）折回，落点不进入元件。
+## 形状：from → 上行（在来源与端口之间）→ 横到弯折点 x → 下/上到弯折点
+##       → 回让格 x（target_x - GRID_SIZE）→ 下/上到端口 y → 水平进端口。
+## 前提：v1 所有输入端口都在元件左侧（component_view.gd:224-231），所以安全侧恒为左；
+## 上行竖线放在来源与端口之间，避免入口/出口横段重叠（T-028 返工 2 镜像修正）。
+static func _aligned_waypoint_detour(from_point: Vector2, waypoint: Vector2, to_point: Vector2) -> Array:
+	var descent_x: float = _step_x(to_point.x, to_point.x, from_point.x)
+	var source_right: bool = from_point.x > to_point.x
+	var ascent_x: float = 0.0
+	if source_right:
+		# 来源在右：上行放在来源与端口之间，下行在端口左侧，两段横线不重叠。
+		ascent_x = round((from_point.x + to_point.x) * 0.5)
+	else:
+		ascent_x = round((from_point.x + descent_x) * 0.5)
+	if _same(ascent_x, from_point.x):
+		ascent_x = from_point.x + signf(from_point.x - to_point.x)
+	if _same(ascent_x, descent_x):
+		ascent_x = (from_point.x + descent_x) * 0.5
+	var detour_y: float = waypoint.y + signf(waypoint.y - to_point.y) * float(GRID_SIZE)
+	var points: Array = [
+		from_point,
+		Vector2(ascent_x, from_point.y),
+		Vector2(ascent_x, detour_y),
+		Vector2(waypoint.x, detour_y),
+		waypoint,
+		Vector2(descent_x, waypoint.y),
+		Vector2(descent_x, to_point.y),
+		to_point,
+	]
+	var segments: Array = []
+	for index in range(1, points.size()):
+		var segment_from: Vector2 = points[index - 1]
+		var segment_to: Vector2 = points[index]
+		if segment_from.is_equal_approx(segment_to):
+			continue
+		# 到弯折点为止属于 from→waypoint 区间（gap 0），之后属于 waypoint→to（gap 1）。
+		var gap: int = 0 if index <= 4 else 1
+		segments.append({"from": segment_from, "to": segment_to, "gap": gap})
 	return segments
 
 
@@ -282,11 +442,12 @@ static func _segment_intersection(from_point: Vector2, to_point: Vector2, a: Vec
 	return null
 
 
-## 判定坐标落在开区间（两端各留 HOP_MARGIN），避免在端口附近画桥。
+## 判定坐标落在闭区间（距端点 ≥ HOP_MARGIN，含恰好 12px；AC-002-8「≥12px」）。
+## 线段太短（2×HOP_MARGIN 不足）时 low > high，自然不画桥。
 static func _within(value: float, end_a: float, end_b: float) -> bool:
 	var low: float = minf(end_a, end_b) + HOP_MARGIN
 	var high: float = maxf(end_a, end_b) - HOP_MARGIN
-	return value > low and value < high
+	return value >= low and value <= high
 
 
 static func _append_distinct(points: PackedVector2Array, point: Vector2) -> PackedVector2Array:

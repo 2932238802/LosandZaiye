@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/levels/level_play.gd" id="1_script"]
 [ext_resource type="Theme" path="res://resources/theme/theme.tres" id="2_theme"]
 [ext_resource type="PackedScene" path="res://scenes/editor/palette.tscn" id="3_palette"]
 [ext_resource type="PackedScene" path="res://scenes/editor/canvas.tscn" id="4_canvas"]
+[ext_resource type="Script" path="res://scripts/ui/safe_area.gd" id="5_safe"]
 
 [node name="LevelPlay" type="Control"]
 layout_mode = 3
@@ -25,25 +26,48 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.9137255, 0.92156863, 0.90588236, 1)
 
+[node name="SafeArea" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_safe")
+
 [node name="Title" type="Label" parent="."]
 layout_mode = 1
 offset_left = 24.0
-offset_top = 16.0
+offset_top = 12.0
 offset_right = 720.0
-offset_bottom = 56.0
-theme_override_font_sizes/font_size = 32
+offset_bottom = 50.0
+theme_override_font_sizes/font_size = 28
 text = "关卡"
 vertical_alignment = 1
 
-[node name="Hint" type="Label" parent="."]
+[node name="GoalIcons" type="Node2D" parent="."]
+position = Vector2(24, 56)
+
+[node name="GoalPhrase" type="Label" parent="."]
+visible = false
 layout_mode = 1
 offset_left = 24.0
-offset_top = 60.0
-offset_right = 760.0
-offset_bottom = 88.0
+offset_top = 50.0
+offset_right = 720.0
+offset_bottom = 92.0
 theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
-text = "提示"
+theme_override_font_sizes/font_size = 18
+text = ""
 vertical_alignment = 1
+
+[node name="GoalTooltip" type="Control" parent="."]
+layout_mode = 1
+offset_left = 24.0
+offset_top = 50.0
+offset_right = 720.0
+offset_bottom = 92.0
+tooltip_text = "目标"
 
 [node name="BackButton" type="Button" parent="."]
 layout_mode = 1
@@ -51,8 +75,19 @@ offset_left = 840.0
 offset_top = 16.0
 offset_right = 936.0
 offset_bottom = 56.0
+tooltip_text = "返回关卡选择"
 theme_type_variation = &"SecondaryButton"
-text = "返回"
+text = "←"
+
+[node name="GoalButton" type="Button" parent="."]
+layout_mode = 1
+offset_left = 744.0
+offset_top = 16.0
+offset_right = 832.0
+offset_bottom = 56.0
+tooltip_text = "目标与提示"
+theme_type_variation = &"SecondaryButton"
+text = "?"
 
 [node name="Palette" parent="." instance=ExtResource("3_palette")]
 layout_mode = 0
@@ -71,16 +106,63 @@ offset_top = 92.0
 offset_right = 936.0
 offset_bottom = 456.0
 
-[node name="GoalLabel" type="Label" parent="."]
+[node name="HelpPanel" type="Panel" parent="."]
+visible = false
 layout_mode = 1
 offset_left = 24.0
-offset_top = 392.0
+offset_top = 384.0
 offset_right = 216.0
-offset_bottom = 512.0
+offset_bottom = 540.0
+
+[node name="HelpScroll" type="ScrollContainer" parent="HelpPanel"]
+layout_mode = 1
+offset_left = 4.0
+offset_top = 30.0
+offset_right = 188.0
+offset_bottom = 152.0
+horizontal_scroll_mode = 0
+
+[node name="HelpContent" type="VBoxContainer" parent="HelpPanel/HelpScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="HelpGoalIcons" type="Control" parent="HelpPanel/HelpScroll/HelpContent"]
+visible = false
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Hint" type="Label" parent="HelpPanel/HelpScroll/HelpContent"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 14
+text = "提示"
+vertical_alignment = 0
+autowrap_mode = 3
+
+[node name="GoalLabel" type="Label" parent="HelpPanel/HelpScroll/HelpContent"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.37254903, 0.4, 0.4392157, 1)
+theme_override_font_sizes/font_size = 13
 text = "目标真值表"
 vertical_alignment = 0
+autowrap_mode = 3
+
+[node name="HelpCloseButton" type="Button" parent="HelpPanel"]
+visible = false
+layout_mode = 1
+offset_left = 160.0
+offset_top = 4.0
+offset_right = 188.0
+offset_bottom = 28.0
+tooltip_text = "关闭帮助"
+theme_type_variation = &"SecondaryButton"
+text = "×"
 
 [node name="ResetButton" type="Button" parent="."]
 layout_mode = 1
@@ -88,10 +170,12 @@ offset_left = 232.0
 offset_top = 468.0
 offset_right = 340.0
 offset_bottom = 512.0
+tooltip_text = "重置关卡"
 theme_type_variation = &"SecondaryButton"
-text = "重置"
+text = "↺"
 
 [node name="CheckButton" type="Button" parent="."]
+visible = false
 layout_mode = 1
 offset_left = 348.0
 offset_top = 468.0
@@ -100,9 +184,24 @@ offset_bottom = 512.0
 theme_type_variation = &"PrimaryButton"
 text = "检查"
 
+[node name="NextButton" type="Button" parent="."]
+visible = false
+layout_mode = 1
+offset_left = 348.0
+offset_top = 468.0
+offset_right = 456.0
+offset_bottom = 512.0
+tooltip_text = "进入下一关"
+theme_type_variation = &"PrimaryButton"
+text = "▶"
+
+[node name="SuccessIcon" type="Node2D" parent="."]
+visible = false
+position = Vector2(468, 474)
+
 [node name="StatusLabel" type="Label" parent="."]
 layout_mode = 1
-offset_left = 472.0
+offset_left = 504.0
 offset_top = 468.0
 offset_right = 936.0
 offset_bottom = 512.0

@@ -3,7 +3,7 @@
   "id": "L01",
   "order": 1,
   "title": "点亮灯泡",
-  "hint": "点一下开关 A，从它的输出端口拖一条线到灯 Y 的输入端口；连好后点「检查」。",
+  "hint": "第一关只要一根线：点一下开关 A，从它的输出端口拖一条线到灯 Y 的输入端口；连好后点「检查」，60 秒内就能点亮。",
   "allowed_components": [],
   "fixed_components": [
     { "id": "A", "type": "input_switch", "pos": { "x": 2, "y": 3 }, "label": "A", "state": false },
