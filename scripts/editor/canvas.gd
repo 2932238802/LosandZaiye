@@ -52,16 +52,12 @@ const HANDLE_MODE: String = "wire_handle"
 const PAN_LIMIT: float = 1000000.0
 ## 「适应内容」时内容四周留白（T-034 / AC-002-17）。
 const FIT_PADDING: float = 32.0
-## 「适应内容」按钮尺寸与距画布边缘的留白（T-034）；用于布局与触摸命中同一来源。
-const FIT_BUTTON_SIZE: float = 44.0
-const FIT_BUTTON_MARGIN: float = 12.0
-## 元件详情栏（T-035 / AC-002-18 / D-025）：右侧覆盖画布，宽度约 200px；
-## 顶部让开 Fit 按钮（12+44），底部留 12px。位置与触摸过滤共用 get_inspector_rect()。
+## 元件详情栏（T-035 / AC-002-18 / D-025；T-037 让开顶栏）：右侧覆盖画布，宽度约 200px；
+## 从顶栏下方（系统按钮区之下）开始，底部留 8px。位置与触摸过滤共用 get_inspector_rect()。
 const INSPECTOR_WIDTH: float = 200.0
 const INSPECTOR_MARGIN: float = 12.0
-## 详情栏从画布顶部开始；打开时 Fit 按钮向左让位（见 _layout_fit_button），
-## 因此详情栏可用满高、且不遮挡 Fit。底部留 8px。
-const INSPECTOR_TOP: float = 12.0
+## T-037 / AC-006-8：顶栏系统按钮占 0..56，详情栏从其下方开始，避免盖住齿轮/帮助/返回。
+const INSPECTOR_TOP: float = 60.0
 const INSPECTOR_BOTTOM_MARGIN: float = 8.0
 const UNDO_LIMIT: int = 20
 const DOCUMENT_ID: String = "canvas"
@@ -84,8 +80,6 @@ var _ready_done: bool = false
 var _zoom: float = 1.0
 var _pan: Vector2 = Vector2.ZERO
 var _component_seq: int = 0
-## 「适应内容」图标按钮（T-034 / AC-002-17）：画布内右上角，触屏可点。
-var _fit_button: Button = null
 ## 元件详情栏（T-035 / AC-002-18）：画布内右侧覆盖层，选中元件时显示。
 var _inspector: Variant = null
 ## 宿主 UI（齿轮菜单/设置弹层）在画布局部坐标中的触摸屏蔽矩形（T-035 返工 P2-1）。
@@ -175,7 +169,6 @@ func ensure_ready() -> void:
 		graph_changed.connect(_on_graph_changed)
 	_undo.reset(_snapshot())
 	_apply_world_transform()
-	_create_fit_button()
 	_create_inspector()
 	resized.connect(_on_resized)
 
@@ -224,39 +217,6 @@ func get_zoom() -> float:
 
 func get_pan() -> Vector2:
 	return _pan
-
-
-## 「适应内容」按钮（T-034 / AC-002-17）；供测试与宿主场景断言/摆放。
-func get_fit_button() -> Button:
-	ensure_ready()
-	return _fit_button
-
-
-## 「适应内容」按钮当前是否可见（控件随 Canvas 场景生效，关卡/编辑器共用）。
-func is_fit_button_visible() -> bool:
-	return _fit_button != null and is_instance_valid(_fit_button) and _fit_button.visible
-
-
-## 宿主 UI（齿轮菜单）打开时临时隐藏 Fit，避免组合态遮挡（T-035 返工 2）。
-func set_fit_button_visible(shown: bool) -> void:
-	if _fit_button == null or not is_instance_valid(_fit_button):
-		return
-	_fit_button.visible = shown
-	if shown:
-		_layout_fit_button()
-	queue_redraw()
-
-
-## 「适应内容」按钮在画布局部坐标中的矩形（T-034）：触摸命中与按钮锚点布局共用同一
-## 计算，避免依赖尚未完成的 Control 布局导致命中区域漂移。
-func get_fit_button_rect() -> Rect2:
-	var view_size: Vector2 = _viewport_size()
-	var shift: float = INSPECTOR_WIDTH + INSPECTOR_MARGIN if is_inspector_visible() else 0.0
-	var left: float = view_size.x - FIT_BUTTON_MARGIN - FIT_BUTTON_SIZE - shift
-	return Rect2(
-		Vector2(left, FIT_BUTTON_MARGIN),
-		Vector2(FIT_BUTTON_SIZE, FIT_BUTTON_SIZE)
-	)
 
 
 ## 元件详情栏（T-035 / AC-002-18）；供测试与宿主查询。
@@ -1190,41 +1150,6 @@ func fit_content_to_view() -> void:
 	queue_redraw()
 
 
-## 创建画布内右上角的「适应内容」图标按钮（只建一次，幂等）。
-func _create_fit_button() -> void:
-	if _fit_button != null and is_instance_valid(_fit_button):
-		return
-	_fit_button = Button.new()
-	_fit_button.name = "FitButton"
-	_fit_button.text = "⤢"
-	_fit_button.tooltip_text = "适应内容 (F)"
-	_fit_button.theme_type_variation = &"SecondaryButton"
-	# 不抢焦点：键盘 F/Home 始终交给画布处理（AC-002-17）。
-	_fit_button.focus_mode = Control.FOCUS_NONE
-	_fit_button.custom_minimum_size = Vector2(FIT_BUTTON_SIZE, FIT_BUTTON_SIZE)
-	_fit_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_fit_button.pressed.connect(_on_fit_button_pressed)
-	add_child(_fit_button)
-	_layout_fit_button()
-
-
-## 详情栏打开时把 Fit 按钮向左移一个详情栏宽度，避免被覆盖（T-035 返工）。
-func _layout_fit_button() -> void:
-	if _fit_button == null or not is_instance_valid(_fit_button):
-		return
-	var shift: float = INSPECTOR_WIDTH + INSPECTOR_MARGIN if is_inspector_visible() else 0.0
-	_fit_button.offset_left = -FIT_BUTTON_MARGIN - FIT_BUTTON_SIZE - shift
-	_fit_button.offset_top = FIT_BUTTON_MARGIN
-	_fit_button.offset_right = -FIT_BUTTON_MARGIN - shift
-	_fit_button.offset_bottom = FIT_BUTTON_MARGIN + FIT_BUTTON_SIZE
-
-
-func _on_fit_button_pressed() -> void:
-	fit_content_to_view()
-	if is_inside_tree():
-		grab_focus()
-
-
 ## 创建画布内右侧元件详情栏（T-035 / AC-002-18）：只建一次，编辑器/关卡共用。
 func _create_inspector() -> void:
 	if _inspector != null and is_instance_valid(_inspector):
@@ -1247,9 +1172,8 @@ func _create_inspector() -> void:
 	_on_inspector_visibility_changed()
 
 
-## 详情栏显示/隐藏时让 Fit 按钮让位或复位。
+## 详情栏显示/隐藏时刷新画布。
 func _on_inspector_visibility_changed() -> void:
-	_layout_fit_button()
 	queue_redraw()
 
 
@@ -1380,10 +1304,7 @@ func _input(event: InputEvent) -> void:
 ## 也必须继续上报，否则 release 丢失会让 InputRouter 残留 tracked，下一指被误判双指。
 func should_handle_touch(event: InputEvent, local_position: Vector2) -> bool:
 	if event is InputEventScreenTouch and event.pressed:
-		# 首次按下：按钮/详情栏/宿主 UI 区域交给控件自己处理，画布不重复消费。
-		if _fit_button != null and is_instance_valid(_fit_button) and _fit_button.visible:
-			if get_fit_button_rect().has_point(local_position):
-				return false
+		# 首次按下：详情栏/宿主 UI 区域交给控件自己处理，画布不重复消费。
 		if is_inspector_visible() and get_inspector_rect().has_point(local_position):
 			return false
 		if is_touch_blocked(local_position):
@@ -2191,7 +2112,6 @@ func _on_resized() -> void:
 	_clamp_pan()
 	_apply_world_transform()
 	_layout_inspector()
-	_layout_fit_button()
 	queue_redraw()
 
 

@@ -212,12 +212,39 @@ func test_level_select_lists_five_levels() -> void:
 		buttons.append(LevelSelectScript.build_level_button(entry))
 	assert_eq(buttons.size(), 5, "关卡按钮构建 5 个")
 	assert_true(buttons[0].text.contains("点亮灯泡"), "第 1 关标题正确")
-	assert_true(buttons[0].text.contains("可游玩"), "第 1 关可直接游玩")
+	# T-037 / AC-006-8：按钮文本不再追加状态后缀，状态由禁用样式/短 tooltip 表达。
+	assert_eq(buttons[0].text, "1. 点亮灯泡", "第 1 关按钮只显示序号与标题")
+	assert_false(buttons[0].text.contains("可游玩"), "不再显示「可游玩」后缀")
+	assert_false(buttons[0].text.contains("已通关"), "不再显示「已通关」后缀")
+	assert_false(buttons[0].text.contains("未解锁"), "不再显示「未解锁」后缀")
+	assert_eq(buttons[0].tooltip_text, "可游玩", "可游玩状态放进短 tooltip")
 	assert_false(buttons[0].disabled, "第 1 关可点击")
 	for index in range(1, buttons.size()):
 		assert_true(buttons[index].disabled, "第 %d 关置灰（未解锁）" % (index + 1))
+		assert_false(buttons[index].text.contains("未解锁"), "第 %d 关不再显示状态后缀" % (index + 1))
+		assert_eq(buttons[index].tooltip_text, "先通关上一关解锁", "未解锁状态放进短 tooltip")
+		# 触屏可见：未解锁按钮右侧有锁形状态图标，不依赖 tooltip。
+		var locked_icon = buttons[index].get_node_or_null("StateIcon")
+		assert_true(locked_icon != null and locked_icon.visible, "第 %d 关有可见锁定图标" % (index + 1))
+		if locked_icon != null:
+			assert_eq(locked_icon.get_state(), "locked", "第 %d 关状态图标=锁定" % (index + 1))
+			assert_true(locked_icon.custom_minimum_size.x >= 24.0 and locked_icon.custom_minimum_size.y >= 24.0, "状态图标不换行且可辨识")
+	assert_true(buttons[0].get_node_or_null("StateIcon") == null, "可游玩关卡不显示状态图标")
 	for button in buttons:
 		button.free()
+
+	var completed_entry: Dictionary = LevelCatalogScript.entries(["L01"])[0]
+	var completed_button: Button = LevelSelectScript.build_level_button(completed_entry)
+	assert_eq(completed_button.text, "1. 点亮灯泡", "已通关按钮也不追加后缀")
+	assert_false(completed_button.text.contains("已通关"), "完成状态不写进按钮文本")
+	assert_false(completed_button.text.contains("✓"), "完成图标不混入按钮文本")
+	assert_eq(completed_button.tooltip_text, "已通关", "完成状态放进短 tooltip")
+	var completed_icon = completed_button.get_node_or_null("StateIcon")
+	assert_true(completed_icon != null and completed_icon.visible, "已通关按钮右侧有可见对勾图标")
+	if completed_icon != null:
+		assert_eq(completed_icon.get_state(), "completed", "完成状态图标=对勾")
+		assert_true(completed_icon.custom_minimum_size.x >= 24.0, "对勾图标不换行且可辨识")
+	completed_button.free()
 	done()
 
 

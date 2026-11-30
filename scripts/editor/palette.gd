@@ -20,10 +20,16 @@ const ENTRY_ORDER: Array[String] = [
 	"not_gate",
 	"xor_gate",
 ]
-## T-029 / AC-006-6：6 项 ×44px + 5×4px = 284px ≤ 场景 Palette 的 292px 高，
-## 保证单列 6 项完整落在元件栏区域内，不再压住下方目标真值表。
-const ENTRY_MIN_SIZE: Vector2 = Vector2(160, 44)
-const ENTRY_SEPARATION: int = 4
+## T-037 / AC-006-8 / D-030：悬浮工具栏只保留 48×48 方形图标（≥44px 触控目标），
+## 名称放 tooltip；6 项 ×48px + 5×8px = 328px，正好落在场景 Palette 的 328px 高区域内。
+const ENTRY_MIN_SIZE: Vector2 = Vector2(48, 48)
+const ENTRY_SEPARATION: int = 8
+## 图标内缩与顶部/左侧类型色带尺寸（像素规范见 03-design §6.2）。
+const ENTRY_ICON_INSET: float = 8.0
+const ENTRY_ICON_SCALE: float = 0.5
+const ENTRY_TYPE_BAND: float = 4.0
+## L01 空栏提示的触摸屏蔽高度（提示为文字，仅按短行高度屏蔽）。
+const HINT_BLOCK_HEIGHT: float = 56.0
 ## T-023 / AC-002-13：关卡白名单为空（如 L01 只需连线）时的短提示。
 const EMPTY_FILTER_HINT: String = "本关只需连线"
 
@@ -47,7 +53,9 @@ func ensure_entries() -> void:
 	for component_type in ENTRY_ORDER:
 		var entry := PaletteEntry.new(component_type, self)
 		entry.custom_minimum_size = ENTRY_MIN_SIZE
-		entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# T-037：固定 48×48 方形图标，不再随容器拉宽成文字条。
+		entry.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		entry.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		add_child(entry)
 		_entries.append(entry)
 	# T-023：空白名单时显示一句短提示，保持 T-031 少文字风格。
@@ -56,7 +64,7 @@ func ensure_entries() -> void:
 	_hint_label.visible = false
 	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint_label.add_theme_font_size_override("font_size", 14)
+	_hint_label.add_theme_font_size_override("font_size", 12)
 	_hint_label.add_theme_color_override("font_color", PixelStyle.TEXT_SECONDARY)
 	add_child(_hint_label)
 
@@ -130,6 +138,22 @@ func get_hint_text() -> String:
 	return _hint_label.text if _hint_label != null else ""
 
 
+## T-037 返工 P2：工具栏空白区不参与触摸屏蔽；只返回可见图标与可见提示的局部矩形。
+## 使用固定 48×48/8px 布局计算，脱离场景树（测试）与入树结果一致。
+func get_touch_block_rects_local() -> Array:
+	ensure_entries()
+	var rects: Array = []
+	var y: float = 0.0
+	for entry in _entries:
+		if not entry.visible:
+			continue
+		rects.append(Rect2(Vector2(0.0, y), ENTRY_MIN_SIZE))
+		y += ENTRY_MIN_SIZE.y + float(ENTRY_SEPARATION)
+	if is_hint_visible():
+		rects.append(Rect2(Vector2(0.0, y), Vector2(ENTRY_MIN_SIZE.x, HINT_BLOCK_HEIGHT)))
+	return rects
+
+
 ## 校验类型后广播拖拽开始；未知或当前关卡不允许的类型不广播并返回 false。
 func request_drag(component_type: String) -> bool:
 	if not ComponentRegistry.is_known_type(component_type):
@@ -152,8 +176,15 @@ class PaletteEntry extends Control:
 		_palette = palette
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_default_cursor_shape = Control.CURSOR_DRAG
+		tooltip_text = ComponentRegistry.get_display_name(component_type)
 		mouse_entered.connect(_on_hover_changed.bind(true))
 		mouse_exited.connect(_on_hover_changed.bind(false))
+		# T-037：方形按钮内画一个小号元件图标（64→32px），只用图形识别类型。
+		var icon: Node2D = ComponentViewScript.new()
+		icon.setup(component_type)
+		icon.scale = Vector2(ENTRY_ICON_SCALE, ENTRY_ICON_SCALE)
+		icon.position = Vector2(ENTRY_ICON_INSET, ENTRY_ICON_INSET)
+		add_child(icon)
 
 	## 关卡过滤：隐藏并禁用条目；隐藏项不接收输入，也不能作为拖拽来源。
 	func set_enabled(enabled: bool) -> void:
@@ -193,17 +224,10 @@ class PaletteEntry extends Control:
 		var rect: Rect2 = Rect2(Vector2.ZERO, size)
 		var background: Color = PixelStyle.FILL_SECONDARY if _hovered else PixelStyle.PANEL
 		draw_rect(rect, background, true)
-		# 类型色带只占左侧 6px，保持彩色小面积。
-		draw_rect(Rect2(Vector2.ZERO, Vector2(6, size.y)), ComponentViewScript.get_type_color_for(component_type), true)
-		var font: Font = get_theme_default_font()
-		var baseline: float = round(size.y * 0.5 + float(PixelStyle.FONT_SIZE_BODY) * 0.35)
-		draw_string(
-			font,
-			Vector2(16, baseline),
-			ComponentRegistry.get_display_name(component_type),
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1.0,
-			PixelStyle.FONT_SIZE_BODY,
-			PixelStyle.TEXT
+		# T-037：类型色带只占左侧 4px，小面积彩色；名称放 tooltip，按钮内不再排文字。
+		draw_rect(
+			Rect2(Vector2.ZERO, Vector2(ENTRY_TYPE_BAND, size.y)),
+			ComponentViewScript.get_type_color_for(component_type),
+			true
 		)
 		draw_rect(rect, PixelStyle.OUTLINE, false, 2.0)

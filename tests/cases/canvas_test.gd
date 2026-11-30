@@ -1990,16 +1990,11 @@ func test_zoom_anchor_stays_under_pointer_at_far_pan() -> void:
 	done()
 
 
-func test_fit_button_and_shortcuts_trigger_fit() -> void:
+func test_fit_corner_button_removed_and_shortcuts_still_work() -> void:
 	var canvas = _new_canvas()
 	assert_true(canvas.add_component("input_switch", Vector2i(2, 2)) != "", "放置元件")
-	assert_true(canvas.is_fit_button_visible(), "Fit 按钮可见")
-	var button: Button = canvas.get_fit_button()
-	assert_true(button != null and button.tooltip_text == "适应内容 (F)", "Fit 按钮存在且带提示")
-
-	canvas.set_pan(Vector2(9000, 9000))
-	button.pressed.emit()
-	assert_true(canvas.get_pan() != Vector2(9000, 9000), "点击按钮触发适应内容")
+	# T-037 / AC-006-8：画布右上角不再有 Fit 箭头，适应内容改由齿轮菜单/快捷键触发。
+	assert_true(canvas.get_node_or_null("FitButton") == null, "画布不再挂载 Fit 箭头按钮")
 
 	canvas.set_pan(Vector2(9000, 9000))
 	canvas._handle_key(_key_event(KEY_F))

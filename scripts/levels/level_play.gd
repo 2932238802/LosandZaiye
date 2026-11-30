@@ -33,6 +33,18 @@ const GOAL_ICON_GAP: float = 4.0
 const GOAL_ARROW_WIDTH: float = 20.0
 ## T-023：拒绝提示在状态栏停留时长（毫秒），到点自动清除，不打断成功态。
 const STATUS_CLEAR_MS: int = 3000
+## T-037 / AC-006-8 / D-030：全屏工作台浮层几何。
+## 顶栏/底部条高度与详情栏预留宽度（详情栏 200 + 右侧 12）；用于触摸屏蔽与初始内容偏移。
+const TOP_BAR_HEIGHT: float = 56.0
+const BOTTOM_BAR_HEIGHT: float = 56.0
+const INSPECTOR_RESERVE: float = 212.0
+## 全屏画布下把预置内容整体偏移，避开左上工具栏与顶栏（不缩小画布）。
+const WORKBENCH_CONTENT_OFFSET: Vector2 = Vector2(48, 48)
+## 目标图标区顶部 y=8、高 44，避免盖住下移到 y≈80 的预置元件。
+const GOAL_ICON_TOP: float = 8.0
+const GOAL_ICON_ROW_HEIGHT: float = 44.0
+## 帮助面板内部宽度（面板 320 宽，左右各 8px 内边距，再留滚动条）。
+const HELP_CONTENT_MAX_WIDTH: float = 288.0
 
 var runner = LevelRunnerScript.new()
 
@@ -63,7 +75,13 @@ var _gear_button: Button = null
 var _settings_menu: Control = null
 var _menu_home_button: Button = null
 var _menu_settings_button: Button = null
+var _menu_fit_button: Button = null
 var _menu_close_button: Button = null
+## 顶栏/底部悬浮条的透明触摸拦截层（T-037 / AC-006-8）。
+var _top_bar_blocker: Control = null
+var _bottom_bar_blocker: Control = null
+## 当前目标图标行宽度（用于随窗口宽度居中，T-037）。
+var _goal_row_width: float = 0.0
 ## 关卡内设置弹层（T-035 返工 P2-3）：不切场景，关闭后保留画布/关卡状态。
 var _settings_overlay: Control = null
 var _settings_volume_slider: HSlider = null
@@ -112,7 +130,10 @@ func ensure_ready() -> void:
 	_settings_menu = get_node_or_null("SettingsMenu") as Control
 	_menu_home_button = get_node_or_null("SettingsMenu/MenuMargin/MenuList/MenuHomeButton") as Button
 	_menu_settings_button = get_node_or_null("SettingsMenu/MenuMargin/MenuList/MenuSettingsButton") as Button
+	_menu_fit_button = get_node_or_null("SettingsMenu/MenuMargin/MenuList/MenuFitButton") as Button
 	_menu_close_button = get_node_or_null("SettingsMenu/MenuMargin/MenuList/MenuCloseButton") as Button
+	_top_bar_blocker = get_node_or_null("TopBarBlocker") as Control
+	_bottom_bar_blocker = get_node_or_null("BottomBarBlocker") as Control
 	_settings_overlay = get_node_or_null("SettingsOverlay") as Control
 	_settings_volume_slider = get_node_or_null("SettingsOverlay/OverlayMargin/OverlayList/VolumeSlider") as HSlider
 	_settings_volume_label = get_node_or_null("SettingsOverlay/OverlayMargin/OverlayList/VolumeLabel") as Label
@@ -148,6 +169,8 @@ func ensure_ready() -> void:
 		_menu_home_button.pressed.connect(_on_menu_home_pressed)
 	if _menu_settings_button != null:
 		_menu_settings_button.pressed.connect(_on_menu_settings_pressed)
+	if _menu_fit_button != null:
+		_menu_fit_button.pressed.connect(_on_menu_fit_pressed)
 	if _menu_close_button != null:
 		_menu_close_button.pressed.connect(_on_menu_close_pressed)
 	if _settings_close_button != null:
@@ -231,6 +254,8 @@ func _start_level(level) -> String:
 		_canvas.set_level_rules(runner.get_locked_component_ids(), level.allowed_components)
 		# 判定以玩家正在编辑的画布图为唯一真相（load_graph 会复制一份）。
 		runner.graph = _canvas.get_graph()
+		# T-037：全屏画布下把预置内容下移/右移，避开顶栏与左侧工具栏。
+		_apply_workbench_pan()
 
 	# T-023 / AC-002-13：元件栏只显示本关允许的元件；空白名单（L01）隐藏全部并给短提示。
 	_apply_palette_filter(level.allowed_components)
@@ -309,6 +334,7 @@ func _set_autosave_id(save_id: String) -> void:
 func _apply_palette_filter(allowed_types: Array) -> void:
 	if _palette != null and _palette.has_method("set_allowed_types"):
 		_palette.set_allowed_types(allowed_types)
+	_refresh_canvas_touch_blocks()
 
 
 ## T-023：自由创造撤销白名单与画布规则，恢复全部元件。
@@ -317,6 +343,7 @@ func _reset_palette_filter() -> void:
 		_palette.show_all_types()
 	if _canvas != null and _canvas.has_method("clear_level_rules"):
 		_canvas.clear_level_rules()
+	_refresh_canvas_touch_blocks()
 
 
 ## 从自动存档进入自由创造；成功返回 true 并切换自由模式 UI。
@@ -333,6 +360,7 @@ func _try_restore_autosave() -> bool:
 		return false
 	_start_source = "autosave"
 	_apply_free_play_chrome()
+	_apply_workbench_pan()
 	runner.level = null
 	runner.graph = _canvas.get_graph()
 	_set_controls_enabled(true)
@@ -420,6 +448,7 @@ func load_free_play(progress_ref: Variant = null) -> String:
 			_set_status("种子电路载入失败：%s" % load_error)
 			_set_controls_enabled(false)
 			return load_error
+		_apply_workbench_pan()
 
 	_set_controls_enabled(true)
 	# 自由模式不判定，隐藏「检查」；「重置」改为「清空」。
@@ -581,9 +610,6 @@ func _set_settings_menu_visible(shown: bool) -> void:
 		_settings_menu.visible = shown
 	if shown:
 		_set_settings_overlay_visible(false)
-	# 组合态避免遮挡：菜单打开时临时隐藏 Fit，关闭后恢复（T-035 返工 2）。
-	if _canvas != null and _canvas.has_method("set_fit_button_visible"):
-		_canvas.set_fit_button_visible(not shown)
 	_refresh_canvas_touch_blocks()
 
 
@@ -648,13 +674,29 @@ func _on_settings_overlay_close_pressed() -> void:
 	close_settings_overlay()
 
 
-## 宿主 UI（齿轮/菜单/设置弹层）在画布上的触摸屏蔽矩形（T-035 返工 P2-1）。
+## 宿主 UI（顶栏/底部/工具栏/帮助/菜单/设置弹层）在画布上的触摸屏蔽矩形
+## （T-037 / AC-006-8，沿用 T-035 返工 P2-1 机制）。详情栏由画布自身按
+## get_inspector_rect() 屏蔽。
 func _refresh_canvas_touch_blocks() -> void:
 	if _canvas == null or not _canvas.has_method("set_touch_block_rects"):
 		return
+	_layout_workbench_blockers()
 	var rects: Array = []
-	if _gear_button != null:
-		rects.append(_control_rect_in_canvas(_gear_button))
+	if _top_bar_blocker != null:
+		rects.append(_control_rect_in_canvas(_top_bar_blocker))
+	if _bottom_bar_blocker != null:
+		rects.append(_control_rect_in_canvas(_bottom_bar_blocker))
+	if _palette != null:
+		# 工具栏空白区不屏蔽触摸；只屏蔽可见图标/提示区（T-037 返工 P2）。
+		var palette_rect: Rect2 = _control_rect_in_canvas(_palette)
+		if _palette.has_method("get_touch_block_rects_local"):
+			for raw_local_rect in _palette.get_touch_block_rects_local():
+				var local_rect: Rect2 = raw_local_rect
+				rects.append(Rect2(palette_rect.position + local_rect.position, local_rect.size))
+		else:
+			rects.append(palette_rect)
+	if _is_help_visible() and _help_panel != null:
+		rects.append(_control_rect_in_canvas(_help_panel))
 	if is_settings_menu_visible() and _settings_menu != null:
 		rects.append(_control_rect_in_canvas(_settings_menu))
 	if is_settings_overlay_visible() and _settings_overlay != null:
@@ -662,8 +704,42 @@ func _refresh_canvas_touch_blocks() -> void:
 	_canvas.set_touch_block_rects(rects)
 
 
-## 把 LevelPlay 子控件矩形换算到画布局部坐标；脱离场景树时用场景偏移，
-## 在树内用全局坐标（T-035 返工 P2-1 测试与真机共用）。
+## 全屏工作台尺寸：优先用画布实际尺寸，脱离场景树时回退 960×540。
+func _workbench_size() -> Vector2:
+	if _canvas != null:
+		var canvas_size: Vector2 = _canvas.size
+		if canvas_size.x > 0.0 and canvas_size.y > 0.0:
+			return canvas_size
+	return Vector2(960.0, 540.0)
+
+
+## 顶栏铺满宽度；底部条贴底、只铺到详情栏左侧，避免压住详情栏交互（T-037）。
+func _layout_workbench_blockers() -> void:
+	var workbench: Vector2 = _workbench_size()
+	if _top_bar_blocker != null:
+		_top_bar_blocker.offset_left = 0.0
+		_top_bar_blocker.offset_top = 0.0
+		_top_bar_blocker.offset_right = 0.0
+		_top_bar_blocker.offset_bottom = TOP_BAR_HEIGHT
+	if _bottom_bar_blocker != null:
+		_bottom_bar_blocker.offset_left = 0.0
+		_bottom_bar_blocker.offset_top = -BOTTOM_BAR_HEIGHT
+		_bottom_bar_blocker.offset_right = maxf(0.0, workbench.x - INSPECTOR_RESERVE)
+		_bottom_bar_blocker.offset_bottom = 0.0
+	if _success_icon != null:
+		_success_icon.position = Vector2(132.0, workbench.y - 54.0)
+	if _goal_row_width > 0.0:
+		_center_goal_icons()
+
+
+## 全屏画布初始视图：整体偏移配置内容，避开左上工具栏/顶栏；不缩小画布。
+func _apply_workbench_pan() -> void:
+	if _canvas != null and _canvas.has_method("set_pan"):
+		_canvas.set_pan(WORKBENCH_CONTENT_OFFSET)
+
+
+## 把 LevelPlay 子控件矩形换算到画布局部坐标；在树内用全局坐标，
+## 脱离场景树时按锚点 + 父级尺寸换算（T-037 返工 P2：右上/底部为右/下锚点）。
 func _control_rect_in_canvas(control: Control) -> Rect2:
 	if control == null or _canvas == null:
 		return Rect2()
@@ -673,8 +749,13 @@ func _control_rect_in_canvas(control: Control) -> Rect2:
 		position = control.global_position - _canvas.global_position
 		size = control.size
 	else:
-		position = Vector2(control.offset_left, control.offset_top) - Vector2(_canvas.offset_left, _canvas.offset_top)
-		size = Vector2(control.offset_right - control.offset_left, control.offset_bottom - control.offset_top)
+		var parent_size: Vector2 = _workbench_size()
+		var left: float = control.anchor_left * parent_size.x + control.offset_left
+		var top: float = control.anchor_top * parent_size.y + control.offset_top
+		var right: float = control.anchor_right * parent_size.x + control.offset_right
+		var bottom: float = control.anchor_bottom * parent_size.y + control.offset_bottom
+		position = Vector2(left, top) - Vector2(_canvas.offset_left, _canvas.offset_top)
+		size = Vector2(right - left, bottom - top)
 	return Rect2(position, size)
 
 
@@ -698,6 +779,16 @@ func _on_menu_home_pressed() -> void:
 ## 「设置」：在关卡内打开设置弹层，关闭后保留画布与关卡状态（T-035 返工 P2-3）。
 func _on_menu_settings_pressed() -> void:
 	open_settings_overlay()
+
+
+## 「适应内容」（T-037 / AC-006-8）：替代画布右上角 Fit 箭头，菜单项触发后收起菜单，
+## 并把焦点还给画布，保证 F/Home 立即可用。
+func _on_menu_fit_pressed() -> void:
+	if _canvas != null and _canvas.has_method("fit_content_to_view"):
+		_canvas.fit_content_to_view()
+	close_settings_menu()
+	if _canvas != null and _canvas.has_method("grab_focus") and is_inside_tree():
+		_canvas.grab_focus()
 
 
 func _on_menu_close_pressed() -> void:
@@ -762,6 +853,7 @@ func _set_help_visible(shown: bool) -> void:
 		_help_goal_icons.visible = shown
 	if _help_close_button != null:
 		_help_close_button.visible = shown
+	_refresh_canvas_touch_blocks()
 
 
 func _set_success_icon_visible(shown: bool) -> void:
@@ -823,9 +915,24 @@ func _populate_free_goal_icons() -> void:
 
 func _apply_goal_icons(inputs: Array, gates: Array, outputs: Array) -> void:
 	if _goal_icons != null:
-		_build_icon_row(_goal_icons, inputs, gates, outputs)
+		_goal_row_width = _build_icon_row(_goal_icons, inputs, gates, outputs)
+		_center_goal_icons()
 	if _help_goal_icons != null:
 		_build_help_icon_row(_help_goal_icons, inputs, gates, outputs)
+
+
+## 目标图标行居中到顶栏中部（T-037 / AC-006-8），y=8..52，避开预置元件。
+func _center_goal_icons() -> void:
+	if _goal_icons == null:
+		return
+	var width: float = _workbench_size().x
+	var left: float = maxf(0.0, (width - _goal_row_width) * 0.5)
+	_goal_icons.position = Vector2(left, GOAL_ICON_TOP)
+	if _goal_tooltip != null:
+		_goal_tooltip.offset_left = maxf(0.0, left - 4.0)
+		_goal_tooltip.offset_top = GOAL_ICON_TOP
+		_goal_tooltip.offset_right = left + _goal_row_width + 4.0
+		_goal_tooltip.offset_bottom = GOAL_ICON_TOP + GOAL_ICON_ROW_HEIGHT
 
 
 ## 在容器内从左到右排布图标与箭头，返回占用宽度。
@@ -886,7 +993,7 @@ func _build_help_icon_row(container: Control, inputs: Array, gates: Array, outpu
 		tokens.append({ "kind": "arrow", "width": 18.0 })
 		_append_icon_tokens(tokens, outputs, "")
 
-	var max_width: float = 176.0
+	var max_width: float = HELP_CONTENT_MAX_WIDTH
 	var x: float = 0.0
 	var y: float = 0.0
 	for raw_token in tokens:

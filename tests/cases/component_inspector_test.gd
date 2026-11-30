@@ -5,7 +5,7 @@ extends "res://tests/test_case.gd"
 ## - 选中元件显示详情栏，点空白/选导线/Esc 隐藏（AC-002-18）。
 ## - 备注保存记一步撤销、存档/作品码 round-trip、超长/控制字符拒绝、旧档兼容（AC-004-7）。
 ## - 四向旋转端口坐标、导线端点重路由、命中热区、节点/标签不整体旋转、撤销/重做、载入恢复（AC-002-19）。
-## - 右上角齿轮菜单三项存在/可触发/不遮挡 Help/Back/Fit，Esc 关闭（AC-006-7）。
+## - 右上角齿轮菜单四项存在/可触发/不遮挡 Help/Back/详情栏，Esc 关闭（AC-006-7/8）。
 ## 视觉观感与真机触屏由 UAT 截图与人工验证补充。
 
 const CanvasScene: PackedScene = preload("res://scenes/editor/canvas.tscn")
@@ -36,6 +36,23 @@ func _key_event(keycode: int, shift: bool = false, ctrl: bool = false) -> InputE
 	event.shift_pressed = shift
 	event.ctrl_pressed = ctrl
 	return event
+
+
+func _press_touch(position: Vector2) -> InputEventScreenTouch:
+	var event := InputEventScreenTouch.new()
+	event.index = 0
+	event.position = position
+	event.pressed = true
+	return event
+
+
+## 按锚点+offset 换算控件在父级尺寸下的矩形（脱离场景树断言用）。
+static func _effective_rect(control: Control, parent_size: Vector2) -> Rect2:
+	var left: float = control.anchor_left * parent_size.x + control.offset_left
+	var top: float = control.anchor_top * parent_size.y + control.offset_top
+	var right: float = control.anchor_right * parent_size.x + control.offset_right
+	var bottom: float = control.anchor_bottom * parent_size.y + control.offset_bottom
+	return Rect2(Vector2(left, top), Vector2(right - left, bottom - top))
 
 
 func _is_orthogonal(points: PackedVector2Array) -> bool:
@@ -121,23 +138,27 @@ func test_inspector_shows_switch_state_and_switch_toggle_refresh() -> void:
 	done()
 
 
-func test_fit_button_moves_aside_when_inspector_visible() -> void:
+func test_inspector_floats_below_top_bar_and_blocks_touch() -> void:
 	var canvas = _new_canvas()
+	assert_true(canvas.get_node_or_null("FitButton") == null, "画布不再有 Fit 箭头")
 	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
-	var fit_hidden: Rect2 = canvas.get_fit_button_rect()
 	canvas.select_component(switch_id)
-	var fit_visible: Rect2 = canvas.get_fit_button_rect()
 	var inspector_rect: Rect2 = canvas.get_inspector_rect()
-	assert_true(fit_visible.position.x < fit_hidden.position.x, "详情栏打开时 Fit 按钮左移")
-	assert_false(fit_visible.intersects(inspector_rect), "Fit 按钮不被详情栏覆盖")
-	assert_true(fit_visible.end.x <= inspector_rect.position.x, "Fit 位于详情栏左侧")
+	assert_eq(inspector_rect.size.x, 200.0, "详情栏宽约 200px")
+	assert_true(inspector_rect.position.y >= 56.0, "详情栏从顶栏下方开始，不遮系统按钮")
+	assert_true(inspector_rect.end.x <= 948.5, "详情栏右侧留 12px 安全边")
+	var point: Vector2 = inspector_rect.get_center()
+	assert_false(
+		canvas.should_handle_touch(_press_touch(point), point),
+		"详情栏区域触摸不穿透画布"
+	)
 	canvas.clear_selection()
-	assert_eq(canvas.get_fit_button_rect(), fit_hidden, "关闭详情栏后 Fit 复位")
+	assert_true(canvas.should_handle_touch(_press_touch(point), point), "关闭详情栏后画布恢复处理")
 	canvas.free()
 	done()
 
 
-func test_fit_hidden_while_menu_open_and_restored_after_close() -> void:
+func test_menu_fit_item_replaces_corner_button() -> void:
 	var scene: Node = LevelPlayScene.instantiate()
 	scene.ensure_ready()
 	var canvas = scene.get_node_or_null("Canvas")
@@ -147,20 +168,25 @@ func test_fit_hidden_while_menu_open_and_restored_after_close() -> void:
 		done()
 		return
 	canvas.ensure_ready()
+	assert_true(canvas.get_node_or_null("FitButton") == null, "画布右上角无 Fit 箭头")
 	var switch_id: String = canvas.add_component("input_switch", Vector2i(2, 2))
 	canvas.select_component(switch_id)
-	assert_true(canvas.is_fit_button_visible(), "详情栏打开时 Fit 可见")
-	var fit_with_inspector: Rect2 = canvas.get_fit_button_rect()
+	assert_true(canvas.is_inspector_visible(), "详情栏打开")
 
 	scene.open_settings_menu()
 	assert_true(scene.is_settings_menu_visible(), "齿轮菜单打开")
-	assert_false(canvas.is_fit_button_visible(), "菜单打开时隐藏 Fit，避免组合态遮挡")
-
-	scene.close_settings_menu()
-	assert_false(scene.is_settings_menu_visible(), "齿轮菜单关闭")
-	assert_true(canvas.is_fit_button_visible(), "关闭菜单恢复 Fit")
-	assert_eq(canvas.get_fit_button_rect(), fit_with_inspector, "恢复后仍是详情栏让位位置")
-	assert_true(canvas.is_inspector_visible(), "关闭菜单不关闭详情栏")
+	var fit_item := scene.get_node_or_null("SettingsMenu/MenuMargin/MenuList/MenuFitButton") as Button
+	assert_true(fit_item != null, "菜单包含适应内容项")
+	if fit_item == null:
+		scene.free()
+		done()
+		return
+	assert_eq(fit_item.text, "适应内容", "菜单项文案")
+	canvas.set_pan(Vector2(9000, 9000))
+	fit_item.pressed.emit()
+	assert_true(canvas.get_pan() != Vector2(9000, 9000), "菜单项触发适应内容")
+	assert_false(scene.is_settings_menu_visible(), "触发后菜单收起")
+	assert_true(canvas.is_inspector_visible(), "收起菜单不关闭详情栏")
 	scene.free()
 	done()
 
@@ -564,7 +590,11 @@ func test_settings_menu_touch_does_not_pass_through_canvas() -> void:
 	var state_before: bool = canvas.get_component_state(switch_id)
 
 	scene.open_settings_menu()
-	var point := Vector2(400, 100)
+	var menu := scene.get_node_or_null("SettingsMenu") as Control
+	assert_true(menu != null, "场景挂载设置菜单")
+	var point := Vector2.ZERO
+	if menu != null:
+		point = _effective_rect(menu, Vector2(960, 540)).get_center()
 	assert_true(canvas.is_touch_blocked(point), "菜单打开时该点被触摸屏蔽")
 	var touch := InputEventScreenTouch.new()
 	touch.pressed = true
@@ -719,11 +749,12 @@ func test_gear_menu_items_navigation_and_escape_close() -> void:
 	var menu := scene.get_node_or_null("SettingsMenu") as Control
 	var home := scene.get_node_or_null("SettingsMenu/MenuMargin/MenuList/MenuHomeButton") as Button
 	var settings := scene.get_node_or_null("SettingsMenu/MenuMargin/MenuList/MenuSettingsButton") as Button
+	var fit_item := scene.get_node_or_null("SettingsMenu/MenuMargin/MenuList/MenuFitButton") as Button
 	var close := scene.get_node_or_null("SettingsMenu/MenuMargin/MenuList/MenuCloseButton") as Button
 	assert_true(gear != null, "右上角有齿轮按钮")
 	assert_true(menu != null, "场景挂载设置菜单")
-	assert_true(home != null and settings != null and close != null, "菜单包含三项按钮")
-	if gear == null or menu == null or home == null or settings == null or close == null:
+	assert_true(home != null and settings != null and fit_item != null and close != null, "菜单包含四项按钮")
+	if gear == null or menu == null or home == null or settings == null or fit_item == null or close == null:
 		scene.free()
 		done()
 		return
@@ -734,6 +765,7 @@ func test_gear_menu_items_navigation_and_escape_close() -> void:
 	assert_false(menu.visible, "菜单默认收起")
 	assert_eq(home.text, "返回主页", "菜单项：返回主页")
 	assert_eq(settings.text, "设置", "菜单项：设置")
+	assert_eq(fit_item.text, "适应内容", "菜单项：适应内容")
 	assert_eq(close.text, "关闭", "菜单项：关闭")
 	assert_true(home.custom_minimum_size.y >= 44.0, "菜单项触控目标 ≥44px")
 
@@ -758,31 +790,23 @@ func test_gear_menu_items_navigation_and_escape_close() -> void:
 	scene.close_settings_overlay()
 	assert_false(scene.is_settings_overlay_visible(), "设置弹层可关闭")
 
-	# 菜单不遮挡 Help/Back/Fit：与顶栏按钮及 Fit 区域无交集。
-	var menu_rect := Rect2(
-		Vector2(menu.offset_left, menu.offset_top),
-		Vector2(menu.offset_right - menu.offset_left, menu.offset_bottom - menu.offset_top)
-	)
-	var goal_rect := Rect2(
-		Vector2(scene.get_node("GoalButton").offset_left, scene.get_node("GoalButton").offset_top),
-		Vector2(88, 40)
-	)
-	var back_rect := Rect2(
-		Vector2(scene.get_node("BackButton").offset_left, scene.get_node("BackButton").offset_top),
-		Vector2(96, 40)
-	)
-	var gear_rect := Rect2(
-		Vector2(gear.offset_left, gear.offset_top),
-		Vector2(gear.offset_right - gear.offset_left, gear.offset_bottom - gear.offset_top)
-	)
+	# 菜单不遮挡顶栏系统按钮与右侧详情栏；系统按钮固定在右上角。
+	var view_size := Vector2(960, 540)
+	var menu_rect := _effective_rect(menu, view_size)
+	var goal_button := scene.get_node("GoalButton") as Button
+	var back_button := scene.get_node("BackButton") as Button
+	var goal_rect := _effective_rect(goal_button, view_size)
+	var back_rect := _effective_rect(back_button, view_size)
+	var gear_rect := _effective_rect(gear, view_size)
 	var canvas := scene.get_node("Canvas")
-	var fit_left: float = canvas.offset_right - 12.0 - 44.0
-	var inspector_left: float = canvas.offset_left + (canvas.offset_right - canvas.offset_left) - 12.0 - 200.0
+	var inspector_left: float = canvas.get_inspector_rect().position.x
 	assert_false(menu_rect.intersects(goal_rect), "菜单不遮挡 Help")
 	assert_false(menu_rect.intersects(back_rect), "菜单不遮挡 Back")
-	assert_true(menu_rect.end.x <= fit_left, "菜单不遮挡 Fit 按钮区域")
 	assert_true(menu_rect.end.x <= inspector_left, "菜单不与详情栏重叠")
-	assert_true(gear_rect.end.x <= goal_rect.position.x, "齿轮不遮挡 Help")
+	assert_true(goal_rect.end.x <= gear_rect.position.x, "帮助在齿轮左侧")
+	assert_true(gear_rect.end.x <= back_rect.position.x, "齿轮在返回左侧")
+	assert_true(back_rect.end.x <= view_size.x, "返回按钮贴右上角")
+	assert_true(gear_rect.position.y >= 0.0 and gear_rect.end.y <= 56.0, "齿轮固定在顶栏")
 	scene.free()
 	done()
 

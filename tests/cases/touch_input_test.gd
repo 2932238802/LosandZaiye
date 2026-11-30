@@ -595,48 +595,48 @@ func test_free_play_entry_restores_autosave() -> void:
 	done()
 
 
-## 「适应内容」按钮触摸过滤（T-034 / AC-002-17）。
-## 关键回归：画布内按下 → 拖到按钮 → 按钮上抬起，release 不得被丢弃，
+## 宿主浮层触摸屏蔽（T-037 / AC-006-8，沿用 T-034 Fit 区域的 release 回归）。
+## 关键回归：画布内按下 → 拖到浮层 → 浮层上抬起，release 不得被丢弃，
 ## 否则 InputRouter 残留 tracked，下一指被误判为第二指（P2 返工）。
-func test_fit_button_touch_filter_keeps_tracked_release() -> void:
+func test_host_overlay_touch_filter_keeps_tracked_release() -> void:
 	var canvas = _new_canvas()
 	# 脱离场景树时根节点为满锚点，直接设 size 会触发引擎告警；先改锚点再设尺寸。
 	canvas.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	canvas.size = Vector2(960.0, 540.0)
-	assert_true(canvas.is_fit_button_visible(), "Fit 按钮可见")
-	var button_rect: Rect2 = canvas.get_fit_button_rect()
+	var overlay_rect := Rect2(Vector2(800, 10), Vector2(44, 44))
+	canvas.set_touch_block_rects([overlay_rect])
 	var view_rect := Rect2(Vector2.ZERO, Vector2(960.0, 540.0))
-	assert_true(view_rect.encloses(button_rect), "按钮命中矩形位于画布内（非场景外假绿）")
-	var inside_button: Vector2 = button_rect.get_center()
+	assert_true(view_rect.encloses(overlay_rect), "浮层命中矩形位于画布内（非场景外假绿）")
+	var inside_overlay: Vector2 = overlay_rect.get_center()
 	var start := Vector2(100, 100)
-	assert_false(button_rect.has_point(start), "起手点在按钮外")
+	assert_false(overlay_rect.has_point(start), "起手点在浮层外")
 
-	# 1) 按钮上的首次按下交给按钮，画布不处理。
+	# 1) 浮层上的首次按下交给浮层，画布不处理。
 	assert_false(
-		canvas.should_handle_touch(_touch(0, inside_button, true), inside_button),
-		"按钮上首次按下交给按钮，画布不重复处理"
+		canvas.should_handle_touch(_touch(0, inside_overlay, true), inside_overlay),
+		"浮层上首次按下交给浮层，画布不重复处理"
 	)
 	assert_true(
 		canvas.should_handle_touch(_touch(0, start, true), start),
 		"画布空白处首次按下由画布处理"
 	)
 
-	# 2) 画布内按下 → 拖到按钮 → 按钮上抬起：全部继续上报。
+	# 2) 画布内按下 → 拖到浮层 → 浮层上抬起：全部继续上报。
 	canvas.handle_touch_event(_touch(0, start, true), start)
 	assert_true(canvas.is_touch_tracked(0), "画布内按下登记触摸")
-	var drag_on_button: InputEventScreenDrag = _touch_drag(0, inside_button)
+	var drag_on_overlay: InputEventScreenDrag = _touch_drag(0, inside_overlay)
 	assert_true(
-		canvas.should_handle_touch(drag_on_button, inside_button),
-		"已登记触摸拖到按钮上仍继续上报"
+		canvas.should_handle_touch(drag_on_overlay, inside_overlay),
+		"已登记触摸拖到浮层上仍继续上报"
 	)
-	canvas.handle_touch_event(drag_on_button, inside_button)
-	var release_on_button: InputEventScreenTouch = _touch(0, inside_button, false)
+	canvas.handle_touch_event(drag_on_overlay, inside_overlay)
+	var release_on_overlay: InputEventScreenTouch = _touch(0, inside_overlay, false)
 	assert_true(
-		canvas.should_handle_touch(release_on_button, inside_button),
-		"已登记触摸在按钮上抬起仍继续上报"
+		canvas.should_handle_touch(release_on_overlay, inside_overlay),
+		"已登记触摸在浮层上抬起仍继续上报"
 	)
-	canvas.handle_touch_event(release_on_button, inside_button)
-	assert_false(canvas.is_touch_tracked(0), "按钮上抬起后不残留触摸索引")
+	canvas.handle_touch_event(release_on_overlay, inside_overlay)
+	assert_false(canvas.is_touch_tracked(0), "浮层上抬起后不残留触摸索引")
 	assert_eq(canvas.get_active_touch_count(), 0, "抬起后无活动触摸")
 
 	# 3) 下一指从画布内按下必须是单指，而不是第二指触发 cancel/双指。
